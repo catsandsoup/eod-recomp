@@ -28,6 +28,7 @@ void f_003A5FD0(void);
 
 using namespace decomp_lang;
 
+// SmokeBegin
 static void decomp_002E87F8(void) {
     Frame frame(0x50);
     int32_t v13 = call(f_0012E870, 0x2E882C, 0x60C, 0x41FB38 /* "engine smoke man" */);
@@ -45,6 +46,7 @@ static void decomp_002E87F8(void) {
 }
 DECOMP_PORT(002E87F8, kDiffNoResult)
 
+// SmokeEnd
 static void decomp_002E88E8(void) {
     Frame frame(0x40);
     call(f_0021CAF8, 0x2E890C, 0x2EA400);
@@ -72,6 +74,7 @@ static void decomp_002E88E8(void) {
 }
 DECOMP_PORT(002E88E8, kDiffNoResult)
 
+// SmokeReset
 static void decomp_002E89B8(void) {
     Frame frame(0x10);
     call(f_002ED9B8, 0x2E89D0, i32(0x3D9458));
@@ -82,6 +85,7 @@ static void decomp_002E89B8(void) {
 }
 DECOMP_PORT(002E89B8, kDiffNoResult)
 
+// SmokeDraw
 static void decomp_002E8A08(void) {
     Frame frame(0x10);
     call(f_0034F760, 0x2E8A18);
@@ -96,6 +100,7 @@ static void decomp_002E8A08(void) {
 }
 DECOMP_PORT(002E8A08, kDiffNoResult)
 
+// SmokeUpdate
 static void decomp_002E8A70(void) {
     Frame frame(0x280);
     int32_t v18;
@@ -137,6 +142,7 @@ static void decomp_002E8A70(void) {
 }
 DECOMP_PORT(002E8A70, kDiffNoResult)
 
+// SmokeMakeCrashDust
 static void decomp_002E8C00(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -145,11 +151,13 @@ static void decomp_002E8C00(void) {
 }
 DECOMP_PORT(002E8C00, kDiffNoResult)
 
+// SmokeMakeRocketSmoke
 static void decomp_002E8C38(void) {
     return tail(f_00331DF0, 0x41FBA0 /* "SmokeMakeRocketSmoke not currently supported" */);
 }
 DECOMP_PORT(002E8C38, 0)
 
+// EngineSmokeDestroy
 static void decomp_002E8C48(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -169,6 +177,7 @@ static void decomp_002E8C48(void) {
 }
 DECOMP_PORT(002E8C48, kDiffNoResult)
 
+// EngineSmokeDraw
 static void decomp_002E8CE8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -178,6 +187,7 @@ static void decomp_002E8CE8(void) {
 }
 DECOMP_PORT(002E8CE8, kDiffNoResult)
 
+// EngineSmokeMakeLight
 static void decomp_002E9150(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -221,6 +231,7 @@ static void decomp_002E9150(void) {
 }
 DECOMP_PORT(002E9150, kDiffNoResult)
 
+// EngineSmokeMakeMedium
 static void decomp_002E92F8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -264,6 +275,7 @@ static void decomp_002E92F8(void) {
 }
 DECOMP_PORT(002E92F8, kDiffNoResult)
 
+// EngineSmokeMakeHeavy
 static void decomp_002E94A0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -307,6 +319,7 @@ static void decomp_002E94A0(void) {
 }
 DECOMP_PORT(002E94A0, kDiffNoResult)
 
+// ExhaustSmokeDestroy
 static void decomp_002E9650(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -323,6 +336,7 @@ static void decomp_002E9650(void) {
 }
 DECOMP_PORT(002E9650, kDiffNoResult)
 
+// ExhaustSmokeDraw
 static void decomp_002E96D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -331,6 +345,7 @@ static void decomp_002E96D8(void) {
 }
 DECOMP_PORT(002E96D8, kDiffNoResult)
 
+// ExhaustSmokeMakeLight
 static void decomp_002E9708(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -371,6 +386,7 @@ static void decomp_002E9708(void) {
 }
 DECOMP_PORT(002E9708, kDiffNoResult)
 
+// ExhaustSmokeMakeDark
 static void decomp_002E9888(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -410,6 +426,7 @@ static void decomp_002E9888(void) {
 }
 DECOMP_PORT(002E9888, kDiffNoResult)
 
+// ExhaustSmokeSpew
 static void decomp_002E99E0(void) {
     Frame frame(0x70);
     const int32_t b = arg(1);
@@ -466,6 +483,7 @@ static void decomp_002E99E0(void) {
 }
 DECOMP_PORT(002E99E0, kDiffNoResult)
 
+// MiscSmokeDestroy
 static void decomp_002E9CC0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -488,6 +506,7 @@ static void decomp_002E9CC0(void) {
 }
 DECOMP_PORT(002E9CC0, kDiffNoResult)
 
+// MiscSmokeDraw
 static void decomp_002E9D80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -498,6 +517,7 @@ static void decomp_002E9D80(void) {
 }
 DECOMP_PORT(002E9D80, kDiffNoResult)
 
+// MiscSmokeMakeSmallFire
 static void decomp_002E9DC0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -541,6 +561,7 @@ static void decomp_002E9DC0(void) {
 }
 DECOMP_PORT(002E9DC0, kDiffNoResult)
 
+// MiscSmokeMakeLargeFire
 static void decomp_002E9F70(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -584,6 +605,7 @@ static void decomp_002E9F70(void) {
 }
 DECOMP_PORT(002E9F70, kDiffNoResult)
 
+// MiscSmokeMakeEventDust
 static void decomp_002EA118(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -625,6 +647,7 @@ static void decomp_002EA118(void) {
 }
 DECOMP_PORT(002EA118, kDiffNoResult)
 
+// MiscSmokeMakeHay
 static void decomp_002EA2A8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -664,6 +687,7 @@ static void decomp_002EA2A8(void) {
 }
 DECOMP_PORT(002EA2A8, kDiffNoResult)
 
+// SmokeOnHayHit
 static void decomp_002EA400(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -695,6 +719,7 @@ static void decomp_002EA400(void) {
 }
 DECOMP_PORT(002EA400, 0)
 
+// RadiatorSmokeDestroy
 static void decomp_002EA548(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -710,12 +735,14 @@ static void decomp_002EA548(void) {
 }
 DECOMP_PORT(002EA548, kDiffNoResult)
 
+// RadiatorSmokeDraw
 static void decomp_002EA5C0(void) {
     const int32_t self = arg(0);
     return tail(f_00303160, i32(self + 4));
 }
 DECOMP_PORT(002EA5C0, kDiffNoResult)
 
+// RadiatorSmokeSetLevel
 static void decomp_002EA5C8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -749,6 +776,7 @@ static void decomp_002EA5C8(void) {
 }
 DECOMP_PORT(002EA5C8, kDiffNoResult)
 
+// RadiatorSmokeMake
 static void decomp_002EA6B0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -792,6 +820,7 @@ static void decomp_002EA6B0(void) {
 }
 DECOMP_PORT(002EA6B0, kDiffNoResult)
 
+// RadiatorSmokeReadCars
 static void decomp_002EA860(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -872,6 +901,7 @@ L2EAA20:
 }
 DECOMP_PORT(002EA860, kDiffNoResult)
 
+// RadiatorSmokeSpew
 static void decomp_002EAA68(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -921,6 +951,7 @@ static void decomp_002EAA68(void) {
 }
 DECOMP_PORT(002EAA68, kDiffNoResult)
 
+// WheelSmokeDestroy
 static void decomp_002EACB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -959,6 +990,7 @@ static void decomp_002EACB0(void) {
 }
 DECOMP_PORT(002EACB0, kDiffNoResult)
 
+// WheelSmokeReset
 static void decomp_002EAD80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -976,6 +1008,7 @@ static void decomp_002EAD80(void) {
 }
 DECOMP_PORT(002EAD80, kDiffNoResult)
 
+// WheelSmokeUpdate
 static void decomp_002EAE08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -994,6 +1027,7 @@ static void decomp_002EAE08(void) {
 }
 DECOMP_PORT(002EAE08, kDiffNoResult)
 
+// WheelSmokeDraw
 static void decomp_002EAEA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1005,6 +1039,7 @@ static void decomp_002EAEA0(void) {
 }
 DECOMP_PORT(002EAEA0, kDiffNoResult)
 
+// WheelSmokeSpew
 static void decomp_002EAEE8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1028,12 +1063,14 @@ static void decomp_002EAEE8(void) {
 }
 DECOMP_PORT(002EAEE8, kDiffNoResult)
 
+// WheelSmokeClearWheels
 static void decomp_002EAFE8(void) {
     const int32_t self = arg(0);
     return tail(f_003A5FD0, self, 0, 0x800);
 }
 DECOMP_PORT(002EAFE8, kDiffNoResult)
 
+// WheelSmokeMakeSmallSmoke
 static void decomp_002EAFF8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1077,6 +1114,7 @@ static void decomp_002EAFF8(void) {
 }
 DECOMP_PORT(002EAFF8, kDiffNoResult)
 
+// WheelSmokeMakeLargeSmoke
 static void decomp_002EB1A0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1120,6 +1158,7 @@ static void decomp_002EB1A0(void) {
 }
 DECOMP_PORT(002EB1A0, kDiffNoResult)
 
+// WheelSmokeMakeSmallDust
 static void decomp_002EB368(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1164,6 +1203,7 @@ static void decomp_002EB368(void) {
 }
 DECOMP_PORT(002EB368, kDiffNoResult)
 
+// WheelSmokeMakeLargeDust
 static void decomp_002EB520(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1207,6 +1247,7 @@ static void decomp_002EB520(void) {
 }
 DECOMP_PORT(002EB520, kDiffNoResult)
 
+// WheelSmokeMakeLongDust
 static void decomp_002EB6C8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1248,6 +1289,7 @@ static void decomp_002EB6C8(void) {
 }
 DECOMP_PORT(002EB6C8, kDiffNoResult)
 
+// WheelSmokeSpewTire
 static void decomp_002EB860(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1298,6 +1340,7 @@ static void decomp_002EB860(void) {
 }
 DECOMP_PORT(002EB860, kDiffNoResult)
 
+// WheelSmokeSpewDust
 static void decomp_002EB9F8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1371,6 +1414,7 @@ static void decomp_002EB9F8(void) {
 }
 DECOMP_PORT(002EB9F8, kDiffNoResult)
 
+// AmbientDustDestroy
 static void decomp_002EBD20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1382,6 +1426,7 @@ static void decomp_002EBD20(void) {
 }
 DECOMP_PORT(002EBD20, 0)
 
+// AmbientDustUpdate
 static void decomp_002EBD78(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1392,12 +1437,14 @@ static void decomp_002EBD78(void) {
 }
 DECOMP_PORT(002EBD78, 0)
 
+// AmbientDustDraw
 static void decomp_002EBDC0(void) {
     const int32_t self = arg(0);
     return tail(f_002EDAF8, self);
 }
 DECOMP_PORT(002EBDC0, 0)
 
+// AmbientDustSectionStart
 static void decomp_002EBDC8(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -1467,6 +1514,7 @@ L2EBE1C:
 }
 DECOMP_PORT(002EBDC8, kDiffNoResult)
 
+// AmbientDustSectionMake
 static void decomp_002EBEB8(void) {
     Frame frame(0x160);
     const int32_t b = arg(1);
@@ -1590,6 +1638,7 @@ L2EBF80:
 }
 DECOMP_PORT(002EBEB8, kDiffNoResult)
 
+// AmbientDustSectionEnd
 static void decomp_002EC178(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1647,6 +1696,7 @@ L2EC1E8:
 }
 DECOMP_PORT(002EC178, kDiffNoResult)
 
+// AmbientDustReadLine
 static void decomp_002EC280(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -1799,6 +1849,7 @@ L2EC340:
 }
 DECOMP_PORT(002EC280, kDiffNoResult)
 
+// AmbientDustSpewNearCamera
 static void decomp_002EC500(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -1921,6 +1972,7 @@ L2EC828:
 }
 DECOMP_PORT(002EC500, 0)
 
+// AmbientDustDrawSections
 static void decomp_002EC858(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1990,6 +2042,7 @@ L2EC9CC:
 }
 DECOMP_PORT(002EC858, 0)
 
+// AmbientDustSpewInSection
 static void decomp_002ECA08(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -2032,6 +2085,7 @@ static void decomp_002ECA08(void) {
 }
 DECOMP_PORT(002ECA08, kDiffNoResult)
 
+// SmokeStaticInit
 static void decomp_002ECB88(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2ECB9C, 0x4AE538);
@@ -2045,6 +2099,7 @@ static void decomp_002ECB88(void) {
 }
 DECOMP_PORT(002ECB88, kDiffFloatRet)
 
+// AnyViewFollowsCar
 static void decomp_002ECBD8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2061,6 +2116,7 @@ static void decomp_002ECBD8(void) {
 }
 DECOMP_PORT(002ECBD8, kDiffNoResult)
 
+// DustTextureName
 static void decomp_002ECC80(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_001326F8, 0x2ECC98, i32(0x3D9450));
@@ -2070,6 +2126,7 @@ static void decomp_002ECC80(void) {
 }
 DECOMP_PORT(002ECC80, 0)
 
+// AmbientDustFreeSystem
 static void decomp_002ECCB8(void) {
     Frame frame(0x20);
     int32_t v11 = result();
@@ -2085,6 +2142,7 @@ static void decomp_002ECCB8(void) {
 }
 DECOMP_PORT(002ECCB8, kDiffNoResult)
 
+// AmbientDustMakeSystem
 static void decomp_002ECCF8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2114,6 +2172,7 @@ static void decomp_002ECCF8(void) {
 }
 DECOMP_PORT(002ECCF8, kDiffNoResult)
 
+// AmbientDustFreeSections
 static void decomp_002ECDF0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -2129,6 +2188,7 @@ static void decomp_002ECDF0(void) {
 }
 DECOMP_PORT(002ECDF0, 0)
 
+// AmbientDustDrawEdge
 static void decomp_002ECE28(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -2169,6 +2229,7 @@ static void decomp_002ECE28(void) {
 }
 DECOMP_PORT(002ECE28, 0)
 
+// SegmentCountOfKind
 static void decomp_002ECF18(void) {
     const int32_t b = arg(1);
     int32_t v2;
@@ -2223,6 +2284,7 @@ L2ECF80:
 }
 DECOMP_PORT(002ECF18, 0)
 
+// AmbientDustReset
 static void decomp_002ECFA0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2231,6 +2293,7 @@ static void decomp_002ECFA0(void) {
 }
 DECOMP_PORT(002ECFA0, 0)
 
+// AmbientDustInit
 static void decomp_002ECFC8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2247,6 +2310,7 @@ static void decomp_002ECFC8(void) {
 }
 DECOMP_PORT(002ECFC8, 0)
 
+// WheelSmokeHalve
 static void decomp_002ED068(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2263,6 +2327,7 @@ static void decomp_002ED068(void) {
 }
 DECOMP_PORT(002ED068, kDiffNoResult)
 
+// WheelSmokeInit
 static void decomp_002ED0D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2276,6 +2341,7 @@ static void decomp_002ED0D0(void) {
 }
 DECOMP_PORT(002ED0D0, 0)
 
+// RadiatorSmokeUpdate
 static void decomp_002ED120(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2285,6 +2351,7 @@ static void decomp_002ED120(void) {
 }
 DECOMP_PORT(002ED120, kDiffNoResult)
 
+// RadiatorSmokeReset
 static void decomp_002ED168(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2303,6 +2370,7 @@ static void decomp_002ED168(void) {
 }
 DECOMP_PORT(002ED168, kDiffNoResult)
 
+// RadiatorSmokeInit
 static void decomp_002ED1E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2313,6 +2381,7 @@ static void decomp_002ED1E0(void) {
 }
 DECOMP_PORT(002ED1E0, 0)
 
+// SmokeOnCarHit
 static void decomp_002ED218(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -2346,6 +2415,7 @@ static void decomp_002ED218(void) {
 }
 DECOMP_PORT(002ED218, 0)
 
+// MiscSmokeUpdate
 static void decomp_002ED358(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2361,6 +2431,7 @@ static void decomp_002ED358(void) {
 }
 DECOMP_PORT(002ED358, kDiffNoResult)
 
+// MiscSmokeReset
 static void decomp_002ED3D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2375,6 +2446,7 @@ static void decomp_002ED3D8(void) {
 }
 DECOMP_PORT(002ED3D8, kDiffNoResult)
 
+// MiscSmokeInit
 static void decomp_002ED448(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2386,6 +2458,7 @@ static void decomp_002ED448(void) {
 }
 DECOMP_PORT(002ED448, 0)
 
+// SmokeOnExhaust
 static void decomp_002ED488(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2408,6 +2481,7 @@ static void decomp_002ED488(void) {
 }
 DECOMP_PORT(002ED488, 0)
 
+// ExhaustSmokeClearCars
 static void decomp_002ED518(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2426,6 +2500,7 @@ static void decomp_002ED518(void) {
 }
 DECOMP_PORT(002ED518, kDiffNoResult)
 
+// ExhaustSmokeStartPuff
 static void decomp_002ED590(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2450,6 +2525,7 @@ static void decomp_002ED590(void) {
 }
 DECOMP_PORT(002ED590, 0)
 
+// ExhaustSmokeStepPuff
 static void decomp_002ED618(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2488,6 +2564,7 @@ static void decomp_002ED618(void) {
 }
 DECOMP_PORT(002ED618, kDiffNoResult)
 
+// ExhaustSmokeUpdate
 static void decomp_002ED760(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2499,6 +2576,7 @@ static void decomp_002ED760(void) {
 }
 DECOMP_PORT(002ED760, kDiffNoResult)
 
+// ExhaustSmokeReset
 static void decomp_002ED7B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2510,6 +2588,7 @@ static void decomp_002ED7B8(void) {
 }
 DECOMP_PORT(002ED7B8, kDiffNoResult)
 
+// ExhaustSmokeInit
 static void decomp_002ED808(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);

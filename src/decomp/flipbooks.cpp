@@ -18,6 +18,7 @@ void f_003A7C70(void), f_003A7E80(void), f_003A9110(void);
 
 using namespace decomp_lang;
 
+// CarLightTextureRead
 static void decomp_00308318(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -77,6 +78,7 @@ static void decomp_00308318(void) {
 }
 DECOMP_PORT(00308318, 0)
 
+// FlipbooksStaticInit
 static void decomp_00308508(void) {
     Frame frame(0x10);
     call(f_00119290, 0x30851C, 0x4AE950);
@@ -85,59 +87,69 @@ static void decomp_00308508(void) {
 }
 DECOMP_PORT(00308508, 0)
 
+// FlipbooksUnusedNothing1
 static void decomp_00308538(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308538, 0)
 
+// FlipbooksUnusedNothing2
 static void decomp_00308540(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308540, 0)
 
+// FlipbooksUnusedNothing3
 static void decomp_00308548(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308548, 0)
 
+// LightsNothing1
 static void decomp_00308550(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308550, 0)
 
+// LightsZero
 static void decomp_00308558(void) {
     return ret(0);
 }
 DECOMP_PORT(00308558, 0)
 
+// LightsNothing2
 static void decomp_00308560(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308560, kDiffNoResult)
 
+// LightsNothing3
 static void decomp_00308568(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308568, kDiffNoResult)
 
+// LightsNothing4
 static void decomp_00308570(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308570, kDiffNoResult)
 
+// LightsNothing5
 static void decomp_00308578(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00308578, kDiffNoResult)
 
+// LightQuadCorners
 static void decomp_00308580(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -222,6 +234,7 @@ static void decomp_00308580(void) {
 }
 DECOMP_PORT(00308580, kDiffNoResult)
 
+// FlipBookPrintFrame
 static void decomp_00308818(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -231,6 +244,7 @@ static void decomp_00308818(void) {
 }
 DECOMP_PORT(00308818, 0)
 
+// FlipBookFrameRead
 static void decomp_00308878(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -362,6 +376,7 @@ L3089AC:
 }
 DECOMP_PORT(00308878, 0)
 
+// ColourToFloats
 static void decomp_00308D08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -374,6 +389,7 @@ static void decomp_00308D08(void) {
 }
 DECOMP_PORT(00308D08, 0)
 
+// FlipBookRead
 static void decomp_00308E10(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -552,6 +568,7 @@ L30917C:
 }
 DECOMP_PORT(00308E10, 0)
 
+// FlipBookDraw
 static void decomp_003091D0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -733,12 +750,14 @@ L309354:
 }
 DECOMP_PORT(003091D0, 0)
 
+// FlipbooksStaticInit2
 static void decomp_003095E8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3095FC, 0x4AE958));
 }
 DECOMP_PORT(003095E8, 0)
 
+// FlipBookLength
 static void decomp_00309608(void) {
     int32_t v9 = result();
     const int32_t self = arg(0);
@@ -759,6 +778,7 @@ static void decomp_00309608(void) {
 }
 DECOMP_PORT(00309608, 0)
 
+// FlipBookRelease
 static void decomp_00309648(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -819,6 +839,7 @@ static void decomp_00309648(void) {
 }
 DECOMP_PORT(00309648, kDiffNoResult)
 
+// FlipBookFrameInit
 static void decomp_00309760(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -834,6 +855,7 @@ static void decomp_00309760(void) {
 }
 DECOMP_PORT(00309760, kDiffFloatRet)
 
+// ByteBetween
 static void decomp_003097D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -844,6 +866,7 @@ static void decomp_003097D8(void) {
 }
 DECOMP_PORT(003097D8, kDiffFloatRet)
 
+// FlipBookFind
 static void decomp_00309818(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -866,6 +889,7 @@ static void decomp_00309818(void) {
 }
 DECOMP_PORT(00309818, 0)
 
+// FlipBookFree
 static void decomp_00309878(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -926,6 +950,7 @@ static void decomp_00309878(void) {
 }
 DECOMP_PORT(00309878, 0)
 
+// FlipBookHold
 static void decomp_00309990(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0x28) + 1;
@@ -939,6 +964,7 @@ static void decomp_00309990(void) {
 }
 DECOMP_PORT(00309990, 0)
 
+// FlipBookNeedTextures
 static void decomp_003099C0(void) {
     Frame frame(0x60);
     int32_t v28 = result();
@@ -977,6 +1003,7 @@ static void decomp_003099C0(void) {
 }
 DECOMP_PORT(003099C0, 0)
 
+// FlipBookReadBlend
 static void decomp_00309A80(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1007,6 +1034,7 @@ static void decomp_00309A80(void) {
 }
 DECOMP_PORT(00309A80, 0)
 
+// FlipBookReadColour
 static void decomp_00309B98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1028,6 +1056,7 @@ static void decomp_00309B98(void) {
 }
 DECOMP_PORT(00309B98, 0)
 
+// NodeIsDefault
 static void decomp_00309C20(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1036,6 +1065,7 @@ static void decomp_00309C20(void) {
 }
 DECOMP_PORT(00309C20, 0)
 
+// NodeIsFrame
 static void decomp_00309C58(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1044,6 +1074,7 @@ static void decomp_00309C58(void) {
 }
 DECOMP_PORT(00309C58, 0)
 
+// FlipBookElemRead
 static void decomp_00309C90(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1076,6 +1107,7 @@ static void decomp_00309C90(void) {
 }
 DECOMP_PORT(00309C90, 0)
 
+// FlipBookSequenceRead
 static void decomp_00309E00(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1221,6 +1253,7 @@ L30A07C:
 }
 DECOMP_PORT(00309E00, 0)
 
+// FlipBookSequenceFree
 static void decomp_0030A0B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1243,12 +1276,14 @@ static void decomp_0030A0B8(void) {
 }
 DECOMP_PORT(0030A0B8, kDiffNoResult)
 
+// FlipbooksStaticInit3
 static void decomp_0030A128(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x30A13C, 0x4AE960));
 }
 DECOMP_PORT(0030A128, 0)
 
+// FlipBookSequenceDraw
 static void decomp_0030A148(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1286,6 +1321,7 @@ static void decomp_0030A148(void) {
 }
 DECOMP_PORT(0030A148, 0)
 
+// FlipBookSequenceLength
 static void decomp_0030A250(void) {
     int32_t v9 = result();
     const int32_t self = arg(0);
@@ -1306,6 +1342,7 @@ static void decomp_0030A250(void) {
 }
 DECOMP_PORT(0030A250, kDiffFloatRet)
 
+// NodeIsSequence
 static void decomp_0030A290(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1314,6 +1351,7 @@ static void decomp_0030A290(void) {
 }
 DECOMP_PORT(0030A290, 0)
 
+// FlipBookNodeDestroy
 static void decomp_0030A2C8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1329,6 +1367,7 @@ static void decomp_0030A2C8(void) {
 }
 DECOMP_PORT(0030A2C8, kDiffNoResult)
 
+// FlipBookNodeRead
 static void decomp_0030A330(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1344,6 +1383,7 @@ static void decomp_0030A330(void) {
 }
 DECOMP_PORT(0030A330, 0)
 
+// FlipBookElemMake
 static void decomp_0030A3F0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1368,6 +1408,7 @@ static void decomp_0030A3F0(void) {
 }
 DECOMP_PORT(0030A3F0, 0)
 
+// FlipBookElemLength
 static void decomp_0030A4C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1375,6 +1416,7 @@ static void decomp_0030A4C8(void) {
 }
 DECOMP_PORT(0030A4C8, 0)
 
+// FlipBookElemDraw
 static void decomp_0030A4E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1383,12 +1425,14 @@ static void decomp_0030A4E8(void) {
 }
 DECOMP_PORT(0030A4E8, 0)
 
+// FlipBookElemIsReady
 static void decomp_0030A4F0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4) != 0);
 }
 DECOMP_PORT(0030A4F0, 0)
 
+// FlipBookElemDestroy
 static void decomp_0030A500(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1401,6 +1445,7 @@ static void decomp_0030A500(void) {
 }
 DECOMP_PORT(0030A500, 0)
 
+// FlipBookPartDestroy
 static void decomp_0030A558(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -5,6 +5,7 @@
 // Native code around it: hle_movie.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012D6B8(void), f_0012DB78(void), f_0012DC30(void), f_0012DC38(void), f_0012E9B0(void), f_00132548(void);
@@ -18,13 +19,14 @@ void f_0035C170(void), f_0035C3F8(void), f_0035E340(void), f_0035E488(void), f_0
 
 using namespace decomp_lang;
 
+// GraphicsBegin
 static void decomp_0033EB30(void) {
     Frame frame(0x10);
     i32(0x4C9670) = 6;
     int32_t v6 = call(f_00359F80, 0x33EB4C, 6);
     int32_t v11 = i32(v6 + 4);
-    i32(0x3DC978) = i32(v6);
-    i32(0x3DC97C) = v11;
+    view::screen_width() = i32(v6);
+    view::screen_height() = v11;
     i8(0x3DC968) = u8(v6 + 0xC);
     int32_t v21 = i32(v6 + 8);
     int32_t v22 = i32(v6);
@@ -46,6 +48,7 @@ static void decomp_0033EB30(void) {
 }
 DECOMP_PORT(0033EB30, kDiffNoResult)
 
+// GraphicsEnd
 static void decomp_0033EC28(void) {
     Frame frame(0x20);
     call(f_0020E230, 0x33EC3C);
@@ -69,43 +72,49 @@ static void decomp_0033EC78(void) {
 }
 DECOMP_PORT_INSIDE(0033EC78, 0)
 
+// ScreenFlipMode
 static void decomp_0033ECB0(void) {
     const int32_t self = arg(0);
     return tail(f_0035E488, self);
 }
 DECOMP_PORT(0033ECB0, kDiffNoResult)
 
+// ScreenFade
 static void decomp_0033ECC0(void) {
     const Num x0 = arg_f(0);
     return tail(f_0035E340, x0);
 }
 DECOMP_PORT(0033ECC0, kDiffNoResult)
 
+// GraphicsSetupStaticInit
 static void decomp_0033ECC8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x33ECDC, 0x4C9668));
 }
 DECOMP_PORT(0033ECC8, 0)
 
+// GraphicsSetupUnusedNothing1
 static void decomp_0033ECE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0033ECE8, 0)
 
+// GraphicsForget
 static void decomp_0033ECF0(void) {
     i32(0x4C9674) = 0;
     return ret(0x4D0000);
 }
 DECOMP_PORT(0033ECF0, kDiffNoResult)
 
+// ScreenCanvasSetUp
 static void decomp_0033ED00(void) {
     const int32_t self = arg(0);
     int32_t v2 = u8(0x3DC968);
     i8(self + 1) = 0x84;
     i8(self) = v2;
-    int32_t v9 = i32(0x3DC978);
-    int32_t v10 = i32(0x3DC97C);
+    int32_t v9 = view::screen_width();
+    int32_t v10 = view::screen_height();
     i32(0x4C9674) = 1;
     i32(self + 0x20) = v10;
     i32(self + 0x10) = v9 * 2;
@@ -119,16 +128,19 @@ static void decomp_0033ED00(void) {
 }
 DECOMP_PORT(0033ED00, 0)
 
+// CanvasDropTarget
 static void decomp_0033ED60(void) {
     return tail(f_00348F60);
 }
 DECOMP_PORT(0033ED60, 0)
 
+// CanvasDropTargetAgain
 static void decomp_0033ED68(void) {
     return tail(f_00348F60);
 }
 DECOMP_PORT(0033ED68, 0)
 
+// CanvasSetUp
 static void decomp_0033ED70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -146,6 +158,7 @@ static void decomp_0033ED70(void) {
 }
 DECOMP_PORT(0033ED70, kDiffNoResult)
 
+// CanvasInit
 static void decomp_0033ED98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -154,6 +167,7 @@ static void decomp_0033ED98(void) {
 }
 DECOMP_PORT(0033ED98, kDiffNoResult)
 
+// CanvasInitFormat
 static void decomp_0033EDA8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -175,6 +189,7 @@ static void decomp_0033EDA8(void) {
 }
 DECOMP_PORT(0033EDA8, kDiffNoResult)
 
+// CanvasFree
 static void decomp_0033EE80(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -185,6 +200,7 @@ static void decomp_0033EE80(void) {
 }
 DECOMP_PORT(0033EE80, 0)
 
+// CanvasDestroy
 static void decomp_0033EEE0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -199,6 +215,7 @@ static void decomp_0033EEE0(void) {
 }
 DECOMP_PORT(0033EEE0, 0)
 
+// CanvasFromStamp
 static void decomp_0033EF20(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -220,6 +237,7 @@ static void decomp_0033EF20(void) {
 }
 DECOMP_PORT(0033EF20, 0)
 
+// CanvasFreeLocked
 static void decomp_0033EFF8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -229,6 +247,7 @@ static void decomp_0033EFF8(void) {
 }
 DECOMP_PORT(0033EFF8, 0)
 
+// CanvasRead
 static void decomp_0033F048(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -305,6 +324,7 @@ L33F21C:
 }
 DECOMP_PORT(0033F048, 0)
 
+// StampFree
 static void decomp_0033F258(void) {
     const int32_t self = arg(0);
     return tail(f_00132548, self);

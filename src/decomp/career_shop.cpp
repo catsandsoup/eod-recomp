@@ -20,12 +20,14 @@ void f_002E4440(void), f_00331DF0(void), f_00331E48(void), f_003A3CC8(void), f_0
 
 using namespace decomp_lang;
 
+// CareerWantsInfo
 static void decomp_002DE260(void) {
     Frame frame(0x10);
     return ret(call(f_001120D8, 0x2DE278, 0x41E688 /* "info" */, 0));
 }
 DECOMP_PORT(002DE260, 0)
 
+// CarPartPut
 static void decomp_002DE288(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -56,6 +58,7 @@ static void decomp_002DE288(void) {
 }
 DECOMP_PORT(002DE288, kDiffNoResult)
 
+// CarPartTakeOff
 static void decomp_002DE3D8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -85,6 +88,7 @@ static void decomp_002DE3D8(void) {
 }
 DECOMP_PORT(002DE3D8, kDiffNoResult)
 
+// CatalogLoad
 static void decomp_002DE518(void) {
     Frame frame(0xC0);
     int32_t v257;
@@ -353,6 +357,7 @@ L2DEB6C:
 }
 DECOMP_PORT(002DE518, 0)
 
+// CatalogBegin
 static void decomp_002DEC38(void) {
     Frame frame(0x60);
     i32(0x4AAF78) = call(f_0012E7D0, 0x2DEC74, 0x1D88, 0x41EA08 /* "parts list" */);
@@ -369,6 +374,7 @@ static void decomp_002DEC38(void) {
 }
 DECOMP_PORT(002DEC38, kDiffNoResult)
 
+// CatalogBestOfKind
 static void decomp_002DEE30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -408,6 +414,7 @@ static void decomp_002DEE30(void) {
 }
 DECOMP_PORT(002DEE30, 0)
 
+// CatalogPartTexts
 static void decomp_002DEF98(void) {
     Frame frame(0x160);
     const int32_t self = arg(0);
@@ -934,12 +941,14 @@ L2DFBA8:
 }
 DECOMP_PORT(002DEF98, kDiffNoResult)
 
+// CareerShopStaticInit
 static void decomp_002DFC48(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DFC5C, 0x4AAF70));
 }
 DECOMP_PORT(002DFC48, 0)
 
+// CatalogPriceForCar
 static void decomp_002DFC68(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1039,6 +1048,7 @@ L2DFD90:
 }
 DECOMP_PORT(002DFC68, 0)
 
+// CatalogPartAt
 static void decomp_002DFDD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1046,11 +1056,13 @@ static void decomp_002DFDD0(void) {
 }
 DECOMP_PORT(002DFDD0, 0)
 
+// CatalogPartCount
 static void decomp_002DFE10(void) {
     return ret(i32(0x4AAF88) + i32(0x4AAF8C) + i32(0x4AAF90) + i32(0x4AAF94));
 }
 DECOMP_PORT(002DFE10, 0)
 
+// CatalogFindPart
 static void decomp_002DFE38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1153,6 +1165,7 @@ L2DFF34:
 }
 DECOMP_PORT(002DFE38, 0)
 
+// CatalogPartField1C
 static void decomp_002DFF78(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1161,6 +1174,7 @@ static void decomp_002DFF78(void) {
 }
 DECOMP_PORT(002DFF78, 0)
 
+// CarPartRemoveOld
 static void decomp_002DFF98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1177,6 +1191,7 @@ static void decomp_002DFF98(void) {
 }
 DECOMP_PORT(002DFF98, kDiffNoResult)
 
+// CatalogEnd
 static void decomp_002E0018(void) {
     Frame frame(0x20);
     int32_t v16;
@@ -1203,6 +1218,7 @@ static void decomp_002E0018(void) {
 }
 DECOMP_PORT(002E0018, kDiffNoResult)
 
+// CareerFinish
 static void decomp_002E0098(void) {
     Frame frame(0x10);
     const int32_t d = arg(3);

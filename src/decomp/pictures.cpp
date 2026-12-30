@@ -17,6 +17,7 @@ void f_003A30D0(void), f_003A4D58(void), f_003A72D8(void), f_003A738C(void), f_0
 
 using namespace decomp_lang;
 
+// ArtReadInfo
 static void decomp_0029C578(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -63,12 +64,14 @@ static void decomp_0029C578(void) {
 }
 DECOMP_PORT(0029C578, kDiffNoResult)
 
+// ArtBegin
 static void decomp_0029C758(void) {
     if (i32(0x3D7448) == 0) return ret(0x3D0000);
     return tail(f_00331DF0, 0x413AF0 /* "gArt started twice. (tracker != NULL)" */);
 }
 DECOMP_PORT(0029C758, kDiffNoResult)
 
+// ArtLoad
 static void decomp_0029C778(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -138,6 +141,7 @@ static void decomp_0029C778(void) {
 }
 DECOMP_PORT(0029C778, 0)
 
+// ArtFree
 static void decomp_0029C968(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -185,6 +189,7 @@ L29C9F8:
 }
 DECOMP_PORT(0029C968, 0)
 
+// ArtDraw
 static void decomp_0029CA40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -267,6 +272,7 @@ L29CB20:
 }
 DECOMP_PORT(0029CA40, 0)
 
+// ArtDrawSized
 static void decomp_0029CB50(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -413,6 +419,7 @@ L29CC78:
 }
 DECOMP_PORT(0029CB50, 0)
 
+// ArtDrawTiled
 static void decomp_0029CF30(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -633,6 +640,7 @@ L29D178:
 }
 DECOMP_PORT(0029CF30, 0)
 
+// ArtDrawTurned
 static void decomp_0029D3D8(void) {
     Frame frame(0x180);
     const int32_t self = arg(0);
@@ -730,11 +738,13 @@ L29D504:
 }
 DECOMP_PORT(0029D3D8, 0)
 
+// ArtPrintStats
 static void decomp_0029D648(void) {
     return tail(f_00331E48, 0x413CD8 /* "gArt: Stats unavailable on non-windows platform" */);
 }
 DECOMP_PORT(0029D648, 0)
 
+// ArtSequenceDestroy
 static void decomp_0029D658(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -776,6 +786,7 @@ static void decomp_0029D658(void) {
 }
 DECOMP_PORT(0029D658, 0)
 
+// ArtSequenceTextureOf
 static void decomp_0029D728(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -840,6 +851,7 @@ static void decomp_0029D728(void) {
 }
 DECOMP_PORT(0029D728, 0)
 
+// PicturesStaticInit
 static void decomp_0029DA48(void) {
     Frame frame(0x10);
     call(f_00119290, 0x29DA5C, 0x4A7E58);
@@ -848,6 +860,7 @@ static void decomp_0029DA48(void) {
 }
 DECOMP_PORT(0029DA48, 0)
 
+// ArtSequenceNeedAll
 static void decomp_0029DA78(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -893,6 +906,7 @@ L29DAFC:
 }
 DECOMP_PORT(0029DA78, kDiffNoResult)
 
+// DynoTexSetEmpty
 static void decomp_0029DB50(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -906,6 +920,7 @@ static void decomp_0029DB50(void) {
 }
 DECOMP_PORT(0029DB50, 0)
 
+// DynoTexInit
 static void decomp_0029DB98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -921,6 +936,7 @@ static void decomp_0029DB98(void) {
 }
 DECOMP_PORT(0029DB98, 0)
 
+// ArtTexture
 static void decomp_0029DBF8(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(-1);
@@ -928,6 +944,7 @@ static void decomp_0029DBF8(void) {
 }
 DECOMP_PORT(0029DBF8, 0)
 
+// ArtPictureCount
 static void decomp_0029DC10(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -944,6 +961,7 @@ static void decomp_0029DC10(void) {
 }
 DECOMP_PORT(0029DC10, 0)
 
+// ArtPictureHeight
 static void decomp_0029DC50(void) {
     Frame frame(0x10);
     int32_t v9 = result();
@@ -1034,6 +1052,7 @@ L29DD50:
 }
 DECOMP_PORT(0029DC50, kDiffFloatRet | kDiffNoResult)
 
+// ArtPictureWidth
 static void decomp_0029DD80(void) {
     Frame frame(0x10);
     int32_t v9 = result();
@@ -1124,6 +1143,7 @@ L29DE80:
 }
 DECOMP_PORT(0029DD80, kDiffFloatRet | kDiffNoResult)
 
+// ArtDrawPart
 static void decomp_0029DEB0(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -1170,6 +1190,7 @@ static void decomp_0029DEB0(void) {
 }
 DECOMP_PORT(0029DEB0, 0)
 
+// ArtDrawInBox
 static void decomp_0029E138(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -1305,6 +1326,7 @@ L29E268:
 }
 DECOMP_PORT(0029E138, 0)
 
+// ArtEnd
 static void decomp_0029E4C8(void) {
     Frame frame(0x30);
     int32_t v5 = i32(0x3D7448);
@@ -1325,6 +1347,7 @@ static void decomp_0029E4C8(void) {
 }
 DECOMP_PORT(0029E4C8, kDiffNoResult)
 
+// ArtSequenceFirst
 static void decomp_0029E540(void) {
     const int32_t self = arg(0);
     if (i32(self + 8) == 0) return ret(-1);

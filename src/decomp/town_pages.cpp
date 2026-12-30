@@ -5,6 +5,7 @@
 // Called by: town, career_results, career_counters, career_pages, bets, dealer, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0011F8B0(void), f_0011F8C0(void), f_00120BE8(void), f_00120C28(void), f_00120C50(void);
@@ -24,6 +25,7 @@ void f_003A5FD0(void), f_003A7068(void), f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// CareerGoalText
 static void decomp_0036D0B0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -72,6 +74,7 @@ static void decomp_0036D0B0(void) {
 }
 DECOMP_PORT(0036D0B0, kDiffNoResult)
 
+// HomeBasePickPaint
 static void decomp_0036D230(void) {
     Frame frame(0x20);
     int32_t v20;
@@ -87,6 +90,7 @@ static void decomp_0036D230(void) {
 }
 DECOMP_PORT(0036D230, 0)
 
+// HomeBasePickRepair
 static void decomp_0036D278(void) {
     Frame frame(0x40);
     int32_t v5 = call(f_002E2EC8, 0x36D28C);
@@ -108,6 +112,7 @@ static void decomp_0036D278(void) {
 }
 DECOMP_PORT(0036D278, 0)
 
+// HomeBasePickUse
 static void decomp_0036D300(void) {
     Frame frame(0x20);
     int32_t v10 = 9;
@@ -116,6 +121,7 @@ static void decomp_0036D300(void) {
 }
 DECOMP_PORT(0036D300, 0)
 
+// HomeBaseConditionText
 static void decomp_0036D330(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_002E2EC8, 0x36D344);
@@ -130,6 +136,7 @@ static void decomp_0036D330(void) {
 }
 DECOMP_PORT(0036D330, kDiffNoResult)
 
+// HomeBaseCarDamage
 static void decomp_0036D3D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -146,6 +153,7 @@ static void decomp_0036D3D0(void) {
 }
 DECOMP_PORT(0036D3D0, kDiffFloatRet | kDiffNoResult)
 
+// HomeBaseShowFirst
 static void decomp_0036D428(void) {
     Frame frame(0x10);
     if (call(f_00271878, 0x36D438) == 0) {
@@ -157,6 +165,7 @@ static void decomp_0036D428(void) {
 }
 DECOMP_PORT(0036D428, 0)
 
+// HomeBaseHideRows
 static void decomp_0036D468(void) {
     Frame frame(0x30);
     int32_t v29;
@@ -181,6 +190,7 @@ static void decomp_0036D468(void) {
 }
 DECOMP_PORT(0036D468, 0)
 
+// BuyFirstScreen
 static void decomp_0036D4E8(void) {
     Frame frame(0x90);
     i32(frame.sp + 0x10) = 0x1B;
@@ -209,6 +219,7 @@ static void decomp_0036D4E8(void) {
 }
 DECOMP_PORT(0036D4E8, kDiffNoResult)
 
+// PickCarForEve
 static void decomp_0036D5D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -225,11 +236,13 @@ static void decomp_0036D5D0(void) {
 }
 DECOMP_PORT(0036D5D0, 0)
 
+// HomeBaseMode
 static void decomp_0036D620(void) {
     return ret(i32(0x3E5B18));
 }
 DECOMP_PORT(0036D620, 0)
 
+// GoalBarDraw
 static void decomp_0036D630(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -244,6 +257,7 @@ static void decomp_0036D630(void) {
 }
 DECOMP_PORT(0036D630, 0)
 
+// GoalBarDestroy
 static void decomp_0036D740(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -251,6 +265,7 @@ static void decomp_0036D740(void) {
 }
 DECOMP_PORT(0036D740, 0)
 
+// ProgressBarWithLossDraw
 static void decomp_0036D748(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -262,6 +277,7 @@ static void decomp_0036D748(void) {
 }
 DECOMP_PORT(0036D748, 0)
 
+// ProgressBarWithLossDestroy
 static void decomp_0036D7A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -269,6 +285,7 @@ static void decomp_0036D7A8(void) {
 }
 DECOMP_PORT(0036D7A8, 0)
 
+// ProgressBarDrawText
 static void decomp_0036D7B0(void) {
     int32_t v9 = result();
     const int32_t self = arg(0);
@@ -283,6 +300,7 @@ static void decomp_0036D7B0(void) {
 }
 DECOMP_PORT(0036D7B0, 0)
 
+// ProgressBarDrawFrame
 static void decomp_0036D828(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -301,6 +319,7 @@ static void decomp_0036D828(void) {
 }
 DECOMP_PORT(0036D828, kDiffNoResult)
 
+// ProgressBarDraw
 static void decomp_0036D938(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -309,6 +328,7 @@ static void decomp_0036D938(void) {
 }
 DECOMP_PORT(0036D938, 0)
 
+// ProgressBarOpen
 static void decomp_0036D960(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -320,6 +340,7 @@ static void decomp_0036D960(void) {
 }
 DECOMP_PORT(0036D960, kDiffFloatRet)
 
+// ProgressBarDestroy
 static void decomp_0036D9C8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -334,6 +355,7 @@ static void decomp_0036D9C8(void) {
 }
 DECOMP_PORT(0036D9C8, 0)
 
+// RepairBarSetHome
 static void decomp_0036DA20(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -360,6 +382,7 @@ static void decomp_0036DA20(void) {
 }
 DECOMP_PORT(0036DA20, kDiffNoResult)
 
+// RepairBarDraw
 static void decomp_0036DAA8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -414,6 +437,7 @@ static void decomp_0036DAA8(void) {
 }
 DECOMP_PORT(0036DAA8, 0)
 
+// RepairBarUpdate
 static void decomp_0036DD38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -429,6 +453,7 @@ static void decomp_0036DD38(void) {
 }
 DECOMP_PORT(0036DD38, kDiffFloatRet)
 
+// RepairBarKeyDown
 static void decomp_0036DDA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -455,6 +480,7 @@ L36DDD0:
 }
 DECOMP_PORT(0036DDA0, 0)
 
+// RepairBarOpen
 static void decomp_0036DE40(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -466,6 +492,7 @@ static void decomp_0036DE40(void) {
 }
 DECOMP_PORT(0036DE40, kDiffFloatRet)
 
+// RepairBarDestroy
 static void decomp_0036DE90(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -477,6 +504,7 @@ static void decomp_0036DE90(void) {
 }
 DECOMP_PORT(0036DE90, 0)
 
+// StatNumberDrawFrame
 static void decomp_0036DEE0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -497,6 +525,7 @@ static void decomp_0036DEE0(void) {
 }
 DECOMP_PORT(0036DEE0, 0)
 
+// StatNumberStepHome
 static void decomp_0036DFF0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -518,12 +547,14 @@ static void decomp_0036DFF0(void) {
 }
 DECOMP_PORT(0036DFF0, kDiffFloatRet)
 
+// StatNumberClearHome
 static void decomp_0036E108(void) {
     const int32_t self = arg(0);
     return tail(f_003A5FD0, self + 0x30, 0, 3);
 }
 DECOMP_PORT(0036E108, 0)
 
+// TownPagesChoiceDestroy
 static void decomp_0036E118(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -531,111 +562,130 @@ static void decomp_0036E118(void) {
 }
 DECOMP_PORT(0036E118, 0)
 
+// TownPagesUnusedZero1
 static void decomp_0036E120(void) {
     return ret(0);
 }
 DECOMP_PORT(0036E120, 0)
 
+// TownPagesUnusedZero2
 static void decomp_0036E128(void) {
     return ret(0);
 }
 DECOMP_PORT(0036E128, 0)
 
+// TownPagesUnusedZero3
 static void decomp_0036E130(void) {
     return ret(0);
 }
 DECOMP_PORT(0036E130, 0)
 
+// TownPagesUnusedNothing1
 static void decomp_0036E138(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E138, 0)
 
+// TownPagesUnusedNothing2
 static void decomp_0036E140(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E140, 0)
 
+// TownPagesUnusedNothing3
 static void decomp_0036E148(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E148, 0)
 
+// TownPagesUnusedNothing4
 static void decomp_0036E150(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E150, 0)
 
+// TownPagesUnusedNothing5
 static void decomp_0036E158(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E158, 0)
 
+// TownPagesUnusedNothing6
 static void decomp_0036E160(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E160, 0)
 
+// TownPagesUnusedNothing7
 static void decomp_0036E168(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E168, 0)
 
+// TownPagesUnusedNothing8
 static void decomp_0036E170(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E170, 0)
 
+// TownPagesUnusedNothing9
 static void decomp_0036E178(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E178, 0)
 
+// TownPagesUnusedNothing10
 static void decomp_0036E180(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E180, 0)
 
+// TownPagesUnusedNothing11
 static void decomp_0036E188(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E188, 0)
 
+// TownPagesUnusedNothing12
 static void decomp_0036E190(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E190, 0)
 
+// TownPagesUnusedRedraw1
 static void decomp_0036E198(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(0036E198, 0)
 
+// TownPagesUnusedNothing13
 static void decomp_0036E1A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E1A0, 0)
 
+// TownPagesUnusedNothing14
 static void decomp_0036E1A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E1A8, 0)
 
+// PageInit23
 static void decomp_0036E1B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -645,6 +695,7 @@ static void decomp_0036E1B0(void) {
 }
 DECOMP_PORT(0036E1B0, 0)
 
+// HomeBasePickCar
 static void decomp_0036E1D8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -656,6 +707,7 @@ static void decomp_0036E1D8(void) {
 }
 DECOMP_PORT(0036E1D8, 0)
 
+// RepairBarTextHome
 static void decomp_0036E248(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -675,6 +727,7 @@ static void decomp_0036E248(void) {
 }
 DECOMP_PORT(0036E248, kDiffNoResult)
 
+// RepairBarKeepInRangeHome
 static void decomp_0036E310(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v6
@@ -683,18 +736,21 @@ static void decomp_0036E310(void) {
 }
 DECOMP_PORT(0036E310, kDiffNoResult)
 
+// TownPagesUnusedNothing15
 static void decomp_0036E330(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E330, 0)
 
+// TownPagesUnusedNothing16
 static void decomp_0036E338(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E338, 0)
 
+// RaceDayStartEvent
 static void decomp_0036E340(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -724,6 +780,7 @@ L36E398:
 }
 DECOMP_PORT(0036E340, kDiffNoResult)
 
+// AskLeaveEve
 static void decomp_0036E3F8(void) {
     Frame frame(0x2E0);
     const int32_t self = arg(0);
@@ -765,6 +822,7 @@ static void decomp_0036E3F8(void) {
 }
 DECOMP_PORT(0036E3F8, 0)
 
+// RaceDayDrawBehind
 static void decomp_0036E568(void) {
     Frame frame(0x60);
     call(f_001D3D80, 0x36E580, frame.sp, frame.sp + 0x30);
@@ -784,13 +842,14 @@ static void decomp_0036E568(void) {
         }
         call(f_0034E120, 0x36E630);
         int32_t v63 = call(f_00210FB8, 0x36E638);
-        call(f_0034E198, 0x36E654, 0, 0, i32(0x3DC978), i32(0x3DC97C), v63 << 0x18);
+        call(f_0034E198, 0x36E654, 0, 0, view::screen_width(), view::screen_height(), v63 << 0x18);
         v43 = call(f_0034F670, 0x36E65C);
     }
     return ret(v43);
 }
 DECOMP_PORT(0036E568, 0)
 
+// RaceDayDrawOnce
 static void decomp_0036E670(void) {
     Frame frame(0x10);
     call(f_0034D5C0, 0x36E680);
@@ -800,6 +859,7 @@ static void decomp_0036E670(void) {
 }
 DECOMP_PORT(0036E670, kDiffNoResult)
 
+// TownPagesStaticInit
 static void decomp_0036E6A0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x36E6B4, 0x4DD358);
@@ -813,6 +873,7 @@ static void decomp_0036E6A0(void) {
 }
 DECOMP_PORT(0036E6A0, 0)
 
+// RaceDayRunMenu
 static void decomp_0036E6F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -833,12 +894,14 @@ static void decomp_0036E6F0(void) {
 }
 DECOMP_PORT(0036E6F0, 0)
 
+// RaceDayAfterFrame
 static void decomp_0036E790(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036E790, 0)
 
+// RaceDayIsLastEvent
 static void decomp_0036E798(void) {
     Frame frame(0x20);
     int32_t v9 = 0;
@@ -850,18 +913,21 @@ static void decomp_0036E798(void) {
 }
 DECOMP_PORT(0036E798, 0)
 
+// AskRestartEve
 static void decomp_0036E7E0(void) {
     Frame frame(0x10);
     return ret(call(f_0036E3F8, 0x36E7FC, 0x42B8B0 /* "This will abandon the eve!" */, 0x42B8F0 /* "Are you sure you want to restart?" */));
 }
 DECOMP_PORT(0036E7E0, 0)
 
+// AskExitEve
 static void decomp_0036E808(void) {
     Frame frame(0x10);
     return ret(call(f_0036E3F8, 0x36E824, 0x42B8B0 /* "This will abandon the eve!" */, 0x42B8D0 /* "Are you sure you want to exit?" */));
 }
 DECOMP_PORT(0036E808, 0)
 
+// RaceDayMayLeave
 static void decomp_0036E830(void) {
     Frame frame(0x10);
     int32_t v7 = 1;
@@ -870,6 +936,7 @@ static void decomp_0036E830(void) {
 }
 DECOMP_PORT(0036E830, 0)
 
+// RaceDayEventIsKind4
 static void decomp_0036E868(void) {
     Frame frame(0x20);
     int32_t v9 = 0;

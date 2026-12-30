@@ -16,6 +16,7 @@ void f_00331E48(void);
 
 using namespace decomp_lang;
 
+// CrowdBegin
 static void decomp_00267CB8(void) {
     Frame frame(0x40);
     int32_t v10 = call(f_0012E870, 0x267CE0, 0x24, 0x40F6A8 /* "Crowd" */);
@@ -44,6 +45,7 @@ static void decomp_00267CB8(void) {
 }
 DECOMP_PORT(00267CB8, kDiffNoResult)
 
+// CrowdRampStep
 static void decomp_00267E00(void) {
     Frame frame(0x30);
     Num r259;
@@ -282,6 +284,7 @@ L268258:
 }
 DECOMP_PORT(00267E00, kDiffNoResult)
 
+// CrowdRampStart
 static void decomp_00268490(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -291,6 +294,7 @@ static void decomp_00268490(void) {
 }
 DECOMP_PORT(00268490, kDiffNoResult)
 
+// CrowdPickSwell
 static void decomp_002684A0(void) {
     Frame frame(0x30);
     if (call(f_0012F4F0, 0x2684BC, 6, 2) != 0) {
@@ -304,12 +308,14 @@ static void decomp_002684A0(void) {
 }
 DECOMP_PORT(002684A0, 0)
 
+// CrowdStaticInit
 static void decomp_00268570(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x268584, 0x4A15D8));
 }
 DECOMP_PORT(00268570, 0)
 
+// CrowdUpdate
 static void decomp_00268590(void) {
     Frame frame(0x50);
     const Num x0 = arg_f(0);
@@ -347,6 +353,7 @@ static void decomp_00268590(void) {
 }
 DECOMP_PORT(00268590, 0)
 
+// CrowdReset
 static void decomp_00268660(void) {
     int32_t v2 = i32(0x3D72C0);
     int32_t v4 = i32(0x3D72C4);
@@ -376,6 +383,7 @@ static void decomp_00268660(void) {
 }
 DECOMP_PORT(00268660, kDiffNoResult)
 
+// CrowdEnd
 static void decomp_002686E0(void) {
     Frame frame(0x30);
     int32_t v8 = result();
@@ -396,12 +404,14 @@ static void decomp_002686E0(void) {
 }
 DECOMP_PORT(002686E0, kDiffNoResult)
 
+// CrowdRampVolume
 static void decomp_00268758(void) {
     const int32_t self = arg(0);
     return ret_f(f32(self + 0x1C) * f32(0x3D72BC) * f32(0x3D72B8), 0x3D0000);
 }
 DECOMP_PORT(00268758, kDiffFloatRet | kDiffNoResult)
 
+// CrowdRampSet
 static void decomp_00268778(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -455,6 +465,7 @@ L268808:
 }
 DECOMP_PORT(00268778, 0)
 
+// CrowdRampClear
 static void decomp_00268858(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v4
@@ -469,6 +480,7 @@ static void decomp_00268858(void) {
 }
 DECOMP_PORT(00268858, kDiffNoResult)
 
+// CrowdRampDestroy
 static void decomp_00268888(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -484,11 +496,13 @@ static void decomp_00268888(void) {
 }
 DECOMP_PORT(00268888, kDiffNoResult)
 
+// CrowdRandomSwitch
 static void decomp_002688F0(void) {
     return tail(f_0012ED60, 1);
 }
 DECOMP_PORT(002688F0, kDiffNoResult)
 
+// CrowdNewRamp
 static void decomp_002688F8(void) {
     Frame frame(0x80);
     int32_t v16;
@@ -536,6 +550,7 @@ static void decomp_002688F8(void) {
 }
 DECOMP_PORT(002688F8, 0)
 
+// CrowdExcitement
 static void decomp_00268A40(void) {
     Frame frame(0x20);
     Num r20;

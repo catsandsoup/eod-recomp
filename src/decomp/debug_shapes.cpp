@@ -16,6 +16,7 @@ void f_0039C890(void), f_003B1BD0(void);
 
 using namespace decomp_lang;
 
+// StartLineBegin
 static void decomp_0032E220(void) {
     Frame frame(0x1B0);
     int32_t v128;
@@ -181,6 +182,7 @@ L32E5D4:
 }
 DECOMP_PORT(0032E220, kDiffNoResult)
 
+// StartLineDraw
 static void decomp_0032E638(void) {
     Frame frame(0x20);
     int32_t v5 = i32(0x3DC1C0);
@@ -191,12 +193,14 @@ static void decomp_0032E638(void) {
 }
 DECOMP_PORT(0032E638, kDiffNoResult)
 
+// DebugShapesStaticInit
 static void decomp_0032E688(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x32E69C, 0x4AF198));
 }
 DECOMP_PORT(0032E688, 0)
 
+// StartLineEnd
 static void decomp_0032E6A8(void) {
     Frame frame(0x30);
     int32_t v8 = result();
@@ -214,6 +218,7 @@ static void decomp_0032E6A8(void) {
 }
 DECOMP_PORT(0032E6A8, kDiffNoResult)
 
+// PlatformBegin
 static void decomp_0032E708(void) {
     Frame frame(0x90);
     const int32_t d = arg(3);

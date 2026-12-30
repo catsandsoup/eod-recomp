@@ -14,6 +14,7 @@ void f_00355290(void), f_003A5FD0(void), f_003A72D8(void);
 
 using namespace decomp_lang;
 
+// ScreenLightAdd
 static void decomp_00307B90(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -64,6 +65,7 @@ static void decomp_00307B90(void) {
 }
 DECOMP_PORT(00307B90, kDiffNoResult)
 
+// EffectLightsStaticInit
 static void decomp_00307D78(void) {
     Frame frame(0x10);
     call(f_00119290, 0x307D8C, 0x4AE940);
@@ -72,6 +74,7 @@ static void decomp_00307D78(void) {
 }
 DECOMP_PORT(00307D78, 0)
 
+// CarLightsReset
 static void decomp_00307DA8(void) {
     int32_t v16;
     int32_t v1 = i32(0x3DBFCC);
@@ -109,6 +112,7 @@ static void decomp_00307DA8(void) {
 }
 DECOMP_PORT(00307DA8, kDiffNoResult)
 
+// LightsEnd
 static void decomp_00307E38(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -145,6 +149,7 @@ static void decomp_00307E38(void) {
 }
 DECOMP_PORT(00307E38, kDiffNoResult)
 
+// ScreenLightsBegin
 static void decomp_00307F28(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x307F44, 0x3DC028, 0, 0x20);
@@ -153,6 +158,7 @@ static void decomp_00307F28(void) {
 }
 DECOMP_PORT(00307F28, kDiffNoResult)
 
+// ScreenLightsEnd
 static void decomp_00307F58(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DBFD0);
@@ -175,6 +181,7 @@ static void decomp_00307F58(void) {
 }
 DECOMP_PORT(00307F58, 0)
 
+// CarLightsResetSets
 static void decomp_00307FD8(void) {
     int32_t v16;
     int32_t v1 = i32(0x3DBFCC);
@@ -212,6 +219,7 @@ static void decomp_00307FD8(void) {
 }
 DECOMP_PORT(00307FD8, 0)
 
+// CarLightsFree
 static void decomp_00308068(void) {
     Frame frame(0x40);
     int32_t i = 0;
@@ -233,6 +241,7 @@ static void decomp_00308068(void) {
 }
 DECOMP_PORT(00308068, 0)
 
+// ScreenLightIsShown
 static void decomp_00308100(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -250,6 +259,7 @@ static void decomp_00308100(void) {
 }
 DECOMP_PORT(00308100, 0)
 
+// ScreenLightDestroy
 static void decomp_00308170(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -260,6 +270,7 @@ static void decomp_00308170(void) {
 }
 DECOMP_PORT(00308170, kDiffNoResult)
 
+// CarLightSetDestroy
 static void decomp_003081C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -289,6 +300,7 @@ static void decomp_003081C0(void) {
 }
 DECOMP_PORT(003081C0, kDiffNoResult)
 
+// CarLightDestroy
 static void decomp_00308268(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -299,6 +311,7 @@ static void decomp_00308268(void) {
 }
 DECOMP_PORT(00308268, kDiffNoResult)
 
+// CarLightInit
 static void decomp_00308288(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -309,6 +322,7 @@ static void decomp_00308288(void) {
 }
 DECOMP_PORT(00308288, kDiffNoResult)
 
+// CarLightTextureFind
 static void decomp_00308298(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);

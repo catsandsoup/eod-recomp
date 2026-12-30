@@ -30,6 +30,7 @@ void f_003A7E80(void);
 
 using namespace decomp_lang;
 
+// UiResourcesOpen
 static void decomp_00269508(void) {
     Frame frame(0x840);
     const int32_t self = arg(0);
@@ -255,6 +256,7 @@ L269CE0:
 }
 DECOMP_PORT(00269508, 0)
 
+// UiResourcesClose
 static void decomp_0026A198(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -345,35 +347,41 @@ static void decomp_0026A198(void) {
 }
 DECOMP_PORT(0026A198, kDiffNoResult)
 
+// UiOpenAgain
 static void decomp_0026A6B8(void) {
     Frame frame(0x20);
     return ret(call(f_00269508, 0x26A6D8, i32(0x3D739C)));
 }
 DECOMP_PORT(0026A6B8, 0)
 
+// UiCloseForNow
 static void decomp_0026A6F0(void) {
     Frame frame(0x20);
     return ret(call(f_0026A198, 0x26A710, i32(0x3D739C)));
 }
 DECOMP_PORT(0026A6F0, kDiffNoResult)
 
+// UiBeginLite
 static void decomp_0026A728(void) {
     Frame frame(0x20);
     return ret(call(f_00269508, 0x26A744, 0));
 }
 DECOMP_PORT(0026A728, kDiffNoResult)
 
+// UiEndLite
 static void decomp_0026A760(void) {
     Frame frame(0x20);
     return ret(call(f_0026A198, 0x26A77C, 0));
 }
 DECOMP_PORT(0026A760, kDiffNoResult)
 
+// UiIsFull
 static void decomp_0026A798(void) {
     return ret(i32(0x4A1918) == 0);
 }
 DECOMP_PORT(0026A798, 0)
 
+// UiSwitchToHomeBase
 static void decomp_0026A7D8(void) {
     Frame frame(0x20);
     i32(0x3D73A0) = 1;
@@ -388,6 +396,7 @@ static void decomp_0026A7D8(void) {
 }
 DECOMP_PORT(0026A7D8, 0)
 
+// UiSwitchToMenus
 static void decomp_0026A858(void) {
     Frame frame(0x20);
     i32(0x3D73A0) = 1;
@@ -402,6 +411,7 @@ static void decomp_0026A858(void) {
 }
 DECOMP_PORT(0026A858, 0)
 
+// UiReopenAround
 static void decomp_0026A8D8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -417,6 +427,7 @@ static void decomp_0026A8D8(void) {
 }
 DECOMP_PORT(0026A8D8, 0)
 
+// UiSetFrameFunction
 static void decomp_0026A960(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -425,6 +436,7 @@ static void decomp_0026A960(void) {
 }
 DECOMP_PORT(0026A960, 0)
 
+// UiSetBackdropFunction
 static void decomp_0026A998(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -433,6 +445,7 @@ static void decomp_0026A998(void) {
 }
 DECOMP_PORT(0026A998, 0)
 
+// UiMeasureStep
 static void decomp_0026A9D0(void) {
     Frame frame(0x30);
     f32(frame.sp) = 0.25f;
@@ -444,6 +457,7 @@ static void decomp_0026A9D0(void) {
 }
 DECOMP_PORT(0026A9D0, 0)
 
+// UiAskRunFunction
 static void decomp_0026AA70(void) {
     Frame frame(0x30);
     i32(frame.sp) = -2;
@@ -456,6 +470,7 @@ static void decomp_0026AA70(void) {
 }
 DECOMP_PORT(0026AA70, 0)
 
+// NameIsCanvas
 static void decomp_0026AAD8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -471,6 +486,7 @@ static void decomp_0026AAD8(void) {
 }
 DECOMP_PORT(0026AAD8, 0)
 
+// NameIsStamp
 static void decomp_0026AB60(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -486,6 +502,7 @@ static void decomp_0026AB60(void) {
 }
 DECOMP_PORT(0026AB60, 0)
 
+// UiImageFromFile
 static void decomp_0026ABE8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -525,6 +542,7 @@ static void decomp_0026ABE8(void) {
 }
 DECOMP_PORT(0026ABE8, 0)
 
+// FloatAsWord
 static void decomp_0026ADD8(void) {
     Frame frame(0x30);
     const Num x0 = arg_f(0);
@@ -534,6 +552,7 @@ static void decomp_0026ADD8(void) {
 }
 DECOMP_PORT(0026ADD8, 0)
 
+// IntAsWord
 static void decomp_0026AE30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -543,6 +562,7 @@ static void decomp_0026AE30(void) {
 }
 DECOMP_PORT(0026AE30, 0)
 
+// WordAsFloat
 static void decomp_0026AE88(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -552,6 +572,7 @@ static void decomp_0026AE88(void) {
 }
 DECOMP_PORT(0026AE88, kDiffFloatRet | kDiffNoResult)
 
+// FloatAsPair
 static void decomp_0026AEE0(void) {
     Frame frame(0x30);
     const Num x0 = arg_f(0);
@@ -561,6 +582,7 @@ static void decomp_0026AEE0(void) {
 }
 DECOMP_PORT(0026AEE0, 0)
 
+// IntAsPair
 static void decomp_0026AF38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -570,6 +592,7 @@ static void decomp_0026AF38(void) {
 }
 DECOMP_PORT(0026AF38, 0)
 
+// WindowAddItems
 static void decomp_0026AF90(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);

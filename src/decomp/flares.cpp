@@ -5,6 +5,7 @@
 // Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012F3C8(void), f_0012F470(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void), f_002112B8(void);
@@ -16,6 +17,7 @@ void f_0039BB28(void), f_0039BC58(void), f_0039BD68(void), f_0039C750(void);
 
 using namespace decomp_lang;
 
+// FlareReadParts
 static void decomp_003037C0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -63,6 +65,7 @@ static void decomp_003037C0(void) {
 }
 DECOMP_PORT(003037C0, kDiffNoResult)
 
+// FlareReadAll
 static void decomp_003039D8(void) {
     Frame frame(0xA0);
     int32_t v170;
@@ -131,6 +134,7 @@ static void decomp_003039D8(void) {
 }
 DECOMP_PORT(003039D8, kDiffNoResult)
 
+// FlareDrawPart
 static void decomp_00303CB8(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -149,7 +153,7 @@ static void decomp_00303CB8(void) {
     } else {
         v11 = 0;
         r28 = f32(self);
-        int32_t v29 = i32(0x3DC978);
+        int32_t v29 = view::screen_width();
         Num r33 = to_float(v29);
         Num r47 = r33 * 0.2f;
         r56 = max(0.0f, min((abs(r28 - to_float((v29 + (int32_t)((uint32_t)v29 >> 0x1F)) >> 1)) - r47) / (r33 * 0.5f - r47), 1.0f)) * -0.75f + 1.0f;
@@ -198,6 +202,7 @@ static void decomp_00303CB8(void) {
 }
 DECOMP_PORT(00303CB8, kDiffNoResult)
 
+// FlareDraw
 static void decomp_00303F88(void) {
     Frame frame(0x100);
     int32_t v34 = result();
@@ -319,6 +324,7 @@ L304190:
 }
 DECOMP_PORT(00303F88, kDiffNoResult)
 
+// SunFlareDraw
 static void decomp_00304240(void) {
     Frame frame(0x50);
     int32_t v64;
@@ -446,6 +452,7 @@ L3043D4:
 }
 DECOMP_PORT(00304240, kDiffNoResult)
 
+// FlaresEnd
 static void decomp_00304448(void) {
     Frame frame(0x80);
     int32_t i;
@@ -535,6 +542,7 @@ L3045C8:
 }
 DECOMP_PORT(00304448, kDiffNoResult)
 
+// SunGlareAmount
 static void decomp_00304608(void) {
     Frame frame(0x50);
     const Num x0 = arg_f(0);
@@ -613,6 +621,7 @@ L3046B4:
 }
 DECOMP_PORT(00304608, kDiffNoResult)
 
+// LampFlareCheckView
 static void decomp_00304818(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -635,11 +644,11 @@ static void decomp_00304818(void) {
         v25 = 0;
         f32(self + 0x14) = r21;
         if (0.0f < r22) {
-            if (!(r22 < to_float(i32(0x3DC978)))) {
+            if (!(r22 < to_float(view::screen_width()))) {
                 i32(self) = v25;
                 goto L3048C0;
             }
-            if (0.0f < r21 && r21 < to_float(i32(0x3DC97C))) v25 = 1;
+            if (0.0f < r21 && r21 < to_float(view::screen_height())) v25 = 1;
         }
         i32(self) = v25;
     }
@@ -661,6 +670,7 @@ L3048C0:
 }
 DECOMP_PORT(00304818, kDiffNoResult)
 
+// SunMeasureHidden
 static void decomp_00304970(void) {
     Frame frame(0x60);
     int32_t v8 = i32(0x3DBF88);
@@ -712,6 +722,7 @@ static void decomp_00304970(void) {
 }
 DECOMP_PORT(00304970, kDiffNoResult)
 
+// LampFlareUpdate
 static void decomp_00304B18(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -786,6 +797,7 @@ static void decomp_00304B18(void) {
 }
 DECOMP_PORT(00304B18, kDiffNoResult)
 
+// SunPlace
 static void decomp_00304F58(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -826,11 +838,11 @@ static void decomp_00304F58(void) {
             v47 = 0;
             f32(0x3DBB28) = r43;
             if (0.0f < r44) {
-                if (!(r44 < to_float(i32(0x3DC978)))) {
+                if (!(r44 < to_float(view::screen_width()))) {
                     i32(0x3DBB14) = v47;
                     goto L305074;
                 }
-                if (0.0f < r43 && r43 < to_float(i32(0x3DC97C))) v47 = 1;
+                if (0.0f < r43 && r43 < to_float(view::screen_height())) v47 = 1;
             }
             i32(0x3DBB14) = v47;
         }
@@ -862,12 +874,12 @@ L305074:
             f32(0x3DBB04) = r105;
             if (0.0f < r106) {
                 v12 = 0x3E0000;
-                if (!(r106 < to_float(i32(0x3DC978)))) {
+                if (!(r106 < to_float(view::screen_width()))) {
                     i32(0x3DBAF0) = v109;
                     return ret(v12);
                 }
                 v12 = 0x3E0000;
-                if (0.0f < r105 && r105 < to_float(i32(0x3DC97C))) v109 = 1;
+                if (0.0f < r105 && r105 < to_float(view::screen_height())) v109 = 1;
             }
             i32(0x3DBAF0) = v109;
         }
@@ -876,6 +888,7 @@ L305074:
 }
 DECOMP_PORT(00304F58, 0)
 
+// FlaresStaticInit
 static void decomp_003051D8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3051EC, 0x4AE7E0);
@@ -913,6 +926,7 @@ static void decomp_003051D8(void) {
 }
 DECOMP_PORT(003051D8, 0)
 
+// LampFlaresReset
 static void decomp_003053D8(void) {
     Frame frame(0x40);
     Num r34;
@@ -945,6 +959,7 @@ static void decomp_003053D8(void) {
 }
 DECOMP_PORT(003053D8, kDiffNoResult)
 
+// FlaresBegin
 static void decomp_003054C0(void) {
     Frame frame(0x10);
     call(f_003053D8, 0x3054D0);
@@ -956,6 +971,7 @@ static void decomp_003054C0(void) {
 }
 DECOMP_PORT(003054C0, kDiffNoResult)
 
+// FlatQueueDraw
 static void decomp_00305508(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -987,6 +1003,7 @@ static void decomp_00305508(void) {
 }
 DECOMP_PORT(00305508, 0)
 
+// FlatQueueDrawAll
 static void decomp_003055B8(void) {
     const int32_t self = arg(0);
     int32_t v33;

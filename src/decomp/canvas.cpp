@@ -21,6 +21,7 @@ void f_00348B20(void), f_003594E8(void), f_0035C880(void), f_003A3BC8(void), f_0
 
 using namespace decomp_lang;
 
+// gxClear
 static void decomp_0033F260(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -42,6 +43,7 @@ static void decomp_0033F260(void) {
 }
 DECOMP_PORT(0033F260, kDiffNoResult)
 
+// gxClear32
 static void decomp_0033F330(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -64,11 +66,13 @@ static void decomp_0033F330(void) {
 }
 DECOMP_PORT(0033F330, 0)
 
+// ClearNoAlpha16Missing
 static void decomp_0033F418(void) {
     return tail(f_00331DF0, 0x427E38 /* "clear_noalpha_16 not implemented" */);
 }
 DECOMP_PORT(0033F418, 0)
 
+// CanvasClear16
 static void decomp_0033F428(void) {
     const int32_t self = arg(0);
     int32_t v64;
@@ -170,6 +174,7 @@ L33F5E4:
 }
 DECOMP_PORT(0033F428, 0)
 
+// gxClearNoAlpha
 static void decomp_0033F5F8(void) {
     const int32_t self = arg(0);
     int32_t v2 = u8(i32(0x3DD630));
@@ -180,6 +185,7 @@ static void decomp_0033F5F8(void) {
 }
 DECOMP_PORT(0033F5F8, 0)
 
+// CanvasClear8
 static void decomp_0033F640(void) {
     const int32_t self = arg(0);
     int32_t v67;
@@ -336,12 +342,14 @@ L33F7B0:
 }
 DECOMP_PORT(0033F640, kDiffNoResult)
 
+// CanvasClearColour
 static void decomp_0033F878(void) {
     const int32_t self = arg(0);
     return tail(f_0033F8B8, (((uint64_t)(int64_t)self >> 0xD) & 0xF8) | (int32_t)0xFF000000u | (((((uint64_t)(int64_t)self >> 0x13) & 0xFC) * 0x100) | (int32_t)(((uint64_t)(int64_t)self >> 0x18) & 0xF8) << 0x10));
 }
 DECOMP_PORT(0033F878, kDiffNoResult)
 
+// CanvasClear32
 static void decomp_0033F8B8(void) {
     const int32_t self = arg(0);
     int32_t v3;
@@ -436,6 +444,7 @@ L33F9F8:
 }
 DECOMP_PORT(0033F8B8, 0)
 
+// gxPoint32
 static void decomp_0033FA10(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -448,6 +457,7 @@ static void decomp_0033FA10(void) {
 }
 DECOMP_PORT(0033FA10, 0)
 
+// CanvasPoint
 static void decomp_0033FA80(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -463,6 +473,7 @@ static void decomp_0033FA80(void) {
 }
 DECOMP_PORT(0033FA80, kDiffNoResult)
 
+// CanvasGetPoint
 static void decomp_0033FB28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -483,6 +494,7 @@ static void decomp_0033FB28(void) {
 }
 DECOMP_PORT(0033FB28, 0)
 
+// CanvasPointBlend
 static void decomp_0033FBE8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -514,6 +526,7 @@ static void decomp_0033FBE8(void) {
 }
 DECOMP_PORT(0033FBE8, 0)
 
+// CanvasPointAdd
 static void decomp_0033FCF8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -564,6 +577,7 @@ L33FDD0:
 }
 DECOMP_PORT(0033FCF8, 0)
 
+// CanvasRect
 static void decomp_0033FED0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -585,6 +599,7 @@ static void decomp_0033FED0(void) {
 }
 DECOMP_PORT(0033FED0, 0)
 
+// CanvasTriangle
 static void decomp_0033FFD8(void) {
     Frame frame(0x2090);
     const int32_t self = arg(0);
@@ -1142,6 +1157,7 @@ L3409DC:
 }
 DECOMP_PORT(0033FFD8, 0)
 
+// CanvasSprayPoint
 static void decomp_00340A30(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -1252,6 +1268,7 @@ static void decomp_00340A30(void) {
 }
 DECOMP_PORT(00340A30, kDiffNoResult)
 
+// CanvasRect16
 static void decomp_00340D80(void) {
     int32_t v12 = result();
     const int32_t self = arg(0);
@@ -1361,6 +1378,7 @@ L340ED8:
 }
 DECOMP_PORT(00340D80, kDiffNoResult)
 
+// CanvasRect32
 static void decomp_00340EF0(void) {
     int32_t v15 = result();
     const int32_t self = arg(0);
@@ -1459,6 +1477,7 @@ L341070:
 }
 DECOMP_PORT(00340EF0, kDiffNoResult)
 
+// CanvasRect8
 static void decomp_00341088(void) {
     int32_t v13 = result();
     const int32_t self = arg(0);
@@ -1562,6 +1581,7 @@ L341244:
 }
 DECOMP_PORT(00341088, kDiffNoResult)
 
+// CanvasCopy
 static void decomp_00341258(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1612,6 +1632,7 @@ static void decomp_00341258(void) {
 }
 DECOMP_PORT(00341258, kDiffNoResult)
 
+// CanvasCopyAlpha
 static void decomp_00341458(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1648,6 +1669,7 @@ static void decomp_00341458(void) {
 }
 DECOMP_PORT(00341458, kDiffNoResult)
 
+// Copy16To16
 static void decomp_003415F0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2061,6 +2083,7 @@ L341D78:
 }
 DECOMP_PORT(003415F0, kDiffNoResult)
 
+// Copy32To32
 static void decomp_00341DD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2195,6 +2218,7 @@ L341F90:
 }
 DECOMP_PORT(00341DD0, kDiffNoResult)
 
+// Copy16To32
 static void decomp_00341FB0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2373,6 +2397,7 @@ L342148:
 }
 DECOMP_PORT(00341FB0, kDiffNoResult)
 
+// Copy32To16
 static void decomp_003422E0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2573,6 +2598,7 @@ L342488:
 }
 DECOMP_PORT(003422E0, kDiffNoResult)
 
+// CanvasCopyFrom
 static void decomp_003426E8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2584,6 +2610,7 @@ static void decomp_003426E8(void) {
 }
 DECOMP_PORT(003426E8, 0)
 
+// CanvasPaste
 static void decomp_00342778(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2597,6 +2624,7 @@ static void decomp_00342778(void) {
 }
 DECOMP_PORT(00342778, 0)
 
+// CanvasPasteAlpha
 static void decomp_00342830(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2608,6 +2636,7 @@ static void decomp_00342830(void) {
 }
 DECOMP_PORT(00342830, 0)
 
+// CanvasPasteHalf
 static void decomp_003428B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2667,6 +2696,7 @@ static void decomp_003428B8(void) {
 }
 DECOMP_PORT(003428B8, 0)
 
+// gxPasteHalf
 static void decomp_00342A00(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2844,6 +2874,7 @@ L342B88:
 }
 DECOMP_PORT(00342A00, kDiffNoResult)
 
+// CanvasPasteAlphaAdditive
 static void decomp_00342E70(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2867,6 +2898,7 @@ static void decomp_00342E70(void) {
 }
 DECOMP_PORT(00342E70, kDiffNoResult)
 
+// CanvasPasteUnswizzle
 static void decomp_00342F40(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -3023,6 +3055,7 @@ L343230:
 }
 DECOMP_PORT(00342F40, kDiffNoResult)
 
+// gxSetAlphaFrom
 static void decomp_003432C0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3259,6 +3292,7 @@ L3434E8:
 }
 DECOMP_PORT(003432C0, 0)
 
+// Copy32To16Unswizzle
 static void decomp_003436E0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3502,6 +3536,7 @@ L3437A8:
 }
 DECOMP_PORT(003436E0, kDiffNoResult)
 
+// CanvasBlend32
 static void decomp_00343B20(void) {
     int32_t v115 = result();
     const int32_t self = arg(0);
@@ -3603,6 +3638,7 @@ L343D4C:
 }
 DECOMP_PORT(00343B20, kDiffNoResult)
 
+// CanvasBlendZoomed32
 static void decomp_00343D70(void) {
     int32_t v132 = result();
     const int32_t self = arg(0);
@@ -3710,6 +3746,7 @@ L343FD4:
 }
 DECOMP_PORT(00343D70, kDiffNoResult)
 
+// CanvasBlend
 static void decomp_00344000(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -3726,6 +3763,7 @@ static void decomp_00344000(void) {
 }
 DECOMP_PORT(00344000, 0)
 
+// CanvasBlendZoomed
 static void decomp_003440C8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -3744,6 +3782,7 @@ static void decomp_003440C8(void) {
 }
 DECOMP_PORT(003440C8, 0)
 
+// CanvasTextureCopy
 static void decomp_003441B0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -3767,6 +3806,7 @@ static void decomp_003441B0(void) {
 }
 DECOMP_PORT(003441B0, kDiffNoResult)
 
+// CanvasTextureBlend
 static void decomp_003442E0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -3790,11 +3830,13 @@ static void decomp_003442E0(void) {
 }
 DECOMP_PORT(003442E0, 0)
 
+// TextureCopy16Missing
 static void decomp_00344410(void) {
     return tail(f_00331DF0, 0x428118 /* "tex_copy_16 not implemented" */);
 }
 DECOMP_PORT(00344410, kDiffNoResult)
 
+// TextureCopy32
 static void decomp_00344420(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -3928,11 +3970,13 @@ L3446C0:
 }
 DECOMP_PORT(00344420, kDiffNoResult)
 
+// TextureBlend16Missing
 static void decomp_00344738(void) {
     return tail(f_00331DF0, 0x428138 /* "tex_blend_16 not implemented" */);
 }
 DECOMP_PORT(00344738, kDiffNoResult)
 
+// TextureBlend32
 static void decomp_00344748(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -4045,6 +4089,7 @@ L3449E8:
 }
 DECOMP_PORT(00344748, kDiffNoResult)
 
+// Zoom16
 static void decomp_00344A60(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -4199,6 +4244,7 @@ L344C70:
 }
 DECOMP_PORT(00344A60, 0)
 
+// Zoom32
 static void decomp_00344D88(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -4281,6 +4327,7 @@ static void decomp_00344D88(void) {
 }
 DECOMP_PORT(00344D88, 0)
 
+// Zoom8
 static void decomp_00345028(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -4343,6 +4390,7 @@ static void decomp_00345028(void) {
 }
 DECOMP_PORT(00345028, kDiffFloatRet)
 
+// CanvasZoom
 static void decomp_00345210(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4368,6 +4416,7 @@ static void decomp_00345210(void) {
 }
 DECOMP_PORT(00345210, 0)
 
+// AlphaCopy16To16
 static void decomp_003452B8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -4482,6 +4531,7 @@ static void decomp_003452B8(void) {
 }
 DECOMP_PORT(003452B8, kDiffNoResult)
 
+// AlphaCopy32To16
 static void decomp_003455B0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4603,6 +4653,7 @@ static void decomp_003455B0(void) {
 }
 DECOMP_PORT(003455B0, kDiffNoResult)
 
+// AlphaCopy16To32
 static void decomp_003458E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4769,6 +4820,7 @@ L345AC0:
 }
 DECOMP_PORT(003458E0, kDiffNoResult)
 
+// AlphaCopy32To32
 static void decomp_00345BE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4866,6 +4918,7 @@ static void decomp_00345BE0(void) {
 }
 DECOMP_PORT(00345BE0, kDiffNoResult)
 
+// CanvasLine
 static void decomp_00345E40(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -5012,6 +5065,7 @@ static void decomp_00345E40(void) {
 DECOMP_PORT(00345E40, 0)
 
 // A line in a picture, dot by dot: brush, from x, y to x, y.
+// CanvasLineOfStamps
 static void decomp_003462D0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -5098,6 +5152,7 @@ static void decomp_003462D0(void) {
 }
 DECOMP_PORT(003462D0, 0)
 
+// CanvasLineBlend
 static void decomp_003465E8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -5176,6 +5231,7 @@ static void decomp_003465E8(void) {
 }
 DECOMP_PORT(003465E8, kDiffNoResult)
 
+// CanvasCircle
 static void decomp_003468A0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -5345,6 +5401,7 @@ static void decomp_003468A0(void) {
 }
 DECOMP_PORT(003468A0, 0)
 
+// CanvasFlipUpDown
 static void decomp_00346DC0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5427,6 +5484,7 @@ static void decomp_00346DC0(void) {
 }
 DECOMP_PORT(00346DC0, kDiffNoResult)
 
+// CanvasFlipSides
 static void decomp_00346F50(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5515,6 +5573,7 @@ static void decomp_00346F50(void) {
 }
 DECOMP_PORT(00346F50, kDiffNoResult)
 
+// gxMakeMonochrome
 static void decomp_00347118(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5613,6 +5672,7 @@ static void decomp_00347118(void) {
 }
 DECOMP_PORT(00347118, 0)
 
+// CanvasTurn
 static void decomp_00347368(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5625,6 +5685,7 @@ static void decomp_00347368(void) {
 }
 DECOMP_PORT(00347368, kDiffNoResult)
 
+// CanvasTurnLeft
 static void decomp_003473E8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -5719,6 +5780,7 @@ L3474E4:
 }
 DECOMP_PORT(003473E8, kDiffNoResult)
 
+// CanvasTurnRight
 static void decomp_00347608(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -5811,6 +5873,7 @@ L3476F8:
 }
 DECOMP_PORT(00347608, kDiffNoResult)
 
+// CanvasSavePicture
 static void decomp_00347810(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5818,6 +5881,7 @@ static void decomp_00347810(void) {
 }
 DECOMP_PORT(00347810, kDiffNoResult)
 
+// StampLoad
 static void decomp_00347828(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5858,6 +5922,7 @@ static void decomp_00347828(void) {
 }
 DECOMP_PORT(00347828, 0)
 
+// StampFreeIfAny
 static void decomp_00347930(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v4
@@ -5866,6 +5931,7 @@ static void decomp_00347930(void) {
 }
 DECOMP_PORT(00347930, kDiffNoResult)
 
+// StampDrawFrame
 static void decomp_00347948(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5965,6 +6031,7 @@ static void decomp_00347948(void) {
 }
 DECOMP_PORT(00347948, 0)
 
+// StampFrameToCanvas
 static void decomp_00347B70(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6060,6 +6127,7 @@ static void decomp_00347B70(void) {
 }
 DECOMP_PORT(00347B70, 0)
 
+// StampFrameToCanvasAlpha
 static void decomp_00347DA0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6155,12 +6223,14 @@ static void decomp_00347DA0(void) {
 }
 DECOMP_PORT(00347DA0, 0)
 
+// StampDelete
 static void decomp_00347FA8(void) {
     const int32_t self = arg(0);
     return tail(f_0012DC30, self);
 }
 DECOMP_PORT(00347FA8, 0)
 
+// Blend1555
 static void decomp_00347FB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6192,6 +6262,7 @@ static void decomp_00347FB0(void) {
 }
 DECOMP_PORT(00347FB0, kDiffFloatRet)
 
+// CanvasText
 static void decomp_00348130(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -6221,6 +6292,7 @@ static void decomp_00348130(void) {
 }
 DECOMP_PORT(00348130, 0)
 
+// CanvasTextCentred
 static void decomp_003481F0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -6232,6 +6304,7 @@ static void decomp_003481F0(void) {
 }
 DECOMP_PORT(003481F0, kDiffNoResult)
 
+// CanvasStaticInit
 static void decomp_00348250(void) {
     Frame frame(0xB0);
     call(f_00119290, 0x348288, 0x4C9680);
@@ -6258,6 +6331,7 @@ static void decomp_00348250(void) {
 }
 DECOMP_PORT(00348250, 0)
 
+// CanvasLetter
 static void decomp_003483C0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -6350,11 +6424,13 @@ L34854C:
 }
 DECOMP_PORT(003483C0, kDiffNoResult)
 
+// CanvasLetterWidth
 static void decomp_00348598(void) {
     return ret(8);
 }
 DECOMP_PORT(00348598, 0)
 
+// CanvasTextWidth
 static void decomp_003485A0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -6362,6 +6438,7 @@ static void decomp_003485A0(void) {
 }
 DECOMP_PORT(003485A0, 0)
 
+// PaletteGet
 static void decomp_003485C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6370,6 +6447,7 @@ static void decomp_003485C0(void) {
 }
 DECOMP_PORT(003485C0, 0)
 
+// PaletteSet
 static void decomp_003485E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6382,12 +6460,14 @@ static void decomp_003485E0(void) {
 }
 DECOMP_PORT(003485E0, 0)
 
+// PaletteNew
 static void decomp_00348608(void) {
     Frame frame(0x10);
     return ret(call(f_0012E870, 0x348620, 0x400, 0x428230 /* "gxPalette" */));
 }
 DECOMP_PORT(00348608, 0)
 
+// StampFrame
 static void decomp_00348630(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6396,6 +6476,7 @@ static void decomp_00348630(void) {
 }
 DECOMP_PORT(00348630, 0)
 
+// StampOrigin
 static void decomp_00348660(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6413,6 +6494,7 @@ static void decomp_00348660(void) {
 }
 DECOMP_PORT(00348660, kDiffNoResult)
 
+// StampFrameCount
 static void decomp_00348688(void) {
     const int32_t self = arg(0);
     int32_t v0 = 0;
@@ -6421,6 +6503,7 @@ static void decomp_00348688(void) {
 }
 DECOMP_PORT(00348688, 0)
 
+// StampHeight
 static void decomp_003486A0(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -6428,6 +6511,7 @@ static void decomp_003486A0(void) {
 }
 DECOMP_PORT(003486A0, 0)
 
+// StampWidth
 static void decomp_003486B8(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -6435,6 +6519,7 @@ static void decomp_003486B8(void) {
 }
 DECOMP_PORT(003486B8, 0)
 
+// StampContains
 static void decomp_003486D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6448,23 +6533,27 @@ static void decomp_003486D0(void) {
 }
 DECOMP_PORT(003486D0, 0)
 
+// CanvasUnusedNothing1
 static void decomp_00348720(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00348720, 0)
 
+// CanvasUnusedZero1
 static void decomp_00348728(void) {
     return ret(0);
 }
 DECOMP_PORT(00348728, 0)
 
+// Low16
 static void decomp_00348730(void) {
     const int32_t self = arg(0);
     return ret(self & 0xFFFF);
 }
 DECOMP_PORT(00348730, 0)
 
+// CanvasFlipRows
 static void decomp_00348738(void) {
     const int32_t self = arg(0);
     int32_t v1;
@@ -6548,6 +6637,7 @@ L348878:
 }
 DECOMP_PORT(00348738, 0)
 
+// CanvasPutPoint32
 static void decomp_00348890(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6569,6 +6659,7 @@ static void decomp_00348890(void) {
 }
 DECOMP_PORT(00348890, kDiffNoResult)
 
+// CanvasPutPointAlpha
 static void decomp_00348908(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6590,6 +6681,7 @@ static void decomp_00348908(void) {
 }
 DECOMP_PORT(00348908, kDiffNoResult)
 
+// CanvasPutPoint16
 static void decomp_00348980(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6616,6 +6708,7 @@ static void decomp_00348980(void) {
 }
 DECOMP_PORT(00348980, 0)
 
+// CanvasPutPointBlend16
 static void decomp_003489F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6642,6 +6735,7 @@ static void decomp_003489F8(void) {
 }
 DECOMP_PORT(003489F8, 0)
 
+// CanvasPutPointAdd32
 static void decomp_00348A70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6668,6 +6762,7 @@ static void decomp_00348A70(void) {
 }
 DECOMP_PORT(00348A70, 0)
 
+// CanvasPutPointBlend32
 static void decomp_00348B20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6696,6 +6791,7 @@ static void decomp_00348B20(void) {
 }
 DECOMP_PORT(00348B20, 0)
 
+// CanvasPutPointAny
 static void decomp_00348BB8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -6720,12 +6816,14 @@ static void decomp_00348BB8(void) {
 }
 DECOMP_PORT(00348BB8, 0)
 
+// CanvasUnusedNothing2
 static void decomp_00348C38(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00348C38, 0)
 
+// CanvasSetTarget
 static void decomp_00348C40(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -6737,6 +6835,7 @@ static void decomp_00348C40(void) {
 }
 DECOMP_PORT(00348C40, 0)
 
+// CanvasClipReset
 static void decomp_00348CA8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -6748,6 +6847,7 @@ static void decomp_00348CA8(void) {
 }
 DECOMP_PORT(00348CA8, 0)
 
+// CanvasClipSet
 static void decomp_00348CC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6765,6 +6865,7 @@ static void decomp_00348CC8(void) {
 }
 DECOMP_PORT(00348CC8, kDiffNoResult)
 
+// gxCanvasGet
 static void decomp_00348D08(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -6786,6 +6887,7 @@ static void decomp_00348D08(void) {
 }
 DECOMP_PORT(00348D08, 0)
 
+// CanvasWrite
 static void decomp_00348DA8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6813,6 +6915,7 @@ static void decomp_00348DA8(void) {
 }
 DECOMP_PORT(00348DA8, 0)
 
+// CanvasClone
 static void decomp_00348E98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -6836,12 +6939,14 @@ static void decomp_00348E98(void) {
 }
 DECOMP_PORT(00348E98, 0)
 
+// CanvasNoTarget
 static void decomp_00348F60(void) {
     i32(0x3DD630) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(00348F60, 0)
 
+// Colour4444From1555
 static void decomp_00348F70(void) {
     const int32_t self = arg(0);
     int32_t v1 = self & 0xFFFF;
@@ -6849,6 +6954,7 @@ static void decomp_00348F70(void) {
 }
 DECOMP_PORT(00348F70, 0)
 
+// Colour4444From565
 static void decomp_00348F98(void) {
     const int32_t self = arg(0);
     int32_t v1 = self & 0xFFFF;
@@ -6856,6 +6962,7 @@ static void decomp_00348F98(void) {
 }
 DECOMP_PORT(00348F98, 0)
 
+// Colour565From1555
 static void decomp_00348FC8(void) {
     const int32_t self = arg(0);
     int32_t v1 = self & 0xFFFF;
@@ -6864,6 +6971,7 @@ static void decomp_00348FC8(void) {
 }
 DECOMP_PORT(00348FC8, 0)
 
+// Colour1555From565
 static void decomp_00348FF0(void) {
     const int32_t self = arg(0);
     int32_t v1 = self & 0xFFFF;
@@ -6871,12 +6979,14 @@ static void decomp_00348FF0(void) {
 }
 DECOMP_PORT(00348FF0, 0)
 
+// Colour565From32
 static void decomp_00349020(void) {
     const int32_t self = arg(0);
     return ret((int32_t)((uint32_t)(self & 0xF8) >> 3) | (((int32_t)((uint32_t)self >> 8) & 0xF800) | ((int32_t)((uint32_t)self >> 5) & 0x7E0)));
 }
 DECOMP_PORT(00349020, 0)
 
+// Colour1555From32
 static void decomp_00349048(void) {
     const int32_t self = arg(0);
     return ret(((int32_t)((uint32_t)(self & 0xFF) >> 3) | (((((uint64_t)(int64_t)self >> 0x13) & 0x1F) * 0x400) | ((((uint64_t)(int64_t)self >> 0xB) & 0x1F) * 0x20))) & 0xFFFF);

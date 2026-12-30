@@ -17,6 +17,7 @@ void f_003A5FD0(void), f_003A7068(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// CareerSaveRun
 static void decomp_00382380(void) {
     Frame frame(0x10);
     call(f_00369838, 0x382390);
@@ -25,6 +26,7 @@ static void decomp_00382380(void) {
 }
 DECOMP_PORT(00382380, kDiffNoResult)
 
+// CareerSavingStaticInit
 static void decomp_003823A8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3823BC, 0x4DDCE0);
@@ -42,6 +44,7 @@ static void decomp_003823A8(void) {
 }
 DECOMP_PORT(003823A8, 0)
 
+// CareerSaveDialogOff
 static void decomp_00382418(void) {
     Frame frame(0x10);
     call(f_0033A400, 0x382428, 0);
@@ -50,6 +53,7 @@ static void decomp_00382418(void) {
 }
 DECOMP_PORT(00382418, kDiffNoResult)
 
+// CareerSaveDialogOn
 static void decomp_00382440(void) {
     Frame frame(0x10);
     call(f_0033A400, 0x382454, 0x4DDCB0);
@@ -58,6 +62,7 @@ static void decomp_00382440(void) {
 }
 DECOMP_PORT(00382440, kDiffNoResult)
 
+// CareerSaveDialogProgress
 static void decomp_00382470(void) {
     Frame frame(0x480);
     const int32_t self = arg(0);
@@ -125,6 +130,7 @@ static void decomp_00382470(void) {
 }
 DECOMP_PORT(00382470, 0)
 
+// CareerSaveDialogAsk
 static void decomp_003826F0(void) {
     Frame frame(0x670);
     const int32_t self = arg(0);
@@ -316,18 +322,21 @@ static void decomp_003826F0(void) {
 }
 DECOMP_PORT(003826F0, 0)
 
+// CareerSaveDialogNothing1
 static void decomp_00382CB0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382CB0, 0)
 
+// CareerSaveDialogNothing2
 static void decomp_00382CB8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382CB8, 0)
 
+// SaveProgressPageDestroy
 static void decomp_00382CC0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -336,6 +345,7 @@ static void decomp_00382CC0(void) {
 }
 DECOMP_PORT(00382CC0, 0)
 
+// PageInit29
 static void decomp_00382CD8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -345,22 +355,26 @@ static void decomp_00382CD8(void) {
 }
 DECOMP_PORT(00382CD8, 0)
 
+// CareerSaveDialogHideAllJump
 static void decomp_00382D00(void) {
     return tail(f_00382F10);
 }
 DECOMP_PORT(00382D00, 0)
 
+// CareerSaveDialogWaitTwoJump
 static void decomp_00382D10(void) {
     Frame frame(0x10);
     return ret(call(f_00382F68, 0x382D28, i32(0x3E5C5C)));
 }
 DECOMP_PORT(00382D10, 0)
 
+// CareerSaveDialogShowJump
 static void decomp_00382D38(void) {
     return tail(f_00382F88, i32(0x3E5C5C));
 }
 DECOMP_PORT(00382D38, 0)
 
+// CareerSaveDialogPollJump
 static void decomp_00382D48(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -369,6 +383,7 @@ static void decomp_00382D48(void) {
 }
 DECOMP_PORT(00382D48, 0)
 
+// CareerSaveDialogTexts
 static void decomp_00382D70(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -382,12 +397,14 @@ static void decomp_00382D70(void) {
 }
 DECOMP_PORT(00382D70, kDiffNoResult)
 
+// SaveProgressPageDraw
 static void decomp_00382DE0(void) {
     const int32_t self = arg(0);
     return tail(f_00297BD0, (int32_t)0x9CD29E00u, Num(f32(self + 0x1C)), Num(f32(self + 0x20)), Num(f32(self + 0x24)), Num(f32(self + 0x28)), Num(0.0f));
 }
 DECOMP_PORT(00382DE0, kDiffFloatRet)
 
+// SaveProgressPageOpen
 static void decomp_00382E08(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -399,123 +416,144 @@ static void decomp_00382E08(void) {
 }
 DECOMP_PORT(00382E08, kDiffFloatRet)
 
+// CareerSavingUnusedZero1
 static void decomp_00382E70(void) {
     return ret(0);
 }
 DECOMP_PORT(00382E70, 0)
 
+// CareerSavingUnusedZero2
 static void decomp_00382E78(void) {
     return ret(0);
 }
 DECOMP_PORT(00382E78, 0)
 
+// CareerSavingUnusedZero3
 static void decomp_00382E80(void) {
     return ret(0);
 }
 DECOMP_PORT(00382E80, 0)
 
+// CareerSavingUnusedNothing1
 static void decomp_00382E88(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382E88, 0)
 
+// CareerSavingUnusedNothing2
 static void decomp_00382E90(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382E90, 0)
 
+// CareerSavingUnusedNothing3
 static void decomp_00382E98(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382E98, 0)
 
+// CareerSavingUnusedNothing4
 static void decomp_00382EA0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EA0, 0)
 
+// CareerSavingUnusedNothing5
 static void decomp_00382EA8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EA8, 0)
 
+// CareerSavingUnusedNothing6
 static void decomp_00382EB0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EB0, 0)
 
+// CareerSavingUnusedNothing7
 static void decomp_00382EB8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EB8, 0)
 
+// CareerSavingUnusedNothing8
 static void decomp_00382EC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EC0, 0)
 
+// CareerSavingUnusedNothing9
 static void decomp_00382EC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EC8, 0)
 
+// CareerSavingUnusedNothing10
 static void decomp_00382ED0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382ED0, 0)
 
+// CareerSavingUnusedNothing11
 static void decomp_00382ED8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382ED8, 0)
 
+// CareerSavingUnusedNothing12
 static void decomp_00382EE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EE0, 0)
 
+// CareerSavingUnusedNothing13
 static void decomp_00382EE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EE8, 0)
 
+// CareerSavingUnusedRedraw1
 static void decomp_00382EF0(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(00382EF0, 0)
 
+// CareerSavingUnusedNothing14
 static void decomp_00382EF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382EF8, 0)
 
+// CareerSavingUnusedNothing15
 static void decomp_00382F00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382F00, 0)
 
+// CareerSavingUnusedNothing16
 static void decomp_00382F08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00382F08, 0)
 
+// CareerSaveDialogHideAll
 static void decomp_00382F10(void) {
     Frame frame(0x10);
     call(f_00271500, 0x382F20, 1);
@@ -530,6 +568,7 @@ static void decomp_00382F10(void) {
 }
 DECOMP_PORT(00382F10, 0)
 
+// CareerSaveDialogWaitTwo
 static void decomp_00382F68(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0xC);
@@ -538,6 +577,7 @@ static void decomp_00382F68(void) {
 }
 DECOMP_PORT(00382F68, 0)
 
+// CareerSaveDialogShow
 static void decomp_00382F88(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);

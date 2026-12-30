@@ -107,6 +107,7 @@ static void decomp_002C0BB8(void) {
 }
 DECOMP_PORT(002C0BB8, kDiffNoResult)
 
+// MenuDoArcadeOnce
 static void decomp_002C0EB0(void) {
     Frame frame(0x1D0);
     uint64_t v69;
@@ -292,6 +293,7 @@ L2C1304:
 }
 DECOMP_PORT(002C0EB0, 0)
 
+// ArcadeUseOnePlayer
 static void decomp_002C1338(void) {
     Frame frame(0x20);
     call(f_0013D2B8, 0x2C134C, 1);
@@ -303,11 +305,13 @@ static void decomp_002C1338(void) {
 }
 DECOMP_PORT(002C1338, kDiffNoResult)
 
+// ArcadeSayNotAvailable
 static void decomp_002C1388(void) {
     return tail(f_00271D08, 0x4198D0 /* "Alert" */, 0x4198D8 /* "Not available in this version" */);
 }
 DECOMP_PORT(002C1388, 0)
 
+// ArcadeCountPads
 static void decomp_002C13A0(void) {
     Frame frame(0x20);
     int32_t v8 = call(f_003356D0, 0x2C13B4, 0) != 0;
@@ -319,11 +323,13 @@ static void decomp_002C13A0(void) {
 }
 DECOMP_PORT(002C13A0, 0)
 
+// ArcadeCountPadsJump
 static void decomp_002C1438(void) {
     return tail(f_002C13A0);
 }
 DECOMP_PORT(002C1438, 0)
 
+// MenuMoviesStaticInit
 static void decomp_002C1440(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C1454, 0x4A83D0);
@@ -337,6 +343,7 @@ static void decomp_002C1440(void) {
 }
 DECOMP_PORT(002C1440, 0)
 
+// ArcadeFadeIn
 static void decomp_002C1490(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2C14A0);
@@ -345,6 +352,7 @@ static void decomp_002C1490(void) {
 }
 DECOMP_PORT(002C1490, 0)
 
+// ArcadeFadeOut
 static void decomp_002C14C0(void) {
     Frame frame(0x10);
     call(f_002A0B38, 0x2C14D0);
@@ -353,6 +361,7 @@ static void decomp_002C14C0(void) {
 }
 DECOMP_PORT(002C14C0, 0)
 
+// ArcadeKeepRaceIndex
 static void decomp_002C14F0(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x2C1500);
@@ -361,6 +370,7 @@ static void decomp_002C14F0(void) {
 }
 DECOMP_PORT(002C14F0, 0)
 
+// ArcadeKeepMovieIndex
 static void decomp_002C1518(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x2C1528);
@@ -369,6 +379,7 @@ static void decomp_002C1518(void) {
 }
 DECOMP_PORT(002C1518, 0)
 
+// MenuMoviesSoundOut
 static void decomp_002C1540(void) {
     Frame frame(0x10);
     call(f_002A0B38, 0x2C1550);
@@ -376,6 +387,7 @@ static void decomp_002C1540(void) {
 }
 DECOMP_PORT(002C1540, 0)
 
+// MenuMoviesSoundIn
 static void decomp_002C1560(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2C1570);
@@ -383,11 +395,13 @@ static void decomp_002C1560(void) {
 }
 DECOMP_PORT(002C1560, 0)
 
+// ArcadeIsRunning
 static void decomp_002C1580(void) {
     return ret(i32(0x3D7C10));
 }
 DECOMP_PORT(002C1580, 0)
 
+// MenuDoArcade
 static void decomp_002C1590(void) {
     Frame frame(0x20);
     i32(0x3D7C10) = 1;
@@ -401,6 +415,7 @@ static void decomp_002C1590(void) {
 }
 DECOMP_PORT(002C1590, kDiffNoResult)
 
+// ArcadeFaderDraw
 static void decomp_002C15D0(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -436,6 +451,7 @@ static void decomp_002C15D0(void) {
 }
 DECOMP_PORT(002C15D0, 0)
 
+// FaderInit3
 static void decomp_002C1798(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -444,117 +460,137 @@ static void decomp_002C1798(void) {
 }
 DECOMP_PORT(002C1798, 0)
 
+// MenuMoviesUnusedZero1
 static void decomp_002C17B0(void) {
     return ret(0);
 }
 DECOMP_PORT(002C17B0, 0)
 
+// MenuMoviesUnusedZero2
 static void decomp_002C17B8(void) {
     return ret(0);
 }
 DECOMP_PORT(002C17B8, 0)
 
+// MenuMoviesUnusedZero3
 static void decomp_002C17C0(void) {
     return ret(0);
 }
 DECOMP_PORT(002C17C0, 0)
 
+// MenuMoviesUnusedNothing1
 static void decomp_002C17C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17C8, 0)
 
+// MenuMoviesUnusedNothing2
 static void decomp_002C17D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17D0, 0)
 
+// MenuMoviesUnusedNothing3
 static void decomp_002C17D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17D8, 0)
 
+// MenuMoviesUnusedNothing4
 static void decomp_002C17E0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17E0, 0)
 
+// MenuMoviesUnusedNothing5
 static void decomp_002C17E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17E8, 0)
 
+// MenuMoviesUnusedNothing6
 static void decomp_002C17F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17F0, 0)
 
+// MenuMoviesUnusedNothing7
 static void decomp_002C17F8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C17F8, 0)
 
+// MenuMoviesUnusedNothing8
 static void decomp_002C1800(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1800, 0)
 
+// MenuMoviesUnusedNothing9
 static void decomp_002C1808(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1808, 0)
 
+// MenuMoviesUnusedNothing10
 static void decomp_002C1810(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1810, 0)
 
+// MenuMoviesUnusedNothing11
 static void decomp_002C1818(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1818, 0)
 
+// MenuMoviesUnusedNothing12
 static void decomp_002C1820(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1820, 0)
 
+// MenuMoviesUnusedRedraw1
 static void decomp_002C1828(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002C1828, 0)
 
+// MenuMoviesUnusedNothing13
 static void decomp_002C1830(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1830, 0)
 
+// MenuMoviesUnusedNothing14
 static void decomp_002C1838(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1838, 0)
 
+// MenuMoviesUnusedNothing15
 static void decomp_002C1840(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C1840, 0)
 
+// PageInit16
 static void decomp_002C1848(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -564,6 +600,7 @@ static void decomp_002C1848(void) {
 }
 DECOMP_PORT(002C1848, 0)
 
+// ArcadeStaticFlagDestroy
 static void decomp_002C1870(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -573,6 +610,8 @@ static void decomp_002C1870(void) {
 }
 DECOMP_PORT(002C1870, kDiffNoResult)
 
+// MenuMoviesUnusedNothing16
+// ArcadeNothing
 static void decomp_002C18B0(void) {
     // reads register 2 on entry: v0
     return;

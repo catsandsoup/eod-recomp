@@ -15,6 +15,7 @@ void f_0034C208(void), f_0034C4B0(void), f_0034C798(void), f_0034C7D0(void), f_0
 
 using namespace decomp_lang;
 
+// TrackShadowsDraw
 static void decomp_0030A580(void) {
     Frame frame(0x10);
     if (call(f_0034C7D0, 0x30A59C, 0x4AE970, i32(0x3DC064)) != 0) {
@@ -31,12 +32,14 @@ static void decomp_0030A580(void) {
 }
 DECOMP_PORT(0030A580, kDiffNoResult)
 
+// ShadowCasterAdd
 static void decomp_0030A5F8(void) {
     const int32_t self = arg(0);
     return tail(f_0030A8D8, self);
 }
 DECOMP_PORT(0030A5F8, kDiffNoResult)
 
+// StaticShadowAdd
 static void decomp_0030A600(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -47,6 +50,7 @@ static void decomp_0030A600(void) {
 }
 DECOMP_PORT(0030A600, kDiffNoResult)
 
+// StaticShadowsDraw
 static void decomp_0030A608(void) {
     Frame frame(0x80);
     int32_t v68;
@@ -93,6 +97,7 @@ static void decomp_0030A608(void) {
 }
 DECOMP_PORT(0030A608, kDiffNoResult)
 
+// CarShadowsStaticInit
 static void decomp_0030A788(void) {
     Frame frame(0x10);
     call(f_00119290, 0x30A79C, 0x4AE980);
@@ -104,6 +109,7 @@ static void decomp_0030A788(void) {
 }
 DECOMP_PORT(0030A788, kDiffFloatRet)
 
+// StaticShadowKeep
 static void decomp_0030A7E0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -137,6 +143,7 @@ static void decomp_0030A7E0(void) {
 }
 DECOMP_PORT(0030A7E0, kDiffNoResult)
 
+// ShadowCasterKeep
 static void decomp_0030A8D8(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(0x3DC058);
@@ -150,6 +157,7 @@ static void decomp_0030A8D8(void) {
 }
 DECOMP_PORT(0030A8D8, kDiffNoResult)
 
+// ShadowCastersDraw
 static void decomp_0030A910(void) {
     Frame frame(0x60);
     int32_t v30;
@@ -177,23 +185,27 @@ static void decomp_0030A910(void) {
 }
 DECOMP_PORT(0030A910, kDiffNoResult)
 
+// ShadowDirection
 static void decomp_0030A9F0(void) {
     return ret(0x4AE970);
 }
 DECOMP_PORT(0030A9F0, 0)
 
+// ShadowsNothing1
 static void decomp_0030AA68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0030AA68, kDiffNoResult)
 
+// ShadowsNothing2
 static void decomp_0030AA70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0030AA70, kDiffNoResult)
 
+// ShadowsEnd
 static void decomp_0030AA78(void) {
     Frame frame(0x10);
     call(f_0030AB08, 0x30AA88);
@@ -202,6 +214,7 @@ static void decomp_0030AA78(void) {
 }
 DECOMP_PORT(0030AA78, kDiffNoResult)
 
+// ShadowsBegin
 static void decomp_0030AAA0(void) {
     Frame frame(0x20);
     call(f_0030AC08, 0x30AAB0);
@@ -218,6 +231,7 @@ static void decomp_0030AAA0(void) {
 }
 DECOMP_PORT(0030AAA0, kDiffNoResult)
 
+// StaticShadowsFree
 static void decomp_0030AB08(void) {
     Frame frame(0x40);
     int32_t v18;
@@ -250,6 +264,7 @@ static void decomp_0030AB08(void) {
 }
 DECOMP_PORT(0030AB08, kDiffNoResult)
 
+// StaticShadowsInit
 static void decomp_0030ABA0(void) {
     Frame frame(0x20);
     int32_t v9 = call(f_0012E7D0, 0x30ABC4, 0x8000, 0x421C28 /* "static shadows" */);
@@ -265,12 +280,14 @@ static void decomp_0030ABA0(void) {
 }
 DECOMP_PORT(0030ABA0, kDiffNoResult)
 
+// ShadowCastersClear
 static void decomp_0030AC08(void) {
     i32(0x3DC058) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(0030AC08, kDiffNoResult)
 
+// FireManagersMake
 static void decomp_0030AC18(void) {
     Frame frame(0x60);
     int32_t v15 = call(f_0012E870, 0x30AC54, 0xB4, 0x421CC8 /* "GroundFireMan" */);

@@ -19,6 +19,7 @@ void f_00366D30(void), f_00366D78(void), f_00366DD8(void), f_003A5FD0(void), f_0
 
 using namespace decomp_lang;
 
+// TextureRecordNew
 static void decomp_0035EAE0(void) {
     Frame frame(0x40);
     if (i32(0x3E5838) == 0) {
@@ -32,6 +33,7 @@ static void decomp_0035EAE0(void) {
 }
 DECOMP_PORT(0035EAE0, 0)
 
+// texBegin
 static void decomp_0035EB70(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -48,6 +50,7 @@ static void decomp_0035EB70(void) {
 }
 DECOMP_PORT(0035EB70, kDiffNoResult)
 
+// TexturePoolEnd
 static void decomp_0035EBF0(void) {
     Frame frame(0x60);
     int32_t v29;
@@ -85,6 +88,7 @@ static void decomp_0035EBF0(void) {
 }
 DECOMP_PORT(0035EBF0, kDiffNoResult)
 
+// TexturePagesReset
 static void decomp_0035ED08(void) {
     Frame frame(0x50);
     call(f_00360C78, 0x35ED28);
@@ -127,6 +131,7 @@ static void decomp_0035ED08(void) {
 }
 DECOMP_PORT(0035ED08, kDiffNoResult)
 
+// TextureSendSmall
 static void decomp_0035EE38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -141,6 +146,7 @@ static void decomp_0035EE38(void) {
 }
 DECOMP_PORT(0035EE38, kDiffNoResult)
 
+// TexturePacketsBuild
 static void decomp_0035EEA8(void) {
     Frame frame(0xE0);
     int32_t self = arg(0);
@@ -315,6 +321,7 @@ L35F1E0:
 }
 DECOMP_PORT(0035EEA8, 0)
 
+// texSetDT
 static void decomp_0035F278(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -622,6 +629,7 @@ L35F3F4:
 }
 DECOMP_PORT(0035F278, kDiffNoResult)
 
+// TextureRegistersFor
 static void decomp_0035F908(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -793,6 +801,7 @@ L35FCEC:
 }
 DECOMP_PORT_INSIDE(0035FC40, 0)
 
+// TextureTransferInit
 static void decomp_0035FF20(void) {
     i32(0x4D8580) = 0x13000000;
     i32(0x4D8584) = 0;
@@ -863,6 +872,7 @@ static void decomp_0035FF20(void) {
 }
 DECOMP_PORT(0035FF20, kDiffNoResult)
 
+// TextureCheckAll
 static void decomp_00360060(void) {
     Frame frame(0x480);
     int32_t v21 = result();
@@ -1019,6 +1029,7 @@ L360390:
 }
 DECOMP_PORT(00360060, kDiffNoResult)
 
+// drCreateTexture
 static void decomp_00360408(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1102,6 +1113,7 @@ static void decomp_00360408(void) {
 }
 DECOMP_PORT(00360408, 0)
 
+// TextureSend
 static void decomp_00360680(void) {
     const int32_t self = arg(0);
     if (u8(self + 0xC) == 0) return tail(f_0035F278, self);
@@ -1110,6 +1122,7 @@ static void decomp_00360680(void) {
 }
 DECOMP_PORT(00360680, kDiffNoResult)
 
+// RenderTargetNew
 static void decomp_003606C8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1136,12 +1149,14 @@ static void decomp_003606C8(void) {
 }
 DECOMP_PORT(003606C8, 0)
 
+// TextureWrapSet
 static void decomp_00360808(void) {
     const int32_t self = arg(0);
     return tail(f_003653C8, (int32_t)((uint32_t)i32(i32(self + 0x20) + 4) >> 5), 2, 1 << (u16(self + 0x18) & 0x1F));
 }
 DECOMP_PORT(00360808, kDiffNoResult)
 
+// ChipTexturesStaticInit
 static void decomp_00360828(void) {
     Frame frame(0x10);
     call(f_00119290, 0x36083C, 0x4D7D50);
@@ -1152,6 +1167,7 @@ static void decomp_00360828(void) {
 }
 DECOMP_PORT(00360828, 0)
 
+// TextureRecordLink
 static void decomp_00360870(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1162,6 +1178,7 @@ static void decomp_00360870(void) {
 }
 DECOMP_PORT(00360870, kDiffNoResult)
 
+// TextureRecordDelete
 static void decomp_00360880(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1182,6 +1199,7 @@ static void decomp_00360880(void) {
 }
 DECOMP_PORT(00360880, kDiffNoResult)
 
+// TextureRecordMake
 static void decomp_00360900(void) {
     Frame frame(0x40);
     if (i32(0x3E5838) == 0) {
@@ -1198,18 +1216,21 @@ static void decomp_00360900(void) {
 }
 DECOMP_PORT(00360900, 0)
 
+// TextureRecordsAreUsed
 static void decomp_003609C0(void) {
     int32_t v1 = i32(0x3E5834);
     return ret(i32(v1 + 0x1C) != i32(v1 + 0x18));
 }
 DECOMP_PORT(003609C0, 0)
 
+// StaticPagesClose
 static void decomp_003609E0(void) {
     i32(0x3E582C) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(003609E0, kDiffNoResult)
 
+// StaticPagesOpen
 static void decomp_003609F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1223,12 +1244,14 @@ static void decomp_003609F0(void) {
 }
 DECOMP_PORT(003609F0, kDiffNoResult)
 
+// TargetPagesClose
 static void decomp_00360A28(void) {
     i32(0x3E5830) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(00360A28, kDiffNoResult)
 
+// TargetPagesOpen
 static void decomp_00360A38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1240,11 +1263,13 @@ static void decomp_00360A38(void) {
 }
 DECOMP_PORT(00360A38, kDiffNoResult)
 
+// TexturePagesUsed
 static void decomp_00360A70(void) {
     return ret((int32_t)((uint32_t)i32(0x4D7D44) >> 5));
 }
 DECOMP_PORT(00360A70, 0)
 
+// RenderTargetPop
 static void decomp_00360A80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1257,6 +1282,7 @@ static void decomp_00360A80(void) {
 }
 DECOMP_PORT(00360A80, kDiffNoResult)
 
+// drDirtyTexture
 static void decomp_00360AE8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1273,6 +1299,7 @@ static void decomp_00360AE8(void) {
 }
 DECOMP_PORT(00360AE8, kDiffNoResult)
 
+// TextureRecordFree
 static void decomp_00360B40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1295,6 +1322,7 @@ static void decomp_00360B40(void) {
 }
 DECOMP_PORT(00360B40, 0)
 
+// TextureBitsPerTexel
 static void decomp_00360BD8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1328,6 +1356,7 @@ L360C64:
 }
 DECOMP_PORT(00360BD8, 0)
 
+// TexturePagesForget
 static void decomp_00360C78(void) {
     i32(0x3E5820) = 0;
     i32(0x4D7D7C) = 1;
@@ -1335,12 +1364,14 @@ static void decomp_00360C78(void) {
 }
 DECOMP_PORT(00360C78, kDiffNoResult)
 
+// ChipTexturesUnusedNothing1
 static void decomp_00360C90(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00360C90, 0)
 
+// TextureRecordPoolEnd
 static void decomp_00360C98(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
@@ -1352,6 +1383,7 @@ static void decomp_00360C98(void) {
 }
 DECOMP_PORT(00360C98, 0)
 
+// TextureRecordPoolFree
 static void decomp_00360CE0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1371,6 +1403,7 @@ static void decomp_00360CE0(void) {
 }
 DECOMP_PORT(00360CE0, 0)
 
+// TextureRecordPoolNew
 static void decomp_00360D40(void) {
     Frame frame(0x40);
     if (i32(0x3E5838) == 0) {
@@ -1384,6 +1417,7 @@ static void decomp_00360D40(void) {
 }
 DECOMP_PORT(00360D40, 0)
 
+// TextureRecordUnlink
 static void decomp_00360DD0(void) {
     int32_t v2 = result();
     const int32_t self = arg(0);

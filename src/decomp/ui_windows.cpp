@@ -4,6 +4,7 @@
 // Called by: widgets, ui_layout, widgets_more, widgets_events, town_places, town, career_pages, widgets_scroll, ui_loading.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012EB60(void), f_001326F8(void), f_0026A798(void), f_0026A9D0(void), f_002718F8(void);
@@ -26,6 +27,7 @@ void f_003A7E80(void);
 
 using namespace decomp_lang;
 
+// WindowFree
 static void decomp_0027B8F8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -51,6 +53,7 @@ static void decomp_0027B8F8(void) {
 }
 DECOMP_PORT(0027B8F8, kDiffNoResult)
 
+// WindowHideGroupJump
 static void decomp_0027B9B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -59,6 +62,7 @@ static void decomp_0027B9B8(void) {
 }
 DECOMP_PORT(0027B9B8, 0)
 
+// WindowShowGroupJump
 static void decomp_0027B9C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -67,6 +71,7 @@ static void decomp_0027B9C0(void) {
 }
 DECOMP_PORT(0027B9C0, 0)
 
+// WindowEnableGroupJump
 static void decomp_0027B9C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -74,6 +79,7 @@ static void decomp_0027B9C8(void) {
 }
 DECOMP_PORT(0027B9C8, 0)
 
+// WindowDisableGroupJump
 static void decomp_0027B9D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -81,6 +87,7 @@ static void decomp_0027B9D0(void) {
 }
 DECOMP_PORT(0027B9D0, 0)
 
+// WindowMoveGroupJump
 static void decomp_0027B9D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -90,18 +97,21 @@ static void decomp_0027B9D8(void) {
 }
 DECOMP_PORT(0027B9D8, kDiffNoResult)
 
+// WindowMenuUnfocusJump
 static void decomp_0027B9E0(void) {
     const int32_t self = arg(0);
     return tail(f_0027ED88, self);
 }
 DECOMP_PORT(0027B9E0, 0)
 
+// WindowMenuFocusFirstJump
 static void decomp_0027B9E8(void) {
     const int32_t self = arg(0);
     return tail(f_0027ED98, self);
 }
 DECOMP_PORT(0027B9E8, 0)
 
+// WindowAddWidgetJump
 static void decomp_0027B9F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -110,6 +120,7 @@ static void decomp_0027B9F0(void) {
 }
 DECOMP_PORT(0027B9F0, kDiffNoResult)
 
+// WindowDrawFade
 static void decomp_0027B9F8(void) {
     Frame frame(0x80);
     call(f_0034F760, 0x27BA08);
@@ -127,8 +138,8 @@ static void decomp_0027B9F8(void) {
     f32(frame.sp + 0x5C) = 0.0f;
     f32(frame.sp + 0x58) = 0.0f;
     Num r27 = to_float(i32(0x4A1ACC));
-    int32_t v36 = i32(0x3DC978);
-    Num r38 = to_float(i32(0x3DC97C));
+    int32_t v36 = view::screen_width();
+    Num r38 = to_float(view::screen_height());
     Num r40 = to_float(i32(0x4A1AD0));
     f32(frame.sp) = r27;
     f32(frame.sp + 0x48) = 0.0f;
@@ -154,6 +165,7 @@ static void decomp_0027B9F8(void) {
 }
 DECOMP_PORT(0027B9F8, 0)
 
+// WindowPump
 static void decomp_0027BB68(void) {
     Frame frame(0x130);
     const int32_t d = arg(3);
@@ -272,7 +284,7 @@ L27BD10:
                     --v119;
                     if (i32(v120 + 0x4F0) == 2) {
                         call(f_0034D5C0, 0x27BD70);
-                        call(f_0034D8A0, 0x27BD84, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+                        call(f_0034D8A0, 0x27BD84, 0, 0, view::screen_width(), view::screen_height());
                         call(f_0034D988, 0x27BD8C, 2);
                         call(f_00297A88, 0x27BD94, frame.sp + 0x20);
                         call(f_0034E530, 0x27BDB8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
@@ -297,8 +309,8 @@ L27BD10:
                 if (v119 < 0) {
                     v100 = i32(0x4A1AC0);
                     if (v100 != 0) break;
-                    v201 = i32(0x3DC978);
-                    v203 = i32(0x3DC97C);
+                    v201 = view::screen_width();
+                    v203 = view::screen_height();
                     v204 = 0x4A1B24;
                     v205 = 0;
                     v206 = 0;
@@ -377,10 +389,10 @@ L27BFB4:
                                             ++v254;
                                             goto L27C154;
                                         }
-                                        v275 = i32(0x3DC978);
+                                        v275 = view::screen_width();
                                         if (v257 == 0) {
                                             v257 = 1;
-                                            call(f_0034D8A0, 0x27C05C, 0, 0, v275, i32(0x3DC97C));
+                                            call(f_0034D8A0, 0x27C05C, 0, 0, v275, view::screen_height());
                                             call(f_0034D988, 0x27C064, 2);
                                         }
                                         call(f_00297A88, 0x27C06C, frame.sp + 0x20);
@@ -407,17 +419,17 @@ L27C154:
                                 }
                             }
                             if (i32(0x3D7410) != 0 || i32(0x3D740C) != 0) {
-                                v349 = i32(0x3DC978);
+                                v349 = view::screen_width();
                                 if (v257 == 0) {
-                                    call(f_0034D8A0, 0x27C194, 0, 0, v349, i32(0x3DC97C));
+                                    call(f_0034D8A0, 0x27C194, 0, 0, v349, view::screen_height());
                                     call(f_0034D988, 0x27C19C, 2);
                                 }
                                 call(f_0034E530, 0x27C1C0, Num(1.0f), Num(1000.0f), Num(1.4398968f));
                                 call(f_00297A88, 0x27C1CC, frame.sp + 0x20);
                                 call(f_0034D7D0, 0x27C1D4, frame.sp + 0x20);
-                                v380 = i32(0x3DC978);
+                                v380 = view::screen_width();
                                 v381 = i32(0x3D7410);
-                                v383 = i32(0x3DC97C);
+                                v383 = view::screen_height();
                                 r396 = to_float(i32(0x4A1ACC) - ((v380 + (int32_t)((uint32_t)v380 >> 0x1F)) >> 1));
                                 r398 = to_float(((v383 + (int32_t)((uint32_t)v383 >> 0x1F)) >> 1) - i32(0x4A1AD0));
                                 if (v381 == 0) {
@@ -440,6 +452,7 @@ L27C154:
 }
 DECOMP_PORT(0027BB68, kDiffNoResult)
 
+// WindowDrawFrame
 static void decomp_0027C2B8(void) {
     Frame frame(0x70);
     int32_t v5 = i32(0x4A1AD4);
@@ -450,7 +463,7 @@ static void decomp_0027C2B8(void) {
             call(f_0034D5C0, 0x27C2F4);
             int32_t v15 = i32(0x4A1ADC);
             if (v15 != 0) call_at(v15, 0x27C30C);
-            call(f_0034D8A0, 0x27C328, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+            call(f_0034D8A0, 0x27C328, 0, 0, view::screen_width(), view::screen_height());
             call(f_0034D988, 0x27C330, 2);
             call(f_00297A88, 0x27C338, frame.sp);
             call(f_0034E530, 0x27C35C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
@@ -478,6 +491,7 @@ static void decomp_0027C2B8(void) {
 }
 DECOMP_PORT(0027C2B8, kDiffNoResult)
 
+// WindowAnimateFrame
 static void decomp_0027C468(void) {
     Frame frame(0x20);
     call(f_0029E688, 0x27C478);
@@ -497,6 +511,7 @@ static void decomp_0027C468(void) {
 }
 DECOMP_PORT(0027C468, 0)
 
+// WindowRun
 static void decomp_0027C508(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -603,6 +618,7 @@ static void decomp_0027C508(void) {
 }
 DECOMP_PORT(0027C508, 0)
 
+// WindowShowOnce
 static void decomp_0027C938(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -613,6 +629,7 @@ static void decomp_0027C938(void) {
 }
 DECOMP_PORT(0027C938, 0)
 
+// WindowFocusByIdJump
 static void decomp_0027C978(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -620,6 +637,7 @@ static void decomp_0027C978(void) {
 }
 DECOMP_PORT(0027C978, 0)
 
+// WindowInit
 static void decomp_0027C980(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -947,6 +965,7 @@ L27CA7C:
 }
 DECOMP_PORT(0027C980, 0)
 
+// WindowDestroy
 static void decomp_0027D140(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -992,6 +1011,7 @@ static void decomp_0027D140(void) {
 }
 DECOMP_PORT(0027D140, kDiffNoResult)
 
+// WindowKeyDown
 static void decomp_0027D240(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1049,6 +1069,7 @@ L27D350:
 }
 DECOMP_PORT(0027D240, kDiffNoResult)
 
+// WindowMenuStep
 static void decomp_0027D378(void) {
     int32_t v68 = result();
     const int32_t self = arg(0);
@@ -1159,30 +1180,36 @@ static void decomp_0027D378(void) {
 }
 DECOMP_PORT(0027D378, kDiffNoResult)
 
+// WindowMenuNext
 static void decomp_0027D550(void) {
     const int32_t self = arg(0);
     return tail(f_0027D378, self, 1, 0);
 }
 DECOMP_PORT(0027D550, kDiffNoResult)
 
+// WindowMenuNextRound
 static void decomp_0027D560(void) {
     const int32_t self = arg(0);
     return tail(f_0027D378, self, 1, 1);
 }
 DECOMP_PORT(0027D560, kDiffNoResult)
 
+// WindowMenuPrevious
 static void decomp_0027D570(void) {
     const int32_t self = arg(0);
     return tail(f_0027D378, self, 0, 0);
 }
 DECOMP_PORT(0027D570, kDiffNoResult)
 
+// WindowMenuPreviousRound
 static void decomp_0027D580(void) {
     const int32_t self = arg(0);
     return tail(f_0027D378, self, 0, 1);
 }
 DECOMP_PORT(0027D580, kDiffNoResult)
 
+// SetMenuIndex
+// WindowSetMenuIndex
 static void decomp_0027D590(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1201,6 +1228,7 @@ static void decomp_0027D590(void) {
 }
 DECOMP_PORT(0027D590, 0)
 
+// WindowDrawStill
 static void decomp_0027D5C8(void) {
     Frame frame(0x4C0);
     const int32_t self = arg(0);
@@ -1391,6 +1419,7 @@ L27D9B0:
 }
 DECOMP_PORT(0027D5C8, kDiffNoResult)
 
+// WindowDrawWidgets
 static void decomp_0027DA08(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -1535,6 +1564,7 @@ L27DCD0:
 }
 DECOMP_PORT(0027DA08, kDiffNoResult)
 
+// WindowKeySound
 static void decomp_0027DD48(void) {
     const int32_t b = arg(1);
     int32_t v1 = i32(0x4A1AD8);
@@ -1546,17 +1576,19 @@ static void decomp_0027DD48(void) {
 }
 DECOMP_PORT(0027DD48, kDiffNoResult)
 
+// WindowFocusedUnknown
 static void decomp_0027DD98(void) {
     return tail(f_0027FBF0, i32(0x4A1AD4));
 }
 DECOMP_PORT(0027DD98, kDiffNoResult)
 
+// DrawWideBars
 static void decomp_0027DDA8(void) {
     Frame frame(0x40);
     int32_t v6 = call(f_0034F468, 0x27DDC0);
     if (v6 != 0) {
         Num r13 = call_f(f_0034F498, 0x27DDD0);
-        int32_t v14 = i32(0x3DC978);
+        int32_t v14 = view::screen_width();
         int32_t v23 = v14 - to_int(to_float(v14) * r13 + 0.5f);
         v6 = v23 + (int32_t)((uint32_t)v23 >> 0x1F);
         int32_t v25 = v6 >> 1;
@@ -1566,9 +1598,9 @@ static void decomp_0027DDA8(void) {
             call(f_0034DFE0, 0x27DE3C, 4);
             call(f_0034DFE0, 0x27DE44, 8);
             call(f_0034E120, 0x27DE4C);
-            call(f_0034E198, 0x27DE64, 0, 0, v25, i32(0x3DC97C), (int32_t)0xFF000000u);
-            int32_t v57 = i32(0x3DC978);
-            call(f_0034E198, 0x27DE7C, v57 - v25, 0, v57, i32(0x3DC97C), (int32_t)0xFF000000u);
+            call(f_0034E198, 0x27DE64, 0, 0, v25, view::screen_height(), (int32_t)0xFF000000u);
+            int32_t v57 = view::screen_width();
+            call(f_0034E198, 0x27DE7C, v57 - v25, 0, v57, view::screen_height(), (int32_t)0xFF000000u);
             call(f_0034F670, 0x27DE84);
             return tail(frame, f_0034F710);
         }
@@ -1577,6 +1609,7 @@ static void decomp_0027DDA8(void) {
 }
 DECOMP_PORT(0027DDA8, 0)
 
+// WindowStaticInit
 static void decomp_0027DEB0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x27DEC4, 0x4A1AB8);
@@ -1591,6 +1624,7 @@ static void decomp_0027DEB0(void) {
 }
 DECOMP_PORT(0027DEB0, 0)
 
+// WindowDrawThreeFrames
 static void decomp_0027DF08(void) {
     Frame frame(0x10);
     call(f_0027C2B8, 0x27DF18);
@@ -1602,6 +1636,7 @@ static void decomp_0027DF08(void) {
 }
 DECOMP_PORT(0027DF08, kDiffNoResult)
 
+// TitleBarMouseMove
 static void decomp_0027DF50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1618,6 +1653,7 @@ static void decomp_0027DF50(void) {
 }
 DECOMP_PORT(0027DF50, 0)
 
+// TitleBarLeftDown
 static void decomp_0027DFA0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1629,6 +1665,7 @@ static void decomp_0027DFA0(void) {
 }
 DECOMP_PORT(0027DFA0, 0)
 
+// WindowFocusNext
 static void decomp_0027DFC0(void) {
     Frame frame(0x60);
     int32_t v32;
@@ -1687,6 +1724,7 @@ L27E0A4:
 }
 DECOMP_PORT(0027DFC0, 0)
 
+// WindowFocusPrevious
 static void decomp_0027E0E8(void) {
     Frame frame(0x60);
     int32_t v9;
@@ -1739,6 +1777,7 @@ L27E1C8:
 }
 DECOMP_PORT(0027E0E8, kDiffNoResult)
 
+// WindowFocusNextOther
 static void decomp_0027E200(void) {
     Frame frame(0x60);
     int32_t v32;
@@ -1797,6 +1836,7 @@ L27E2E4:
 }
 DECOMP_PORT(0027E200, kDiffNoResult)
 
+// WindowFocusById
 static void decomp_0027E328(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1836,6 +1876,7 @@ static void decomp_0027E328(void) {
 }
 DECOMP_PORT(0027E328, 0)
 
+// WindowAddWidget
 static void decomp_0027E418(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1862,6 +1903,7 @@ static void decomp_0027E418(void) {
 }
 DECOMP_PORT(0027E418, kDiffNoResult)
 
+// WindowSetContext
 static void decomp_0027E4E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1883,6 +1925,7 @@ static void decomp_0027E4E0(void) {
 }
 DECOMP_PORT(0027E4E0, kDiffNoResult)
 
+// WindowMoveGroup
 static void decomp_0027E568(void) {
     Frame frame(0x70);
     int32_t v17 = result();
@@ -1918,6 +1961,7 @@ static void decomp_0027E568(void) {
 }
 DECOMP_PORT(0027E568, kDiffNoResult)
 
+// WindowDisableGroup
 static void decomp_0027E628(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1953,6 +1997,7 @@ static void decomp_0027E628(void) {
 }
 DECOMP_PORT(0027E628, 0)
 
+// WindowEnableGroup
 static void decomp_0027E6E0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1988,6 +2033,7 @@ static void decomp_0027E6E0(void) {
 }
 DECOMP_PORT(0027E6E0, 0)
 
+// WindowShowGroup
 static void decomp_0027E798(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2030,6 +2076,7 @@ static void decomp_0027E798(void) {
 }
 DECOMP_PORT(0027E798, 0)
 
+// WindowHideGroup
 static void decomp_0027E888(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2073,6 +2120,7 @@ static void decomp_0027E888(void) {
 }
 DECOMP_PORT(0027E888, 0)
 
+// WindowGroupIsVisible
 static void decomp_0027E970(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2086,6 +2134,8 @@ static void decomp_0027E970(void) {
 }
 DECOMP_PORT(0027E970, 0)
 
+// CreateGroup
+// WindowTakeContext
 static void decomp_0027E998(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2159,6 +2209,7 @@ static void decomp_0027E998(void) {
 }
 DECOMP_PORT(0027E998, 0)
 
+// WindowUpdateWidgets
 static void decomp_0027EA98(void) {
     Frame frame(0x50);
     int32_t v14 = result();
@@ -2195,6 +2246,7 @@ L27EB24:
 }
 DECOMP_PORT(0027EA98, 0)
 
+// WindowCheckWatched
 static void decomp_0027EB50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2234,6 +2286,7 @@ static void decomp_0027EB50(void) {
 }
 DECOMP_PORT(0027EB50, kDiffNoResult)
 
+// WindowIndexOf
 static void decomp_0027EC08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2252,6 +2305,7 @@ static void decomp_0027EC08(void) {
 }
 DECOMP_PORT(0027EC08, 0)
 
+// WindowWidgetAt
 static void decomp_0027EC50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2282,6 +2336,7 @@ static void decomp_0027EC50(void) {
 }
 DECOMP_PORT(0027EC50, 0)
 
+// WindowSetFocus
 static void decomp_0027ED20(void) {
     Frame frame(0x30);
     int32_t v14 = result();
@@ -2297,6 +2352,7 @@ static void decomp_0027ED20(void) {
 }
 DECOMP_PORT(0027ED20, 0)
 
+// WindowMenuUnfocus
 static void decomp_0027ED88(void) {
     const int32_t self = arg(0);
     i32(self + 0x4F8) = -1;
@@ -2304,6 +2360,7 @@ static void decomp_0027ED88(void) {
 }
 DECOMP_PORT(0027ED88, 0)
 
+// WindowMenuFocusFirst
 static void decomp_0027ED98(void) {
     const int32_t self = arg(0);
     int32_t v3;
@@ -2326,6 +2383,8 @@ static void decomp_0027ED98(void) {
 }
 DECOMP_PORT(0027ED98, 0)
 
+// GetMenuIndex
+// WindowGetMenuIndex
 static void decomp_0027EE08(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2351,6 +2410,7 @@ static void decomp_0027EE08(void) {
 }
 DECOMP_PORT(0027EE08, 0)
 
+// WindowMenuUp
 static void decomp_0027EE68(void) {
     int32_t v28 = result();
     const int32_t self = arg(0);
@@ -2394,6 +2454,7 @@ static void decomp_0027EE68(void) {
 }
 DECOMP_PORT(0027EE68, kDiffNoResult)
 
+// WindowMenuDown
 static void decomp_0027EF38(void) {
     int32_t v30 = result();
     const int32_t self = arg(0);
@@ -2437,6 +2498,7 @@ static void decomp_0027EF38(void) {
 }
 DECOMP_PORT(0027EF38, kDiffNoResult)
 
+// WindowMenuAdd
 static void decomp_0027F010(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2452,6 +2514,7 @@ static void decomp_0027F010(void) {
 }
 DECOMP_PORT(0027F010, 0)
 
+// MenuOrderCompare
 static void decomp_0027F080(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2459,6 +2522,7 @@ static void decomp_0027F080(void) {
 }
 DECOMP_PORT(0027F080, 0)
 
+// WindowFocusBack
 static void decomp_0027F090(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2510,6 +2574,7 @@ L27F170:
 }
 DECOMP_PORT(0027F090, kDiffNoResult)
 
+// WindowFocusForward
 static void decomp_0027F1A8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2567,6 +2632,7 @@ L27F28C:
 }
 DECOMP_PORT(0027F1A8, kDiffNoResult)
 
+// WindowHotKey
 static void decomp_0027F2D0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2620,6 +2686,7 @@ L27F3A8:
 }
 DECOMP_PORT(0027F2D0, 0)
 
+// WindowWheelDown
 static void decomp_0027F3D8(void) {
     Frame frame(0x10);
     int32_t v9 = result();
@@ -2630,6 +2697,7 @@ static void decomp_0027F3D8(void) {
 }
 DECOMP_PORT(0027F3D8, kDiffNoResult)
 
+// WindowWheelUp
 static void decomp_0027F408(void) {
     Frame frame(0x10);
     int32_t v9 = result();
@@ -2640,6 +2708,7 @@ static void decomp_0027F408(void) {
 }
 DECOMP_PORT(0027F408, kDiffNoResult)
 
+// WindowMouseMove
 static void decomp_0027F438(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2682,6 +2751,7 @@ L27F4E8:
 }
 DECOMP_PORT(0027F438, kDiffNoResult)
 
+// WindowRightUp
 static void decomp_0027F518(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2697,6 +2767,7 @@ static void decomp_0027F518(void) {
 }
 DECOMP_PORT(0027F518, kDiffNoResult)
 
+// WindowRightDown
 static void decomp_0027F568(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2728,6 +2799,7 @@ static void decomp_0027F568(void) {
 }
 DECOMP_PORT(0027F568, kDiffNoResult)
 
+// WindowLeftUp
 static void decomp_0027F630(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2743,6 +2815,7 @@ static void decomp_0027F630(void) {
 }
 DECOMP_PORT(0027F630, kDiffNoResult)
 
+// WindowLeftDown
 static void decomp_0027F680(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2783,11 +2856,13 @@ L27F720:
 }
 DECOMP_PORT(0027F680, kDiffNoResult)
 
+// AlwaysOne
 static void decomp_0027F758(void) {
     return ret(1);
 }
 DECOMP_PORT(0027F758, 0)
 
+// WindowCallAnimation
 static void decomp_0027F760(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2799,12 +2874,14 @@ static void decomp_0027F760(void) {
 }
 DECOMP_PORT(0027F760, kDiffNoResult)
 
+// WindowNothing
 static void decomp_0027F790(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0027F790, kDiffNoResult)
 
+// WindowClose
 static void decomp_0027F798(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2832,6 +2909,7 @@ static void decomp_0027F798(void) {
 }
 DECOMP_PORT(0027F798, 0)
 
+// WindowOpen
 static void decomp_0027F830(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2861,6 +2939,7 @@ static void decomp_0027F830(void) {
 }
 DECOMP_PORT(0027F830, kDiffNoResult)
 
+// WindowSetBackdropFunction
 static void decomp_0027F8D8(void) {
     const int32_t self = arg(0);
     i32(0x4A1ADC) = self;
@@ -2868,6 +2947,7 @@ static void decomp_0027F8D8(void) {
 }
 DECOMP_PORT(0027F8D8, 0)
 
+// WindowSetFrameFunction
 static void decomp_0027F8E8(void) {
     const int32_t self = arg(0);
     i32(0x4A1AE0) = self;
@@ -2875,6 +2955,7 @@ static void decomp_0027F8E8(void) {
 }
 DECOMP_PORT(0027F8E8, 0)
 
+// WindowSetThird
 static void decomp_0027F8F8(void) {
     const int32_t self = arg(0);
     i32(0x3D740C) = self;

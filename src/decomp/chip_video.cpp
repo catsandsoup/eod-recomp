@@ -9,6 +9,7 @@
 // Native code around it: render_trace.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E7D0(void), f_00331DF0(void), f_00331E48(void), f_0033C060(void), f_00359FC8(void);
@@ -52,12 +53,14 @@ gave_up:
     return call(f_00331DF0, panic_ra, 0x429AC0 /* "dma: (dmaSync) timed out" */);
 }
 
+// ChipVideoStaticInit
 static void decomp_00359F60(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x359F74, 0x4D6F20));
 }
 DECOMP_PORT(00359F60, 0)
 
+// VidGetVideoModeInfo
 static void decomp_00359F80(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -72,6 +75,7 @@ static void decomp_00359F80(void) {
 }
 DECOMP_PORT(00359F80, 0)
 
+// GeometryUnitClear
 static void decomp_00359FC8(void) {
     Frame frame(0x20);
     i32(frame.sp + 0xC) = 0x3E3E3E3E;
@@ -112,6 +116,7 @@ static void decomp_00359FC8(void) {
 }
 DECOMP_PORT(00359FC8, kDiffNoResult)
 
+// GeometryUnitInit
 static void decomp_0035A0D0(void) {
     Frame frame(0x10);
     int32_t v4 = call(f_00366D30, 0x35A0E0, 1);
@@ -123,6 +128,7 @@ static void decomp_0035A0D0(void) {
 }
 DECOMP_PORT(0035A0D0, kDiffNoResult)
 
+// GeometryProgramSend
 static void decomp_0035A118(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -156,6 +162,7 @@ static void decomp_0035A118(void) {
 }
 DECOMP_PORT(0035A118, kDiffNoResult)
 
+// GeometryProgramSendAligned
 static void decomp_0035A250(void) {
     int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -170,6 +177,7 @@ static void decomp_0035A250(void) {
 }
 DECOMP_PORT(0035A250, kDiffNoResult)
 
+// GeometryProgramLoad
 static void decomp_0035A278(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -177,6 +185,7 @@ static void decomp_0035A278(void) {
 }
 DECOMP_PORT(0035A278, kDiffNoResult)
 
+// GeometryOverlayUndo
 static void decomp_0035A290(void) {
     Frame frame(0x20);
     if (call(f_00366D30, 0x35A2A8, 6) == 0) return tail(frame, f_00331E48, 0x4297D0 /* "vu1: dma shortage, Can't undo overlays." */);
@@ -186,6 +195,7 @@ static void decomp_0035A290(void) {
 }
 DECOMP_PORT(0035A290, kDiffNoResult)
 
+// GeometryOverlayPut
 static void decomp_0035A330(void) {
     Frame frame(0x30);
     if (call(f_00366D30, 0x35A34C, 6) == 0) return tail(frame, f_00331E48, 0x4297F8 /* "vu1: dma shortage, Can't put overlays." */);
@@ -203,6 +213,7 @@ static void decomp_0035A330(void) {
 }
 DECOMP_PORT(0035A330, kDiffNoResult)
 
+// GeometryUnitReset
 static void decomp_0035A478(void) {
     Frame frame(0x10);
     call(f_0035E6D0, 0x35A488);
@@ -216,6 +227,7 @@ static void decomp_0035A478(void) {
 }
 DECOMP_PORT(0035A478, kDiffNoResult)
 
+// GeometryOverlaySet
 static void decomp_0035A4D0(void) {
     const int32_t self = arg(0);
     if (self == 0) return tail(f_0035A290);
@@ -223,24 +235,28 @@ static void decomp_0035A4D0(void) {
 }
 DECOMP_PORT(0035A4D0, kDiffNoResult)
 
+// ChipVideoStaticInit2
 static void decomp_0035A4E8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x35A4FC, 0x4D6F40));
 }
 DECOMP_PORT(0035A4E8, 0)
 
+// UncachedAddress
 static void decomp_0035A508(void) {
     const int32_t self = arg(0);
     return ret((self & 0xFFFFFFF) | 0x20000000);
 }
 DECOMP_PORT(0035A508, 0)
 
+// GeometryPrintNothing
 static void decomp_0035A520(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035A520, kDiffNoResult)
 
+// GeometryProgramSelect
 static void decomp_0035A528(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -267,6 +283,7 @@ L35A5C4:
 }
 DECOMP_PORT(0035A528, kDiffNoResult)
 
+// GeometryProgramSelectNow
 static void decomp_0035A5D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -294,6 +311,7 @@ L35A66C:
 }
 DECOMP_PORT(0035A5D8, kDiffNoResult)
 
+// GeometryProgramReload
 static void decomp_0035A680(void) {
     Frame frame(0x10);
     call(f_0035A278, 0x35A6A0, 0x3BFC80, 0x3C3450);
@@ -302,24 +320,28 @@ static void decomp_0035A680(void) {
 }
 DECOMP_PORT(0035A680, kDiffNoResult)
 
+// GeometryNothing1
 static void decomp_0035A6B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035A6B8, kDiffNoResult)
 
+// ChipVideoUnusedNothing1
 static void decomp_0035A6C0(void) {
     // reads register 2 on entry: v3
     return;
 }
 DECOMP_PORT(0035A6C0, 0)
 
+// GeometryNothing2
 static void decomp_0035A6D0(void) {
     // reads register 2 on entry: v3
     return;
 }
 DECOMP_PORT(0035A6D0, kDiffNoResult)
 
+// EnvironmentLightDefault
 static void decomp_0035A6E0(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_00366C88, 0x35A6F4, 6);
@@ -364,6 +386,7 @@ static void decomp_0035A6E0(void) {
 }
 DECOMP_PORT(0035A6E0, 0)
 
+// PictureStartInterrupt
 static void decomp_0035A938(void) {
     i32(0x3E5798) = i32(0x3E5798) + 1;
     i32(0x4D7CA4) = 0;
@@ -375,6 +398,7 @@ static void decomp_0035A938(void) {
 }
 DECOMP_PORT(0035A938, kDiffNoResult)
 
+// GeometryRestart
 static void decomp_0035ABF8(void) {
     Frame frame(0x10);
     i32(0x4D7CAC) = 1;
@@ -383,6 +407,7 @@ static void decomp_0035ABF8(void) {
 }
 DECOMP_PORT(0035ABF8, kDiffNoResult)
 
+// InterruptHandlerRemove
 static void decomp_0035AD70(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -401,6 +426,7 @@ static void decomp_0035AD70(void) {
 }
 DECOMP_PORT(0035AD70, 0)
 
+// InterruptHandlersInstall
 static void decomp_0035ADF8(void) {
     Frame frame(0x40);
     int32_t v13 = call(f_003AF8C0, 0x35AE2C, 2, 0x35A9A0, 0);
@@ -419,6 +445,7 @@ static void decomp_0035ADF8(void) {
 }
 DECOMP_PORT(0035ADF8, kDiffNoResult)
 
+// InterruptHandlersRemove
 static void decomp_0035AEF8(void) {
     Frame frame(0x10);
     call(f_0035AD70, 0x35AF18, i32(0x4D7BF8), 2, 0x4299E0 /* "vblank" */);
@@ -427,6 +454,7 @@ static void decomp_0035AEF8(void) {
 }
 DECOMP_PORT(0035AEF8, 0)
 
+// TransferHandlerRemove
 static void decomp_0035AF50(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -445,6 +473,7 @@ static void decomp_0035AF50(void) {
 }
 DECOMP_PORT(0035AF50, kDiffNoResult)
 
+// TransferHandlerUninstall
 static void decomp_0035AFD8(void) {
     Frame frame(0x10);
     call(f_00331E48, 0x35AFEC, 0x429A70 /* "gx: uninstall dmac handler" */);
@@ -452,6 +481,7 @@ static void decomp_0035AFD8(void) {
 }
 DECOMP_PORT(0035AFD8, kDiffNoResult)
 
+// VideoModeSet
 static void decomp_0035B010(void) {
     Frame frame(0x10);
     call(f_00389150, 0x35B020);
@@ -460,6 +490,7 @@ static void decomp_0035B010(void) {
 }
 DECOMP_PORT(0035B010, kDiffNoResult)
 
+// VideoMemoryClear
 static void decomp_0035B060(void) {
     Frame frame(0x90);
     int32_t v5 = 0;
@@ -506,6 +537,7 @@ static void decomp_0035B060(void) {
 }
 DECOMP_PORT(0035B060, 0)
 
+// VideoStateReset
 static void decomp_0035B278(void) {
     Frame frame(0x10);
     i32(0x4D7CB0) = 0;
@@ -527,6 +559,7 @@ static void decomp_0035B278(void) {
 }
 DECOMP_PORT(0035B278, 0)
 
+// VideoSleep
 static void decomp_0035B330(void) {
     Frame frame(0x10);
     call(f_00331E48, 0x35B344, 0x429A90 /* "sleep!" */);
@@ -544,6 +577,7 @@ static void decomp_0035B330(void) {
 }
 DECOMP_PORT(0035B330, 0)
 
+// FogSend
 static void decomp_0035B8B8(void) {
     Frame frame(0x30);
     show_return(frame, 0x20);
@@ -564,6 +598,7 @@ static void decomp_0035B8B8(void) {
 }
 DECOMP_PORT(0035B8B8, kDiffNoResult)
 
+// CameraSendIfChanged
 static void decomp_0035BA10(void) {
     Frame frame(0x30);
     if (i32(0x3E57E4) != 0) {
@@ -612,6 +647,7 @@ static void decomp_0035BA10(void) {
 }
 DECOMP_PORT(0035BA10, kDiffNoResult)
 
+// VideoNothing1
 static void decomp_0035BBC0(void) {
     // reads register 2 on entry: v3
     return;
@@ -780,6 +816,7 @@ static void decomp_0035BE08(void) {
 }
 DECOMP_PORT_INSIDE(0035BE08, 0)
 
+// DisplayCopySend
 static void decomp_0035C138(void) {
     Frame frame(0x10);
     int32_t v4 = call(f_00366D30, 0x35C148, 0x59);
@@ -791,6 +828,7 @@ static void decomp_0035C138(void) {
 }
 DECOMP_PORT(0035C138, 0)
 
+// VideoBegin
 static void decomp_0035C170(void) {
     Frame frame(0x70);
     i32(0x3E57D8) = 1;
@@ -848,16 +886,19 @@ static void decomp_0035C170(void) {
 }
 DECOMP_PORT(0035C170, kDiffNoResult)
 
+// VideoSleepJump
 static void decomp_0035C350(void) {
     return tail(f_0035B330);
 }
 DECOMP_PORT(0035C350, 0)
 
+// VideoStateResetJump
 static void decomp_0035C358(void) {
     return tail(f_0035B278);
 }
 DECOMP_PORT(0035C358, 0)
 
+// VideoRestart
 static void decomp_0035C360(void) {
     Frame frame(0x10);
     call(f_0035AFD8, 0x35C370);
@@ -877,11 +918,13 @@ static void decomp_0035C360(void) {
 }
 DECOMP_PORT(0035C360, kDiffNoResult)
 
+// TexturePagesResetJump
 static void decomp_0035C870(void) {
     return tail(f_0035ED08);
 }
 DECOMP_PORT(0035C870, kDiffNoResult)
 
+// ViewportSend
 static void decomp_0035C878(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -891,6 +934,7 @@ static void decomp_0035C878(void) {
 }
 DECOMP_PORT(0035C878, 0)
 
+// ScreenPasteBlock
 static void decomp_0035C880(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -972,6 +1016,7 @@ static void decomp_0035C880(void) {
 }
 DECOMP_PORT(0035C880, 0)
 
+// CameraSendJump
 static void decomp_0035CA98(void) {
     return tail(f_0035BA10);
 }
@@ -986,12 +1031,14 @@ static void decomp_0035CB88(void) {
 }
 DECOMP_PORT_INSIDE(0035CB88, 0)
 
+// PacketsEndDirect
 static void decomp_0035CBC0(void) {
     i32(0x4D7CF0) = 0;
     return tail(f_00366CD0, i32(0x4D7CF8));
 }
 DECOMP_PORT(0035CBC0, 0)
 
+// MatrixSetTopFrom
 static void decomp_0035CBD8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1096,6 +1143,7 @@ static void decomp_0035CD28(void) {
 }
 DECOMP_PORT_INSIDE(0035CD28, 0)
 
+// TextureBindClamped
 static void decomp_0035CF10(void) {
     const int32_t self = arg(0);
     i32(0x3E57E8) = 1;
@@ -1103,18 +1151,21 @@ static void decomp_0035CF10(void) {
 }
 DECOMP_PORT(0035CF10, kDiffNoResult)
 
+// TextureBindDefaultClamp
 static void decomp_0035CF20(void) {
     i32(0x3E57E8) = 0;
     return tail(f_003653C8, i32(0x3E5808), 0, 0x280);
 }
 DECOMP_PORT(0035CF20, kDiffNoResult)
 
+// TextureUseAsTarget
 static void decomp_0035CF40(void) {
     const int32_t self = arg(0);
     return tail(f_0035F908, self, 0x230000, 0);
 }
 DECOMP_PORT(0035CF40, kDiffNoResult)
 
+// SunHiddenReadBack
 static void decomp_0035CF50(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1147,6 +1198,7 @@ static void decomp_0035CF50(void) {
 }
 DECOMP_PORT(0035CF50, kDiffNoResult)
 
+// ScreenClearRect
 static void decomp_0035D0E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1157,6 +1209,7 @@ static void decomp_0035D0E8(void) {
 }
 DECOMP_PORT(0035D0E8, kDiffNoResult)
 
+// BlendSet
 static void decomp_0035D148(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x4D7D10);
@@ -1166,6 +1219,7 @@ static void decomp_0035D148(void) {
 }
 DECOMP_PORT(0035D148, kDiffNoResult)
 
+// ScreenCopySend
 static void decomp_0035D2B0(void) {
     Frame frame(0x10);
     int32_t v4 = call(f_00366D30, 0x35D2C0, 0x58);
@@ -1243,6 +1297,7 @@ static void decomp_0035D2B0(void) {
 }
 DECOMP_PORT(0035D2B0, 0)
 
+// ScreenCopyToTexture
 static void decomp_0035D4C8(void) {
     Frame frame(0x10);
     call(f_003620A8, 0x35D4D8);
@@ -1316,6 +1371,7 @@ static void decomp_0035D4C8(void) {
 }
 DECOMP_PORT(0035D4C8, 0)
 
+// VideoModeChange
 static void decomp_0035D698(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1340,12 +1396,14 @@ static void decomp_0035D698(void) {
 }
 DECOMP_PORT(0035D698, 0)
 
+// ChipVideoStaticInit3
 static void decomp_0035D820(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x35D834, 0x4D7BF0));
 }
 DECOMP_PORT(0035D820, 0)
 
+// PictureWaitReset
 static void decomp_0035D840(void) {
     Frame frame(0x20);
     i32(0x4D7CCC) = 0;
@@ -1356,6 +1414,7 @@ static void decomp_0035D840(void) {
 }
 DECOMP_PORT(0035D840, 0)
 
+// LineWidthSet
 static void decomp_0035D9C8(void) {
     const Num x0 = arg_f(0);
     int32_t v1 = i32(0x4D7D10);
@@ -1369,6 +1428,7 @@ static void decomp_0035D9C8(void) {
 }
 DECOMP_PORT(0035D9C8, kDiffNoResult)
 
+// VideoStateRestore
 static void decomp_0035D9F0(void) {
     Frame frame(0x10);
     call(f_0035A5D8, 0x35DA00, 0);
@@ -1379,6 +1439,7 @@ static void decomp_0035D9F0(void) {
 }
 DECOMP_PORT(0035D9F0, kDiffNoResult)
 
+// ShadowMemoryFits
 static void decomp_0035DA30(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1397,6 +1458,7 @@ static void decomp_0035DA30(void) {
 }
 DECOMP_PORT(0035DA30, 0)
 
+// SceneBeginOnTexture
 static void decomp_0035DAD0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1429,12 +1491,14 @@ static void decomp_0035DAD0(void) {
 }
 DECOMP_PORT(0035DAD0, kDiffNoResult)
 
+// SceneEndNothing
 static void decomp_0035DBD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035DBD0, kDiffNoResult)
 
+// EnvironmentLightSet
 static void decomp_0035DDC8(void) {
     Frame frame(0x20);
     int32_t self = arg(0);
@@ -1452,6 +1516,7 @@ static void decomp_0035DDC8(void) {
 }
 DECOMP_PORT(0035DDC8, kDiffNoResult)
 
+// PacketHeaderWrite
 static void decomp_0035DE10(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1464,6 +1529,7 @@ static void decomp_0035DE10(void) {
 }
 DECOMP_PORT(0035DE10, 0)
 
+// PacketsBeginDirect
 static void decomp_0035DE88(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1477,6 +1543,7 @@ static void decomp_0035DE88(void) {
 }
 DECOMP_PORT(0035DE88, 0)
 
+// TextureIsAlphaKind
 static void decomp_0035DF40(void) {
     const int32_t self = arg(0);
     int32_t v1 = u8(self + 0x1C);
@@ -1486,18 +1553,21 @@ static void decomp_0035DF40(void) {
 }
 DECOMP_PORT(0035DF40, 0)
 
+// VideoNothing2
 static void decomp_0035DF68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035DF68, 0)
 
+// VideoNothing3
 static void decomp_0035DF70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035DF70, 0)
 
+// ModelSurfaceCheck
 static void decomp_0035DF78(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1518,12 +1588,14 @@ static void decomp_0035DF78(void) {
 }
 DECOMP_PORT(0035DF78, kDiffNoResult)
 
+// CameraForgetSent
 static void decomp_0035E000(void) {
     i32(0x4D7C4C) = -1;
     return ret(-1);
 }
 DECOMP_PORT(0035E000, 0)
 
+// ViewMatrixSet
 static void decomp_0035E018(void) {
     Frame frame(0x50);
     int32_t self = arg(0);
@@ -1553,6 +1625,7 @@ static void decomp_0035E018(void) {
 }
 DECOMP_PORT(0035E018, kDiffNoResult)
 
+// ProjectionStore
 static void decomp_0035E0A0(void) {
     const int32_t self = arg(0);
     uint64_t v5 = u64(self + 8);
@@ -1571,6 +1644,7 @@ static void decomp_0035E0A0(void) {
 }
 DECOMP_PORT(0035E0A0, 0)
 
+// PerspectiveSet
 static void decomp_0035E120(void) {
     Frame frame(0x30);
     const Num x0 = arg_f(0);
@@ -1589,6 +1663,7 @@ static void decomp_0035E120(void) {
 }
 DECOMP_PORT(0035E120, kDiffNoResult)
 
+// FogSet
 static void decomp_0035E1A0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1603,6 +1678,7 @@ static void decomp_0035E1A0(void) {
 }
 DECOMP_PORT(0035E1A0, kDiffNoResult)
 
+// ScreenAdjustGet
 static void decomp_0035E1C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1613,6 +1689,7 @@ static void decomp_0035E1C8(void) {
 }
 DECOMP_PORT(0035E1C8, kDiffNoResult)
 
+// ScreenAdjustSet
 static void decomp_0035E1E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1622,6 +1699,7 @@ static void decomp_0035E1E8(void) {
 }
 DECOMP_PORT(0035E1E8, 0)
 
+// ViewportGetWhole
 static void decomp_0035E300(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1637,6 +1715,7 @@ static void decomp_0035E300(void) {
 }
 DECOMP_PORT(0035E300, kDiffNoResult)
 
+// ScreenFadeSet
 static void decomp_0035E340(void) {
     const Num x0 = arg_f(0);
     Num r9 = (1.0f - x0) * 128.0f;
@@ -1647,6 +1726,7 @@ static void decomp_0035E340(void) {
 }
 DECOMP_PORT(0035E340, kDiffFloatRet | kDiffNoResult)
 
+// ScreenShapeSet
 static void decomp_0035E488(void) {
     const int32_t self = arg(0);
     if (self != 1) {
@@ -1660,6 +1740,7 @@ static void decomp_0035E488(void) {
 }
 DECOMP_PORT(0035E488, kDiffNoResult)
 
+// PictureWait
 static void decomp_0035E4C8(void) {
     Frame frame(0x20);
     i32(0x4D7CCC) = 0;
@@ -1669,6 +1750,7 @@ static void decomp_0035E4C8(void) {
 }
 DECOMP_PORT(0035E4C8, kDiffNoResult)
 
+// PictureShow
 static void decomp_0035E648(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1683,7 +1765,7 @@ static void decomp_0035E648(void) {
     int32_t v6 = 0x3E0000;
     i32(0x4D7CD4) = b;
     i32(0x4D7CDC) = c;
-    if (i32(0x3DD64C) != 0) {
+    if (view::is_widescreen() != 0) {
         v6 = quotient(i32(0x4D7CD0) * 0x24 - 0x2D00, 0x30) + 0x140;
         i32(0x4D7CD0) = v6;
         i32(0x4D7CD8) = quotient(i32(0x4D7CD8) * 0x24, 0x30);
@@ -1696,6 +1778,7 @@ static void decomp_0035E648(void) {
 }
 DECOMP_PORT(0035E648, kDiffNoResult)
 
+// PictureWaitIfAny
 static void decomp_0035E6D0(void) {
     Frame frame(0x20);
     // $v0 is left at 0x4D0000 when there is nothing to wait for
@@ -1704,6 +1787,7 @@ static void decomp_0035E6D0(void) {
 }
 DECOMP_PORT(0035E6D0, kDiffNoResult)
 
+// SceneEndWhole
 static void decomp_0035E848(void) {
     Frame frame(0x10);
     call(f_0035E200, 0x35E864, 0, 0, 0x280, 0x1E0);
@@ -1713,6 +1797,7 @@ static void decomp_0035E848(void) {
 }
 DECOMP_PORT(0035E848, kDiffNoResult)
 
+// SceneBeginChecks
 static void decomp_0035E880(void) {
     Frame frame(0x30);
     if (i32(0x4D7C04) != 0) {
@@ -1733,6 +1818,7 @@ static void decomp_0035E880(void) {
 }
 DECOMP_PORT(0035E880, kDiffNoResult)
 
+// VideoEnd
 static void decomp_0035E918(void) {
     Frame frame(0x10);
     call(f_0035B330, 0x35E928);
@@ -1742,6 +1828,7 @@ static void decomp_0035E918(void) {
 }
 DECOMP_PORT(0035E918, kDiffNoResult)
 
+// BootPictureSend
 static void decomp_0035E948(void) {
     Frame frame(0x40);
     int32_t v9 = call(f_0035A508, 0x35E96C, 0x4D70C0);
@@ -1761,18 +1848,21 @@ static void decomp_0035E948(void) {
 }
 DECOMP_PORT(0035E948, kDiffNoResult)
 
+// ChipVideoUnusedNothing2
 static void decomp_0035EAB8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035EAB8, 0)
 
+// ChipVideoUnusedNothing3
 static void decomp_0035EAC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0035EAC0, 0)
 
+// UncachedAddress2
 static void decomp_0035EAC8(void) {
     const int32_t self = arg(0);
     return ret((self & 0xFFFFFFF) | 0x20000000);

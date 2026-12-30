@@ -14,12 +14,14 @@ void f_002DD088(void), f_003A5FD0(void), f_003A72D8(void);
 
 using namespace decomp_lang;
 
+// CarPartsStaticInit
 static void decomp_002DCDA0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DCDB4, 0x4AAF20));
 }
 DECOMP_PORT(002DCDA0, 0)
 
+// CarLayoutHoldForTrack
 static void decomp_002DCDC0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -41,6 +43,7 @@ static void decomp_002DCDC0(void) {
 }
 DECOMP_PORT(002DCDC0, 0)
 
+// CarLayoutHoldFor
 static void decomp_002DCEB0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -62,6 +65,7 @@ static void decomp_002DCEB0(void) {
 }
 DECOMP_PORT(002DCEB0, 0)
 
+// TableValueIfThere
 static void decomp_002DCF30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -76,18 +80,21 @@ static void decomp_002DCF30(void) {
 }
 DECOMP_PORT(002DCF30, 0)
 
+// CarPartsStaticInit2
 static void decomp_002DCF90(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DCFA4, 0x4AAF28));
 }
 DECOMP_PORT(002DCF90, 0)
 
+// HeatPartsNothing
 static void decomp_002DD080(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DD080, kDiffNoResult)
 
+// HeatPartsResetAll
 static void decomp_002DD088(void) {
     Frame frame(0x10);
     call(f_002DCFB0, 0x2DD098, 0);
@@ -97,6 +104,7 @@ static void decomp_002DD088(void) {
 }
 DECOMP_PORT(002DD088, kDiffNoResult)
 
+// PartArchiveOpen
 static void decomp_002DD0C0(void) {
     Frame frame(0x10);
     call(f_00132890, 0x2DD0D4, 0x41E5E0 /* "part.res" */);
@@ -104,6 +112,7 @@ static void decomp_002DD0C0(void) {
 }
 DECOMP_PORT(002DD0C0, kDiffNoResult)
 
+// PartArchiveClose
 static void decomp_002DD0E0(void) {
     Frame frame(0x10);
     call(f_002DD080, 0x2DD0F0);
@@ -111,18 +120,21 @@ static void decomp_002DD0E0(void) {
 }
 DECOMP_PORT(002DD0E0, kDiffNoResult)
 
+// CarPartsStaticInit3
 static void decomp_002DD108(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DD11C, 0x4AAF30));
 }
 DECOMP_PORT(002DD108, 0)
 
+// CarPartsStaticInit4
 static void decomp_002DD1A8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DD1BC, 0x4AAF38));
 }
 DECOMP_PORT(002DD1A8, 0)
 
+// CarStateRepair
 static void decomp_002DD250(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -177,12 +189,14 @@ static void decomp_002DD250(void) {
 }
 DECOMP_PORT(002DD250, kDiffNoResult)
 
+// CarPartsStaticInit5
 static void decomp_002DD428(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DD43C, 0x4AAF40));
 }
 DECOMP_PORT(002DD428, 0)
 
+// CarStateHealth
 static void decomp_002DD4D8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -190,6 +204,7 @@ static void decomp_002DD4D8(void) {
 }
 DECOMP_PORT(002DD4D8, kDiffFloatRet)
 
+// CarStateHealthAgain
 static void decomp_002DD4E0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -197,11 +212,13 @@ static void decomp_002DD4E0(void) {
 }
 DECOMP_PORT(002DD4E0, kDiffFloatRet | kDiffNoResult)
 
+// CarStateDefaultParts
 static void decomp_002DD4E8(void) {
     return ret(0x41E678);
 }
 DECOMP_PORT(002DD4E8, 0)
 
+// CarStateCopyIn
 static void decomp_002DD4F8(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -242,6 +259,7 @@ static void decomp_002DD4F8(void) {
 }
 DECOMP_PORT(002DD4F8, kDiffNoResult)
 
+// CarStateCopyOut
 static void decomp_002DD5B8(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -281,6 +299,7 @@ static void decomp_002DD5B8(void) {
 }
 DECOMP_PORT(002DD5B8, 0)
 
+// CarStateClear
 static void decomp_002DD678(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -313,6 +332,7 @@ static void decomp_002DD678(void) {
 }
 DECOMP_PORT(002DD678, 0)
 
+// CarStateLostForGood
 static void decomp_002DD708(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -320,6 +340,7 @@ static void decomp_002DD708(void) {
 }
 DECOMP_PORT(002DD708, kDiffFloatRet | kDiffNoResult)
 
+// CarStateDamage
 static void decomp_002DD710(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -327,6 +348,7 @@ static void decomp_002DD710(void) {
 }
 DECOMP_PORT(002DD710, kDiffFloatRet)
 
+// CarStatesClear
 static void decomp_002DD780(void) {
     Frame frame(0x50);
     int32_t v5 = i32(0x4AAF4C);
@@ -372,6 +394,7 @@ static void decomp_002DD780(void) {
 }
 DECOMP_PORT(002DD780, kDiffNoResult)
 
+// EveReadInfo
 static void decomp_002DDA10(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -431,6 +454,7 @@ static void decomp_002DDA10(void) {
 }
 DECOMP_PORT(002DDA10, 0)
 
+// EveReload
 static void decomp_002DDB78(void) {
     Frame frame(0x10);
     call(f_00124F78, 0x2DDB88);

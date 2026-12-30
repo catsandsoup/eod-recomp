@@ -27,6 +27,7 @@ void f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// MenuDoOwnEveTrack
 static void decomp_002C6190(void) {
     Frame frame(0x280);
     const int32_t self = arg(0);
@@ -190,6 +191,7 @@ L2C64A8:
 }
 DECOMP_PORT(002C6190, 0)
 
+// MenuDoOwnEveAdd
 static void decomp_002C6500(void) {
     Frame frame(0x280);
     const int32_t self = arg(0);
@@ -349,6 +351,7 @@ L2C6830:
 }
 DECOMP_PORT(002C6500, kDiffNoResult)
 
+// MenuDoOwnEveRemove
 static void decomp_002C6878(void) {
     Frame frame(0x280);
     const int32_t self = arg(0);
@@ -509,6 +512,7 @@ L2C6BA0:
 }
 DECOMP_PORT(002C6878, kDiffNoResult)
 
+// MenuDoOwnEve
 static void decomp_002C6BE8(void) {
     Frame frame(0x240);
     const int32_t self = arg(0);
@@ -761,6 +765,7 @@ L2C7170:
 }
 DECOMP_PORT(002C6BE8, 0)
 
+// EveListFill
 static void decomp_002C71B0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -822,6 +827,7 @@ L2C7280:
 }
 DECOMP_PORT(002C71B0, 0)
 
+// EveMenuRestoreIndex
 static void decomp_002C7330(void) {
     return tail(f_00271808, i32(0x3D8114));
 }
@@ -1159,6 +1165,7 @@ static void decomp_002C7340(void) {
 }
 DECOMP_PORT_INSIDE(002C7340, 0)
 
+// MenuDoEve
 static void decomp_002C7CC0(void) {
     Frame frame(0x460);
     const int32_t self = arg(0);
@@ -1507,6 +1514,7 @@ L2C8448:
 }
 DECOMP_PORT(002C7CC0, 0)
 
+// MenuDoMultiplayerEve
 static void decomp_002C84F0(void) {
     Frame frame(0x320);
     const int32_t self = arg(0);
@@ -1755,6 +1763,7 @@ static void decomp_002C84F0(void) {
 }
 DECOMP_PORT(002C84F0, 0)
 
+// EveMenuShowContests
 static void decomp_002C8BB8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1812,6 +1821,7 @@ L2C8C7C:
 }
 DECOMP_PORT(002C8BB8, 0)
 
+// MenuEvesStaticInit
 static void decomp_002C8CF8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C8D0C, 0x4A84F0);
@@ -1825,6 +1835,7 @@ static void decomp_002C8CF8(void) {
 }
 DECOMP_PORT(002C8CF8, 0)
 
+// EveMenuFourPlayers
 static void decomp_002C8D48(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1840,6 +1851,7 @@ static void decomp_002C8D48(void) {
 }
 DECOMP_PORT(002C8D48, 0)
 
+// EveMenuCheckReady
 static void decomp_002C8DB0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1854,6 +1866,7 @@ static void decomp_002C8DB0(void) {
 }
 DECOMP_PORT(002C8DB0, 0)
 
+// EveMenuCheckReadyRace
 static void decomp_002C8DF8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1868,6 +1881,7 @@ static void decomp_002C8DF8(void) {
 }
 DECOMP_PORT(002C8DF8, 0)
 
+// EveMenuKeepIndex
 static void decomp_002C8E40(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x2C8E50);
@@ -1876,6 +1890,7 @@ static void decomp_002C8E40(void) {
 }
 DECOMP_PORT(002C8E40, 0)
 
+// EveMenuFadeIn
 static void decomp_002C8E68(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2C8E78);
@@ -1884,6 +1899,7 @@ static void decomp_002C8E68(void) {
 }
 DECOMP_PORT(002C8E68, 0)
 
+// EveMenuTryFadeOut
 static void decomp_002C8E98(void) {
     Frame frame(0x10);
     int32_t v6 = 0;
@@ -1897,12 +1913,14 @@ static void decomp_002C8E98(void) {
 }
 DECOMP_PORT(002C8E98, 0)
 
+// EventPickerValue
 static void decomp_002C8EE8(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 0x10) * 4 + i32(self + 8)));
 }
 DECOMP_PORT(002C8EE8, 0)
 
+// EventPickerNext
 static void decomp_002C8F00(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x10);
@@ -1913,6 +1931,7 @@ static void decomp_002C8F00(void) {
 }
 DECOMP_PORT(002C8F00, 0)
 
+// EventPickerPrevious
 static void decomp_002C8F20(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x10);
@@ -1922,6 +1941,7 @@ static void decomp_002C8F20(void) {
 }
 DECOMP_PORT(002C8F20, 0)
 
+// EventPickerDestroy
 static void decomp_002C8F38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1941,12 +1961,14 @@ static void decomp_002C8F38(void) {
 }
 DECOMP_PORT(002C8F38, 0)
 
+// EveListChoiceGetText
 static void decomp_002C8FA0(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 4) * 4 + i32(self + 0xC)));
 }
 DECOMP_PORT(002C8FA0, 0)
 
+// EveListChoiceNext
 static void decomp_002C8FB8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 4);
@@ -1955,6 +1977,7 @@ static void decomp_002C8FB8(void) {
 }
 DECOMP_PORT(002C8FB8, 0)
 
+// EveListChoicePrevious
 static void decomp_002C8FD8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 4);
@@ -1964,6 +1987,7 @@ static void decomp_002C8FD8(void) {
 }
 DECOMP_PORT(002C8FD8, 0)
 
+// EveListChoiceDestroy
 static void decomp_002C8FF8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1973,12 +1997,14 @@ static void decomp_002C8FF8(void) {
 }
 DECOMP_PORT(002C8FF8, 0)
 
+// TrackListChoiceGetText
 static void decomp_002C9010(void) {
     const int32_t self = arg(0);
     return ret(i32(self + i32(self + 0x150) * 4 + 4));
 }
 DECOMP_PORT(002C9010, 0)
 
+// TrackListChoiceNext
 static void decomp_002C9028(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1995,6 +2021,7 @@ static void decomp_002C9028(void) {
 }
 DECOMP_PORT(002C9028, 0)
 
+// TrackListChoicePrevious
 static void decomp_002C90D8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2012,6 +2039,7 @@ static void decomp_002C90D8(void) {
 }
 DECOMP_PORT(002C90D8, 0)
 
+// TrackListChoiceDestroy
 static void decomp_002C9188(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -2043,6 +2071,7 @@ static void decomp_002C9188(void) {
 }
 DECOMP_PORT(002C9188, 0)
 
+// TrackLockerDraw
 static void decomp_002C9250(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2065,6 +2094,7 @@ static void decomp_002C9250(void) {
 }
 DECOMP_PORT(002C9250, 0)
 
+// TrackLockerDestroy
 static void decomp_002C9358(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2076,6 +2106,7 @@ static void decomp_002C9358(void) {
 }
 DECOMP_PORT(002C9358, 0)
 
+// EveFaderDraw
 static void decomp_002C93A8(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -2111,6 +2142,7 @@ static void decomp_002C93A8(void) {
 }
 DECOMP_PORT(002C93A8, 0)
 
+// FaderInit4
 static void decomp_002C9570(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2119,6 +2151,7 @@ static void decomp_002C9570(void) {
 }
 DECOMP_PORT(002C9570, 0)
 
+// ChoiceInit6
 static void decomp_002C9588(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2128,117 +2161,137 @@ static void decomp_002C9588(void) {
 }
 DECOMP_PORT(002C9588, 0)
 
+// MenuEvesUnusedZero1
 static void decomp_002C95B0(void) {
     return ret(0);
 }
 DECOMP_PORT(002C95B0, 0)
 
+// MenuEvesUnusedZero2
 static void decomp_002C95B8(void) {
     return ret(0);
 }
 DECOMP_PORT(002C95B8, 0)
 
+// MenuEvesUnusedZero3
 static void decomp_002C95C0(void) {
     return ret(0);
 }
 DECOMP_PORT(002C95C0, 0)
 
+// MenuEvesUnusedNothing1
 static void decomp_002C95C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95C8, 0)
 
+// MenuEvesUnusedNothing2
 static void decomp_002C95D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95D0, 0)
 
+// MenuEvesUnusedNothing3
 static void decomp_002C95D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95D8, 0)
 
+// MenuEvesUnusedNothing4
 static void decomp_002C95E0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95E0, 0)
 
+// MenuEvesUnusedNothing5
 static void decomp_002C95E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95E8, 0)
 
+// MenuEvesUnusedNothing6
 static void decomp_002C95F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95F0, 0)
 
+// MenuEvesUnusedNothing7
 static void decomp_002C95F8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C95F8, 0)
 
+// MenuEvesUnusedNothing8
 static void decomp_002C9600(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9600, 0)
 
+// MenuEvesUnusedNothing9
 static void decomp_002C9608(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9608, 0)
 
+// MenuEvesUnusedNothing10
 static void decomp_002C9610(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9610, 0)
 
+// MenuEvesUnusedNothing11
 static void decomp_002C9618(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9618, 0)
 
+// MenuEvesUnusedNothing12
 static void decomp_002C9620(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9620, 0)
 
+// MenuEvesUnusedRedraw1
 static void decomp_002C9628(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002C9628, 0)
 
+// MenuEvesUnusedNothing13
 static void decomp_002C9630(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9630, 0)
 
+// MenuEvesUnusedNothing14
 static void decomp_002C9638(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9638, 0)
 
+// MenuEvesUnusedNothing15
 static void decomp_002C9640(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9640, 0)
 
+// PageInit20
 static void decomp_002C9648(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2248,18 +2301,23 @@ static void decomp_002C9648(void) {
 }
 DECOMP_PORT(002C9648, 0)
 
+// MenuEvesUnusedNothing16
+// EveMenuNothing1
 static void decomp_002C9670(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9670, 0)
 
+// MenuEvesUnusedNothing17
+// EveMenuNothing2
 static void decomp_002C9678(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C9678, 0)
 
+// MenuEvesStaticInit2
 static void decomp_002C9680(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C9694, 0x4A85A0);
@@ -2272,12 +2330,14 @@ static void decomp_002C9680(void) {
 }
 DECOMP_PORT(002C9680, 0)
 
+// EveMenuNothing3
 static void decomp_002C96C0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C96C0, kDiffNoResult)
 
+// MenuDoCarClass
 static void decomp_002C96C8(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -2333,6 +2393,7 @@ static void decomp_002C96C8(void) {
 }
 DECOMP_PORT(002C96C8, 0)
 
+// MenuEvesStaticInit3
 static void decomp_002C98E0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C98F4, 0x4A85C8);
@@ -2346,6 +2407,7 @@ static void decomp_002C98E0(void) {
 }
 DECOMP_PORT(002C98E0, 0)
 
+// MenuDoCarClassStandard
 static void decomp_002C9930(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);

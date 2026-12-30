@@ -28,6 +28,7 @@ void f_003A9130(void);
 
 using namespace decomp_lang;
 
+// DareSetPlayer
 static void decomp_002C9950(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -56,6 +57,7 @@ static void decomp_002C9950(void) {
 }
 DECOMP_PORT(002C9950, kDiffNoResult)
 
+// DareRaceDo
 static void decomp_002C9A60(void) {
     Frame frame(0x5240);
     const SetupOwner setup(frame.sp);
@@ -114,6 +116,7 @@ static void decomp_002C9A60(void) {
 }
 DECOMP_PORT(002C9A60, 0)
 
+// DareChoiceUpdate
 static void decomp_002C9C68(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -167,6 +170,7 @@ static void decomp_002C9C68(void) {
 }
 DECOMP_PORT(002C9C68, kDiffNoResult)
 
+// DareCheckAllWon
 static void decomp_002C9DD8(void) {
     Frame frame(0x230);
     int32_t i;
@@ -263,6 +267,7 @@ L2C9FA4:
 }
 DECOMP_PORT(002C9DD8, 0)
 
+// DareChoiceStep
 static void decomp_002CA020(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_00271878, 0x2CA034);
@@ -275,6 +280,7 @@ static void decomp_002CA020(void) {
 }
 DECOMP_PORT(002CA020, 0)
 
+// DarePageLoop
 static void decomp_002CA068(void) {
     Frame frame(0xB90);
     int32_t i;
@@ -853,6 +859,7 @@ L2CAD00:
 }
 DECOMP_PORT(002CA068, kDiffNoResult)
 
+// DareMovePage
 static void decomp_002CADA8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -892,6 +899,7 @@ L2CADF0:
 }
 DECOMP_PORT(002CADA8, 0)
 
+// DareChooserLoop
 static void decomp_002CAEA0(void) {
     Frame frame(0x260);
     int32_t v124;
@@ -1023,6 +1031,7 @@ static void decomp_002CAEA0(void) {
 }
 DECOMP_PORT(002CAEA0, kDiffNoResult)
 
+// DareLoad
 static void decomp_002CB2C0(void) {
     Frame frame(0x140);
     int32_t v6 = u8(0x41AB58);
@@ -1053,6 +1062,7 @@ static void decomp_002CB2C0(void) {
 }
 DECOMP_PORT(002CB2C0, kDiffNoResult)
 
+// MenuDoChampionMode
 static void decomp_002CB410(void) {
     Frame frame(0x3D0);
     int32_t v128;
@@ -1395,6 +1405,7 @@ L2CBB08:
 }
 DECOMP_PORT(002CB410, kDiffNoResult)
 
+// DareDefaults
 static void decomp_002CBB78(void) {
     i8(0x4A8AF8) = 0;
     i8(0x4A8AF9) = 1;
@@ -1407,6 +1418,7 @@ static void decomp_002CBB78(void) {
 }
 DECOMP_PORT(002CBB78, kDiffNoResult)
 
+// MenuChampionStaticInit
 static void decomp_002CBBC8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2CBBDC, 0x4A85F0);
@@ -1420,6 +1432,7 @@ static void decomp_002CBBC8(void) {
 }
 DECOMP_PORT(002CBBC8, 0)
 
+// DareUnlockAll
 static void decomp_002CBC18(void) {
     i8(0x4A8AF8) = 0xFF;
     i8(0x4A8AF9) = 0xFF;
@@ -1432,12 +1445,14 @@ static void decomp_002CBC18(void) {
 }
 DECOMP_PORT(002CBC18, 0)
 
+// DareNothing
 static void decomp_002CBC48(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CBC48, kDiffNoResult)
 
+// DareChooserInDemo
 static void decomp_002CBC50(void) {
     Frame frame(0x40);
     i32(0x3D812C) = 1;
@@ -1451,6 +1466,7 @@ static void decomp_002CBC50(void) {
 }
 DECOMP_PORT(002CBC50, kDiffNoResult)
 
+// DareEnd
 static void decomp_002CBCB0(void) {
     i32(0x3D8128) = 0;
     i32(0x3D8120) = 0;
@@ -1458,11 +1474,13 @@ static void decomp_002CBCB0(void) {
 }
 DECOMP_PORT(002CBCB0, kDiffNoResult)
 
+// DareIsLoaded
 static void decomp_002CBCC8(void) {
     return ret(i32(0x3D8128));
 }
 DECOMP_PORT(002CBCC8, 0)
 
+// DareIdleCheck
 static void decomp_002CBCD8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1480,6 +1498,7 @@ static void decomp_002CBCD8(void) {
 }
 DECOMP_PORT(002CBCD8, 0)
 
+// TextToUpper
 static void decomp_002CBD38(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1501,6 +1520,7 @@ static void decomp_002CBD38(void) {
 }
 DECOMP_PORT(002CBD38, 0)
 
+// ChampionStarsPageDraw
 static void decomp_002CBDA0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1533,6 +1553,7 @@ static void decomp_002CBDA0(void) {
 }
 DECOMP_PORT(002CBDA0, kDiffFloatRet)
 
+// ChampionStarsPageClose
 static void decomp_002CBEC0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1542,6 +1563,7 @@ static void decomp_002CBEC0(void) {
 }
 DECOMP_PORT(002CBEC0, 0)
 
+// ChampionStarsPageOpen
 static void decomp_002CBEF0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1551,6 +1573,7 @@ static void decomp_002CBEF0(void) {
 }
 DECOMP_PORT(002CBEF0, 0)
 
+// ChampionStarsPageSet
 static void decomp_002CBF20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1562,6 +1585,7 @@ static void decomp_002CBF20(void) {
 }
 DECOMP_PORT(002CBF20, 0)
 
+// ChampionStarsPageDestroy
 static void decomp_002CBF38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1570,6 +1594,7 @@ static void decomp_002CBF38(void) {
 }
 DECOMP_PORT(002CBF38, 0)
 
+// DareMarkEves
 static void decomp_002CBF50(void) {
     Frame frame(0x60);
     int32_t v5;
@@ -1648,6 +1673,7 @@ L2CC058:
 }
 DECOMP_PORT(002CBF50, 0)
 
+// DareAccept
 static void decomp_002CC0D8(void) {
     Frame frame(0x10);
     int32_t v6;
@@ -1662,6 +1688,7 @@ static void decomp_002CC0D8(void) {
 }
 DECOMP_PORT(002CC0D8, 0)
 
+// DareBack
 static void decomp_002CC120(void) {
     Frame frame(0x10);
     call(f_002A0B38, 0x2CC130);
@@ -1671,12 +1698,14 @@ static void decomp_002CC120(void) {
 }
 DECOMP_PORT(002CC120, 0)
 
+// DareNothing2
 static void decomp_002CC158(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC158, 0)
 
+// DareCarDraw
 static void decomp_002CC160(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1693,6 +1722,7 @@ static void decomp_002CC160(void) {
 }
 DECOMP_PORT(002CC160, 0)
 
+// CarPicturePageInit2
 static void decomp_002CC228(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1702,6 +1732,7 @@ static void decomp_002CC228(void) {
 }
 DECOMP_PORT(002CC228, 0)
 
+// DareCarPictureRelease
 static void decomp_002CC240(void) {
     int32_t v1 = i32(0x3D74C4);
     i32(0x3D74C4) = v1 - 1;
@@ -1710,6 +1741,7 @@ static void decomp_002CC240(void) {
 }
 DECOMP_PORT(002CC240, 0)
 
+// DareCarPictureUse
 static void decomp_002CC268(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1731,12 +1763,14 @@ static void decomp_002CC268(void) {
 }
 DECOMP_PORT(002CC268, 0)
 
+// MenuChampionUnusedNothing1
 static void decomp_002CC2D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC2D0, 0)
 
+// DareCarArrows
 static void decomp_002CC2D8(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -1772,6 +1806,7 @@ static void decomp_002CC2D8(void) {
 }
 DECOMP_PORT(002CC2D8, 0)
 
+// FaderInit5
 static void decomp_002CC4A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1780,117 +1815,137 @@ static void decomp_002CC4A0(void) {
 }
 DECOMP_PORT(002CC4A0, 0)
 
+// MenuChampionUnusedZero1
 static void decomp_002CC4B8(void) {
     return ret(0);
 }
 DECOMP_PORT(002CC4B8, 0)
 
+// MenuChampionUnusedZero2
 static void decomp_002CC4C0(void) {
     return ret(0);
 }
 DECOMP_PORT(002CC4C0, 0)
 
+// MenuChampionUnusedZero3
 static void decomp_002CC4C8(void) {
     return ret(0);
 }
 DECOMP_PORT(002CC4C8, 0)
 
+// MenuChampionUnusedNothing2
 static void decomp_002CC4D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4D0, 0)
 
+// MenuChampionUnusedNothing3
 static void decomp_002CC4D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4D8, 0)
 
+// MenuChampionUnusedNothing4
 static void decomp_002CC4E0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4E0, 0)
 
+// MenuChampionUnusedNothing5
 static void decomp_002CC4E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4E8, 0)
 
+// MenuChampionUnusedNothing6
 static void decomp_002CC4F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4F0, 0)
 
+// MenuChampionUnusedNothing7
 static void decomp_002CC4F8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC4F8, 0)
 
+// MenuChampionUnusedNothing8
 static void decomp_002CC500(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC500, 0)
 
+// MenuChampionUnusedNothing9
 static void decomp_002CC508(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC508, 0)
 
+// MenuChampionUnusedNothing10
 static void decomp_002CC510(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC510, 0)
 
+// MenuChampionUnusedNothing11
 static void decomp_002CC518(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC518, 0)
 
+// MenuChampionUnusedNothing12
 static void decomp_002CC520(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC520, 0)
 
+// MenuChampionUnusedNothing13
 static void decomp_002CC528(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC528, 0)
 
+// MenuChampionUnusedRedraw1
 static void decomp_002CC530(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002CC530, 0)
 
+// MenuChampionUnusedNothing14
 static void decomp_002CC538(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC538, 0)
 
+// MenuChampionUnusedNothing15
 static void decomp_002CC540(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC540, 0)
 
+// MenuChampionUnusedNothing16
 static void decomp_002CC548(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC548, 0)
 
+// PageInit21
 static void decomp_002CC550(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1900,6 +1955,7 @@ static void decomp_002CC550(void) {
 }
 DECOMP_PORT(002CC550, 0)
 
+// DareCarTextureFree
 static void decomp_002CC578(void) {
     Frame frame(0x10);
     int32_t v0 = 0x3D0000;

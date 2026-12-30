@@ -9,6 +9,7 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0011D750(void), f_001237B0(void), f_001252F0(void), f_00125558(void), f_00125590(void);
@@ -71,6 +72,7 @@ L3712A4:
 }
 DECOMP_PORT_INSIDE(003711E8, 0)
 
+// ChooseEveScreen
 static void decomp_003712D0(void) {
     Frame frame(0xF10);
     const int32_t self = arg(0);
@@ -502,6 +504,7 @@ L371610:
 }
 DECOMP_PORT(003712D0, 0)
 
+// ChooseEveDrive
 static void decomp_00371C50(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -545,6 +548,7 @@ static void decomp_00371C50(void) {
 }
 DECOMP_PORT(00371C50, 0)
 
+// ChooseEveUpdate
 static void decomp_00371DC8(void) {
     Frame frame(0xD0);
     int32_t v19;
@@ -596,6 +600,7 @@ static void decomp_00371DC8(void) {
 }
 DECOMP_PORT(00371DC8, 0)
 
+// ChooseEveCarScreen
 static void decomp_00372000(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -641,6 +646,7 @@ L372138:
 }
 DECOMP_PORT(00372000, 0)
 
+// ChooseEveGo
 static void decomp_00372160(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -649,6 +655,7 @@ static void decomp_00372160(void) {
 }
 DECOMP_PORT(00372160, kDiffNoResult)
 
+// CareerChoiceStaticInit
 static void decomp_00372180(void) {
     Frame frame(0x10);
     call(f_00119290, 0x372194, 0x4DD6D0);
@@ -662,6 +669,7 @@ static void decomp_00372180(void) {
 }
 DECOMP_PORT(00372180, 0)
 
+// ChooseEveLoop
 static void decomp_003721D0(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -707,6 +715,7 @@ L3722B4:
 }
 DECOMP_PORT(003721D0, 0)
 
+// ChooseEveCameraTrack
 static void decomp_003722F8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -729,6 +738,7 @@ static void decomp_003722F8(void) {
 }
 DECOMP_PORT(003722F8, 0)
 
+// ChooseEveHideRows
 static void decomp_003723A8(void) {
     Frame frame(0x70);
     int32_t v13;
@@ -792,6 +802,7 @@ L372448:
 }
 DECOMP_PORT(003723A8, 0)
 
+// ChooseEveDriveStep
 static void decomp_003724C8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -802,6 +813,7 @@ static void decomp_003724C8(void) {
 }
 DECOMP_PORT(003724C8, 0)
 
+// RankUpdateAfterEve
 static void decomp_00372528(void) {
     Frame frame(0x11B0);
     int32_t v256;
@@ -1041,6 +1053,7 @@ L3727B0:
 }
 DECOMP_PORT(00372528, 0)
 
+// RankScreen
 static void decomp_00372C80(void) {
     Frame frame(0x210);
     int32_t v48;
@@ -1152,6 +1165,7 @@ static void decomp_00372C80(void) {
 }
 DECOMP_PORT(00372C80, kDiffNoResult)
 
+// NewEvesText
 static void decomp_00372FD8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1165,6 +1179,7 @@ static void decomp_00372FD8(void) {
 }
 DECOMP_PORT(00372FD8, kDiffNoResult)
 
+// CareerAskSave
 static void decomp_00373008(void) {
     Frame frame(0x180);
     uint64_t v13 = u64(0x42C440 /* "u like to save your progress?" */);
@@ -1220,6 +1235,7 @@ static void decomp_00373008(void) {
 }
 DECOMP_PORT(00373008, kDiffNoResult)
 
+// RankWonScreen
 static void decomp_00373200(void) {
     Frame frame(0x3C0);
     const int32_t self = arg(0);
@@ -1550,12 +1566,14 @@ L3735C8:
 }
 DECOMP_PORT(00373200, kDiffNoResult)
 
+// RankWonStep
 static void decomp_003739D0(void) {
     if (i32(0x3E5B68) == 0) return tail(f_00271490, 1);
     return tail(f_00271420, 1);
 }
 DECOMP_PORT(003739D0, 0)
 
+// CareerChoiceStaticInit2
 static void decomp_003739F0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x373A04, 0x4DDAC8);
@@ -1568,6 +1586,7 @@ static void decomp_003739F0(void) {
 }
 DECOMP_PORT(003739F0, 0)
 
+// CareerLastWinnings
 static void decomp_00373A30(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1592,6 +1611,7 @@ static void decomp_00373A30(void) {
 }
 DECOMP_PORT(00373A30, 0)
 
+// CareerNewEvesCount
 static void decomp_00373AC0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1652,6 +1672,7 @@ L373BA8:
 }
 DECOMP_PORT(00373AC0, 0)
 
+// LastEveScreen
 static void decomp_00373C78(void) {
     Frame frame(0xF00);
     int32_t v14;
@@ -1892,6 +1913,7 @@ L373F20:
 }
 DECOMP_PORT(00373C78, kDiffNoResult)
 
+// CareerChoiceStaticInit3
 static void decomp_003741D0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3741E4, 0x4DDAE8);
@@ -1904,6 +1926,7 @@ static void decomp_003741D0(void) {
 }
 DECOMP_PORT(003741D0, 0)
 
+// OrderSmallFirst4
 static void decomp_00374210(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1911,6 +1934,7 @@ static void decomp_00374210(void) {
 }
 DECOMP_PORT(00374210, 0)
 
+// ReplayDrawScene
 static void decomp_00374220(void) {
     Frame frame(0x20);
     call(f_0020F168, 0x374238, kKeep, 0);
@@ -1920,21 +1944,24 @@ static void decomp_00374220(void) {
     if (v23 == 0) return ret(v23);
     call(f_0034E120, 0x37427C);
     int32_t v31 = call(f_00210FB8, 0x374284);
-    call(f_0034E198, 0x3742A0, 0, 0, i32(0x3DC978), i32(0x3DC97C), v31 << 0x18);
+    call(f_0034E198, 0x3742A0, 0, 0, view::screen_width(), view::screen_height(), v31 << 0x18);
     return tail(frame, f_0034F670);
 }
 DECOMP_PORT(00374220, 0)
 
+// ReplayAfterFrame
 static void decomp_003742C0(void) {
     return tail(f_0020EEC0);
 }
 DECOMP_PORT(003742C0, 0)
 
+// ReplayGoBack3Jump
 static void decomp_003742C8(void) {
     return tail(f_00374888, i32(0x3E5B70));
 }
 DECOMP_PORT(003742C8, 0)
 
+// ReplayPageDestroy
 static void decomp_003742D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

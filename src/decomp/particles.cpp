@@ -27,6 +27,7 @@ void f_003A7AB8(void), f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// ParticleDebugMenuBuild
 static void decomp_002F3060(void) {
     Frame frame(0x220);
     const int32_t self = arg(0);
@@ -1945,6 +1946,7 @@ static void decomp_002F3060(void) {
 }
 DECOMP_PORT(002F3060, kDiffNoResult)
 
+// StdDrawerInit
 static void decomp_002F5F50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2029,6 +2031,7 @@ L2F6158:
 }
 DECOMP_PORT(002F5F50, 0)
 
+// SmokeDrawerInit
 static void decomp_002F6180(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2118,6 +2121,7 @@ L2F63A8:
 }
 DECOMP_PORT(002F6180, 0)
 
+// AnimatedDrawerInit
 static void decomp_002F63D0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2210,6 +2214,7 @@ L2F6600:
 }
 DECOMP_PORT(002F63D0, 0)
 
+// BlurredDrawerInit
 static void decomp_002F6628(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2349,6 +2354,7 @@ L2F6940:
 }
 DECOMP_PORT(002F6628, 0)
 
+// NonsquareDrawerInit
 static void decomp_002F6970(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2441,6 +2447,7 @@ L2F6B90:
 }
 DECOMP_PORT(002F6970, 0)
 
+// StdDrawerInit2
 static void decomp_002F6BB8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2525,6 +2532,7 @@ L2F6DC8:
 }
 DECOMP_PORT(002F6BB8, 0)
 
+// BlurredDrawerInit2
 static void decomp_002F6DF0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2664,6 +2672,7 @@ L2F7110:
 }
 DECOMP_PORT(002F6DF0, 0)
 
+// DustDrawerInit
 static void decomp_002F7140(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2749,6 +2758,7 @@ L2F7358:
 }
 DECOMP_PORT(002F7140, 0)
 
+// StdDrawerInit3
 static void decomp_002F7380(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2836,6 +2846,7 @@ L2F7578:
 }
 DECOMP_PORT(002F7380, 0)
 
+// StdDrawerInit4
 static void decomp_002F75A0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2920,6 +2931,7 @@ L2F77B0:
 }
 DECOMP_PORT(002F75A0, 0)
 
+// SmokeDrawerInit2
 static void decomp_002F77D8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3009,6 +3021,7 @@ L2F7A00:
 }
 DECOMP_PORT(002F77D8, kDiffNoResult)
 
+// SmokeCloudParticlesDestroy
 static void decomp_002F7A28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3023,6 +3036,7 @@ static void decomp_002F7A28(void) {
 }
 DECOMP_PORT(002F7A28, 0)
 
+// AnimatedDrawerInit2
 static void decomp_002F7A98(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3115,6 +3129,7 @@ L2F7CD0:
 }
 DECOMP_PORT(002F7A98, kDiffNoResult)
 
+// FireParticlesDestroy
 static void decomp_002F7CF8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3129,6 +3144,7 @@ static void decomp_002F7CF8(void) {
 }
 DECOMP_PORT(002F7CF8, 0)
 
+// RotatingParticlesDestroy
 static void decomp_002F7D68(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3143,12 +3159,14 @@ static void decomp_002F7D68(void) {
 }
 DECOMP_PORT(002F7D68, 0)
 
+// RotatingParticlesDraw
 static void decomp_002F7DD8(void) {
     const int32_t self = arg(0);
     return tail(f_002F2268, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
 }
 DECOMP_PORT(002F7DD8, 0)
 
+// RotatingParticlesSetSettings
 static void decomp_002F7DF0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3200,6 +3218,7 @@ static void decomp_002F7DF0(void) {
 }
 DECOMP_PORT(002F7DF0, 0)
 
+// FadingParticlesDestroy
 static void decomp_002F7F98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3214,6 +3233,7 @@ static void decomp_002F7F98(void) {
 }
 DECOMP_PORT(002F7F98, 0)
 
+// SparksDrawStretched
 static void decomp_002F8008(void) {
     Frame frame(0xC0);
     int32_t v116 = result();
@@ -3277,12 +3297,14 @@ static void decomp_002F8008(void) {
 }
 DECOMP_PORT(002F8008, 0)
 
+// FadingParticlesDraw
 static void decomp_002F8268(void) {
     const int32_t self = arg(0);
     return tail(f_002F8008, i32(self + 0x90), i32(self + 0x94), self + 0x74, Num(f32(self + 0x8C)));
 }
 DECOMP_PORT(002F8268, 0)
 
+// SparksStepStretched
 static void decomp_002F8280(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -3432,6 +3454,7 @@ L2F8388:
 }
 DECOMP_PORT(002F8280, 0)
 
+// FadingParticlesSetSettings
 static void decomp_002F8618(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3483,6 +3506,7 @@ static void decomp_002F8618(void) {
 }
 DECOMP_PORT(002F8618, 0)
 
+// DustParticlesDestroy
 static void decomp_002F87B0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3497,12 +3521,14 @@ static void decomp_002F87B0(void) {
 }
 DECOMP_PORT(002F87B0, 0)
 
+// DustParticlesDraw
 static void decomp_002F8820(void) {
     const int32_t self = arg(0);
     return tail(f_002F2020, i32(self + 0x98), i32(self + 0x9C), self + 0x78, Num(f32(self + 0x94)));
 }
 DECOMP_PORT(002F8820, 0)
 
+// DustParticlesSetSettings
 static void decomp_002F8838(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3556,6 +3582,7 @@ static void decomp_002F8838(void) {
 }
 DECOMP_PORT(002F8838, kDiffFloatRet)
 
+// ColorBlurredParticlesDestroy
 static void decomp_002F89E8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3570,6 +3597,7 @@ static void decomp_002F89E8(void) {
 }
 DECOMP_PORT(002F89E8, 0)
 
+// SparksDrawBlurred
 static void decomp_002F8A58(void) {
     Frame frame(0x230);
     const int32_t self = arg(0);
@@ -3986,12 +4014,14 @@ L2F910C:
 }
 DECOMP_PORT(002F8A58, 0)
 
+// ColorBlurredParticlesDraw
 static void decomp_002F94D8(void) {
     const int32_t self = arg(0);
     return tail(f_002F8A58, i32(self + 0x168), i32(self + 0x16C), self + 0x78, Num(f32(self + 0x164)));
 }
 DECOMP_PORT(002F94D8, 0)
 
+// SparksStepBlurred
 static void decomp_002F94F0(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -4141,6 +4171,7 @@ L2F95F8:
 }
 DECOMP_PORT(002F94F0, 0)
 
+// ColorBlurredParticlesSetSettings
 static void decomp_002F9888(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4245,6 +4276,7 @@ static void decomp_002F9888(void) {
 }
 DECOMP_PORT(002F9888, kDiffFloatRet)
 
+// ColorParticlesDestroy
 static void decomp_002F9B30(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4259,6 +4291,7 @@ static void decomp_002F9B30(void) {
 }
 DECOMP_PORT(002F9B30, 0)
 
+// SparksDrawColoured
 static void decomp_002F9BA0(void) {
     Frame frame(0xC0);
     int32_t v116 = result();
@@ -4322,12 +4355,14 @@ static void decomp_002F9BA0(void) {
 }
 DECOMP_PORT(002F9BA0, 0)
 
+// ColorParticlesDraw
 static void decomp_002F9E00(void) {
     const int32_t self = arg(0);
     return tail(f_002F9BA0, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
 }
 DECOMP_PORT(002F9E00, 0)
 
+// ColorParticlesSetSettings
 static void decomp_002F9E18(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4379,6 +4414,7 @@ static void decomp_002F9E18(void) {
 }
 DECOMP_PORT(002F9E18, 0)
 
+// NonsquareParticlesDestroy
 static void decomp_002F9FC0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4393,12 +4429,14 @@ static void decomp_002F9FC0(void) {
 }
 DECOMP_PORT(002F9FC0, 0)
 
+// NonsquareParticlesDraw
 static void decomp_002FA030(void) {
     const int32_t self = arg(0);
     return tail(f_002F1B40, i32(self + 0x9C), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
 }
 DECOMP_PORT(002FA030, 0)
 
+// SparksStepColoured
 static void decomp_002FA048(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -4545,6 +4583,7 @@ L2FA150:
 }
 DECOMP_PORT(002FA048, 0)
 
+// NonsquareParticlesSetSettings
 static void decomp_002FA3C8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4601,6 +4640,7 @@ static void decomp_002FA3C8(void) {
 }
 DECOMP_PORT(002FA3C8, kDiffFloatRet)
 
+// BlurredParticlesDestroy
 static void decomp_002FA588(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4615,6 +4655,7 @@ static void decomp_002FA588(void) {
 }
 DECOMP_PORT(002FA588, 0)
 
+// SparksDrawAnimated
 static void decomp_002FA5F8(void) {
     Frame frame(0x230);
     const int32_t self = arg(0);
@@ -5017,12 +5058,14 @@ L2FAC9C:
 }
 DECOMP_PORT(002FA5F8, 0)
 
+// BlurredParticlesDraw
 static void decomp_002FB048(void) {
     const int32_t self = arg(0);
     return tail(f_002FA5F8, i32(self + 0x168), i32(self + 0x16C), self + 0x78, Num(f32(self + 0x164)));
 }
 DECOMP_PORT(002FB048, 0)
 
+// BlurredParticlesSetSettings
 static void decomp_002FB060(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5127,6 +5170,7 @@ static void decomp_002FB060(void) {
 }
 DECOMP_PORT(002FB060, kDiffFloatRet)
 
+// AnimatedParticlesDestroy
 static void decomp_002FB308(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5141,12 +5185,14 @@ static void decomp_002FB308(void) {
 }
 DECOMP_PORT(002FB308, 0)
 
+// AnimatedParticlesDraw
 static void decomp_002FB378(void) {
     const int32_t self = arg(0);
     return tail(f_002F1890, i32(self + 0x9C), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
 }
 DECOMP_PORT(002FB378, 0)
 
+// SparksStepAnimated
 static void decomp_002FB390(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -5293,6 +5339,7 @@ L2FB498:
 }
 DECOMP_PORT(002FB390, 0)
 
+// AnimatedParticlesSetSettings
 static void decomp_002FB710(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5349,6 +5396,7 @@ static void decomp_002FB710(void) {
 }
 DECOMP_PORT(002FB710, kDiffFloatRet)
 
+// SmokeParticlesDestroy
 static void decomp_002FB8E0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5363,12 +5411,14 @@ static void decomp_002FB8E0(void) {
 }
 DECOMP_PORT(002FB8E0, 0)
 
+// SmokeParticlesDraw
 static void decomp_002FB950(void) {
     const int32_t self = arg(0);
     return tail(f_002F24B0, i32(self + 0xA8), i32(self + 0xAC), self + 0x78, Num(f32(self + 0xA4)));
 }
 DECOMP_PORT(002FB950, 0)
 
+// SmokeParticlesSetSettings
 static void decomp_002FB968(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5426,6 +5476,7 @@ static void decomp_002FB968(void) {
 }
 DECOMP_PORT(002FB968, kDiffFloatRet)
 
+// StdParticlesDestroy
 static void decomp_002FBB28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5440,12 +5491,14 @@ static void decomp_002FBB28(void) {
 }
 DECOMP_PORT(002FBB28, 0)
 
+// StdParticlesDraw
 static void decomp_002FBB98(void) {
     const int32_t self = arg(0);
     return tail(f_002F8008, i32(self + 0x94), i32(self + 0x98), self + 0x78, Num(f32(self + 0x90)));
 }
 DECOMP_PORT(002FBB98, 0)
 
+// StdParticlesSetSettings
 static void decomp_002FBBB0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5497,27 +5550,32 @@ static void decomp_002FBBB0(void) {
 }
 DECOMP_PORT(002FBBB0, 0)
 
+// FireParticlesDraw
 static void decomp_002FBD58(void) {
     const int32_t self = arg(0);
     return tail(f_002F27F8, i32(self + 0x9C), i32(self + 0xA0), self + 0x78, Num(f32(self + 0x98)));
 }
 DECOMP_PORT(002FBD58, 0)
 
+// GenericFireEmit
 static void decomp_002FBD70(void) {
     return tail(f_00331DF0, 0x421008 /* "particle: Generic.Spew()" */);
 }
 DECOMP_PORT(002FBD70, 0)
 
+// GenericFireGetSettings
 static void decomp_002FBD80(void) {
     return tail(f_00331DF0, 0x421028 /* "particle: Generic.GetDesc()" */);
 }
 DECOMP_PORT(002FBD80, 0)
 
+// GenericFireSetSettings
 static void decomp_002FBD90(void) {
     return tail(f_00331DF0, 0x421048 /* "particle: Generic.ModifyDesc()" */);
 }
 DECOMP_PORT(002FBD90, 0)
 
+// FireParticlesSetSettings
 static void decomp_002FBDA0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5574,27 +5632,32 @@ static void decomp_002FBDA0(void) {
 }
 DECOMP_PORT(002FBDA0, kDiffFloatRet)
 
+// SmokeCloudParticlesDraw
 static void decomp_002FBF70(void) {
     const int32_t self = arg(0);
     return tail(f_002F2AC8, i32(self + 0xA8), i32(self + 0xAC), self + 0x78, Num(f32(self + 0xA4)));
 }
 DECOMP_PORT(002FBF70, 0)
 
+// GenericSmokeEmit
 static void decomp_002FBF88(void) {
     return tail(f_00331DF0, 0x421008 /* "particle: Generic.Spew()" */);
 }
 DECOMP_PORT(002FBF88, 0)
 
+// GenericSmokeGetSettings
 static void decomp_002FBF98(void) {
     return tail(f_00331DF0, 0x421028 /* "particle: Generic.GetDesc()" */);
 }
 DECOMP_PORT(002FBF98, 0)
 
+// GenericSmokeSetSettings
 static void decomp_002FBFA8(void) {
     return tail(f_00331DF0, 0x421048 /* "particle: Generic.ModifyDesc()" */);
 }
 DECOMP_PORT(002FBFA8, 0)
 
+// SmokeCloudParticlesSetSettings
 static void decomp_002FBFB8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5652,6 +5715,7 @@ static void decomp_002FBFB8(void) {
 }
 DECOMP_PORT(002FBFB8, kDiffFloatRet)
 
+// SmokeCloudParticlesGetSettings
 static void decomp_002FC178(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5697,6 +5761,7 @@ static void decomp_002FC178(void) {
 }
 DECOMP_PORT(002FC178, kDiffFloatRet)
 
+// SmokeCloudParticlesEmitSoon
 static void decomp_002FC2B0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -5705,6 +5770,7 @@ static void decomp_002FC2B0(void) {
 }
 DECOMP_PORT(002FC2B0, kDiffFloatRet)
 
+// SmokeCloudParticlesEmit
 static void decomp_002FC2C0(void) {
     Frame frame(0x10);
     int32_t v10 = result();
@@ -5720,6 +5786,7 @@ static void decomp_002FC2C0(void) {
 }
 DECOMP_PORT(002FC2C0, 0)
 
+// SmokeCloudParticlesStep
 static void decomp_002FC320(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5756,29 +5823,34 @@ static void decomp_002FC320(void) {
 }
 DECOMP_PORT(002FC320, 0)
 
+// SmokeCloudParticlesGetType
 static void decomp_002FC428(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FC428, 0)
 
+// SmokeCloudParticlesGetGenericKind
 static void decomp_002FC430(void) {
     return ret(0);
 }
 DECOMP_PORT(002FC430, 0)
 
+// SmokeCloudParticlesGetCount
 static void decomp_002FC438(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xAC));
 }
 DECOMP_PORT(002FC438, 0)
 
+// GenericSmokeEmitSoon
 static void decomp_002FC440(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002FC440, 0)
 
+// FireParticlesGetSettings
 static void decomp_002FC448(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5828,6 +5900,7 @@ static void decomp_002FC448(void) {
 }
 DECOMP_PORT(002FC448, kDiffFloatRet)
 
+// FireParticlesEmitSoon
 static void decomp_002FC598(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -5836,6 +5909,7 @@ static void decomp_002FC598(void) {
 }
 DECOMP_PORT(002FC598, kDiffFloatRet)
 
+// FireParticlesEmit
 static void decomp_002FC5A8(void) {
     Frame frame(0x10);
     int32_t v10 = result();
@@ -5851,6 +5925,7 @@ static void decomp_002FC5A8(void) {
 }
 DECOMP_PORT(002FC5A8, 0)
 
+// FireParticlesStep
 static void decomp_002FC608(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5887,46 +5962,54 @@ static void decomp_002FC608(void) {
 }
 DECOMP_PORT(002FC608, 0)
 
+// FireParticlesGetType
 static void decomp_002FC720(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FC720, 0)
 
+// FireParticlesGetGenericKind
 static void decomp_002FC728(void) {
     return ret(0);
 }
 DECOMP_PORT(002FC728, 0)
 
+// FireParticlesGetCount
 static void decomp_002FC730(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xA0));
 }
 DECOMP_PORT(002FC730, 0)
 
+// GenericFireEmitSoon
 static void decomp_002FC738(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002FC738, 0)
 
+// StdParticlesGetType
 static void decomp_002FC740(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FC740, 0)
 
+// StdParticlesGetGenericKind
 static void decomp_002FC748(void) {
     return ret(0);
 }
 DECOMP_PORT(002FC748, 0)
 
+// StdParticlesGetCount
 static void decomp_002FC750(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x98));
 }
 DECOMP_PORT(002FC750, 0)
 
+// StdParticlesGetSettings
 static void decomp_002FC758(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5971,6 +6054,7 @@ static void decomp_002FC758(void) {
 }
 DECOMP_PORT(002FC758, kDiffFloatRet)
 
+// StdParticlesEmitSoon
 static void decomp_002FC880(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -5979,6 +6063,7 @@ static void decomp_002FC880(void) {
 }
 DECOMP_PORT(002FC880, kDiffFloatRet)
 
+// StdParticlesEmit
 static void decomp_002FC890(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -6032,6 +6117,7 @@ static void decomp_002FC890(void) {
 }
 DECOMP_PORT(002FC890, 0)
 
+// StdParticlesStep
 static void decomp_002FCA60(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6068,6 +6154,7 @@ static void decomp_002FCA60(void) {
 }
 DECOMP_PORT(002FCA60, 0)
 
+// StdParticlesClear
 static void decomp_002FCB68(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -6077,6 +6164,7 @@ static void decomp_002FCB68(void) {
 }
 DECOMP_PORT(002FCB68, 0)
 
+// StdParticlesFreeTable
 static void decomp_002FCB78(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -6092,23 +6180,27 @@ static void decomp_002FCB78(void) {
 }
 DECOMP_PORT(002FCB78, 0)
 
+// SmokeParticlesGetType
 static void decomp_002FCBB0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FCBB0, 0)
 
+// SmokeParticlesGetGenericKind
 static void decomp_002FCBB8(void) {
     return ret(0);
 }
 DECOMP_PORT(002FCBB8, 0)
 
+// SmokeParticlesGetCount
 static void decomp_002FCBC0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xAC));
 }
 DECOMP_PORT(002FCBC0, 0)
 
+// SmokeParticlesGetSettings
 static void decomp_002FCBC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6154,6 +6246,7 @@ static void decomp_002FCBC8(void) {
 }
 DECOMP_PORT(002FCBC8, kDiffFloatRet)
 
+// SmokeParticlesEmitSoon
 static void decomp_002FCD00(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -6162,6 +6255,7 @@ static void decomp_002FCD00(void) {
 }
 DECOMP_PORT(002FCD00, kDiffFloatRet)
 
+// SmokeParticlesEmit
 static void decomp_002FCD10(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -6219,6 +6313,7 @@ static void decomp_002FCD10(void) {
 }
 DECOMP_PORT(002FCD10, kDiffFloatRet)
 
+// SmokeParticlesStep
 static void decomp_002FCF08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6255,6 +6350,7 @@ static void decomp_002FCF08(void) {
 }
 DECOMP_PORT(002FCF08, 0)
 
+// SmokeParticlesClear
 static void decomp_002FD010(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -6264,6 +6360,7 @@ static void decomp_002FD010(void) {
 }
 DECOMP_PORT(002FD010, 0)
 
+// SmokeParticlesFreeTable
 static void decomp_002FD020(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -6279,23 +6376,27 @@ static void decomp_002FD020(void) {
 }
 DECOMP_PORT(002FD020, 0)
 
+// AnimatedParticlesGetType
 static void decomp_002FD058(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FD058, 0)
 
+// AnimatedParticlesGetGenericKind
 static void decomp_002FD060(void) {
     return ret(0);
 }
 DECOMP_PORT(002FD060, 0)
 
+// AnimatedParticlesGetCount
 static void decomp_002FD068(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xA0));
 }
 DECOMP_PORT(002FD068, 0)
 
+// AnimatedParticlesGetSettings
 static void decomp_002FD070(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6345,6 +6446,7 @@ static void decomp_002FD070(void) {
 }
 DECOMP_PORT(002FD070, kDiffFloatRet)
 
+// AnimatedParticlesEmitSoon
 static void decomp_002FD1C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -6353,6 +6455,7 @@ static void decomp_002FD1C0(void) {
 }
 DECOMP_PORT(002FD1C0, kDiffFloatRet)
 
+// AnimatedParticlesEmit
 static void decomp_002FD1D0(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -6410,6 +6513,7 @@ static void decomp_002FD1D0(void) {
 }
 DECOMP_PORT(002FD1D0, 0)
 
+// AnimatedParticlesStep
 static void decomp_002FD3B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6446,6 +6550,7 @@ static void decomp_002FD3B8(void) {
 }
 DECOMP_PORT(002FD3B8, 0)
 
+// AnimatedParticlesClear
 static void decomp_002FD4D0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -6455,6 +6560,7 @@ static void decomp_002FD4D0(void) {
 }
 DECOMP_PORT(002FD4D0, 0)
 
+// AnimatedParticlesFreeTable
 static void decomp_002FD4E0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -6470,23 +6576,27 @@ static void decomp_002FD4E0(void) {
 }
 DECOMP_PORT(002FD4E0, 0)
 
+// BlurredParticlesGetType
 static void decomp_002FD518(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FD518, 0)
 
+// BlurredParticlesGetGenericKind
 static void decomp_002FD520(void) {
     return ret(0);
 }
 DECOMP_PORT(002FD520, 0)
 
+// BlurredParticlesGetCount
 static void decomp_002FD528(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x16C));
 }
 DECOMP_PORT(002FD528, 0)
 
+// BlurredParticlesGetSettings
 static void decomp_002FD530(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6532,6 +6642,7 @@ static void decomp_002FD530(void) {
 }
 DECOMP_PORT(002FD530, kDiffFloatRet)
 
+// BlurredParticlesEmitSoon
 static void decomp_002FD668(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -6540,6 +6651,7 @@ static void decomp_002FD668(void) {
 }
 DECOMP_PORT(002FD668, kDiffFloatRet)
 
+// BlurredParticlesEmit
 static void decomp_002FD678(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -6593,6 +6705,7 @@ static void decomp_002FD678(void) {
 }
 DECOMP_PORT(002FD678, 0)
 
+// BlurredParticlesStep
 static void decomp_002FD848(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6629,6 +6742,7 @@ static void decomp_002FD848(void) {
 }
 DECOMP_PORT(002FD848, 0)
 
+// BlurredParticlesClear
 static void decomp_002FD950(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -6638,6 +6752,7 @@ static void decomp_002FD950(void) {
 }
 DECOMP_PORT(002FD950, 0)
 
+// BlurredParticlesFreeTable
 static void decomp_002FD960(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -6653,23 +6768,27 @@ static void decomp_002FD960(void) {
 }
 DECOMP_PORT(002FD960, 0)
 
+// NonsquareParticlesGetType
 static void decomp_002FD998(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FD998, 0)
 
+// NonsquareParticlesGetGenericKind
 static void decomp_002FD9A0(void) {
     return ret(0);
 }
 DECOMP_PORT(002FD9A0, 0)
 
+// NonsquareParticlesGetCount
 static void decomp_002FD9A8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xA0));
 }
 DECOMP_PORT(002FD9A8, 0)
 
+// NonsquareParticlesGetSettings
 static void decomp_002FD9B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6716,6 +6835,7 @@ static void decomp_002FD9B0(void) {
 }
 DECOMP_PORT(002FD9B0, kDiffFloatRet)
 
+// NonsquareParticlesEmitSoon
 static void decomp_002FDAF0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -6724,6 +6844,7 @@ static void decomp_002FDAF0(void) {
 }
 DECOMP_PORT(002FDAF0, kDiffFloatRet)
 
+// NonsquareParticlesEmit
 static void decomp_002FDB00(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -6777,6 +6898,7 @@ static void decomp_002FDB00(void) {
 }
 DECOMP_PORT(002FDB00, 0)
 
+// NonsquareParticlesStep
 static void decomp_002FDCD0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6813,6 +6935,7 @@ static void decomp_002FDCD0(void) {
 }
 DECOMP_PORT(002FDCD0, 0)
 
+// NonsquareParticlesClear
 static void decomp_002FDDD8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -6822,6 +6945,7 @@ static void decomp_002FDDD8(void) {
 }
 DECOMP_PORT(002FDDD8, 0)
 
+// NonsquareParticlesFreeTable
 static void decomp_002FDDE8(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -6837,23 +6961,27 @@ static void decomp_002FDDE8(void) {
 }
 DECOMP_PORT(002FDDE8, 0)
 
+// ColorParticlesGetType
 static void decomp_002FDE20(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FDE20, 0)
 
+// ColorParticlesGetGenericKind
 static void decomp_002FDE28(void) {
     return ret(0);
 }
 DECOMP_PORT(002FDE28, 0)
 
+// ColorParticlesGetCount
 static void decomp_002FDE30(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x98));
 }
 DECOMP_PORT(002FDE30, 0)
 
+// ColorParticlesGetSettings
 static void decomp_002FDE38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6898,6 +7026,7 @@ static void decomp_002FDE38(void) {
 }
 DECOMP_PORT(002FDE38, kDiffFloatRet)
 
+// ColorParticlesEmitSoon
 static void decomp_002FDF60(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -6906,6 +7035,7 @@ static void decomp_002FDF60(void) {
 }
 DECOMP_PORT(002FDF60, kDiffFloatRet)
 
+// ColorParticlesEmit
 static void decomp_002FDF70(void) {
     Frame frame(0xC0);
     int32_t v28 = result();
@@ -6968,6 +7098,7 @@ static void decomp_002FDF70(void) {
 }
 DECOMP_PORT(002FDF70, 0)
 
+// ColorParticlesStep
 static void decomp_002FE170(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7004,6 +7135,7 @@ static void decomp_002FE170(void) {
 }
 DECOMP_PORT(002FE170, 0)
 
+// ColorParticlesClear
 static void decomp_002FE278(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -7013,6 +7145,7 @@ static void decomp_002FE278(void) {
 }
 DECOMP_PORT(002FE278, 0)
 
+// ColorParticlesFreeTable
 static void decomp_002FE288(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7028,23 +7161,27 @@ static void decomp_002FE288(void) {
 }
 DECOMP_PORT(002FE288, 0)
 
+// ColorBlurredParticlesGetType
 static void decomp_002FE2C0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FE2C0, 0)
 
+// ColorBlurredParticlesGetGenericKind
 static void decomp_002FE2C8(void) {
     return ret(0);
 }
 DECOMP_PORT(002FE2C8, 0)
 
+// ColorBlurredParticlesGetCount
 static void decomp_002FE2D0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x16C));
 }
 DECOMP_PORT(002FE2D0, 0)
 
+// ColorBlurredParticlesGetSettings
 static void decomp_002FE2D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -7090,6 +7227,7 @@ static void decomp_002FE2D8(void) {
 }
 DECOMP_PORT(002FE2D8, kDiffFloatRet)
 
+// ColorBlurredParticlesEmitSoon
 static void decomp_002FE410(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -7098,6 +7236,7 @@ static void decomp_002FE410(void) {
 }
 DECOMP_PORT(002FE410, kDiffFloatRet)
 
+// ColorBlurredParticlesEmit
 static void decomp_002FE420(void) {
     Frame frame(0xC0);
     int32_t v28 = result();
@@ -7160,6 +7299,7 @@ static void decomp_002FE420(void) {
 }
 DECOMP_PORT(002FE420, 0)
 
+// ColorBlurredParticlesStep
 static void decomp_002FE620(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7196,6 +7336,7 @@ static void decomp_002FE620(void) {
 }
 DECOMP_PORT(002FE620, 0)
 
+// ColorBlurredParticlesClear
 static void decomp_002FE728(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -7205,6 +7346,7 @@ static void decomp_002FE728(void) {
 }
 DECOMP_PORT(002FE728, 0)
 
+// ColorBlurredParticlesFreeTable
 static void decomp_002FE738(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7220,23 +7362,27 @@ static void decomp_002FE738(void) {
 }
 DECOMP_PORT(002FE738, 0)
 
+// DustParticlesGetType
 static void decomp_002FE770(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FE770, 0)
 
+// DustParticlesGetGenericKind
 static void decomp_002FE778(void) {
     return ret(0);
 }
 DECOMP_PORT(002FE778, 0)
 
+// DustParticlesGetCount
 static void decomp_002FE780(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x9C));
 }
 DECOMP_PORT(002FE780, 0)
 
+// DustParticlesGetSettings
 static void decomp_002FE788(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -7282,6 +7428,7 @@ static void decomp_002FE788(void) {
 }
 DECOMP_PORT(002FE788, kDiffFloatRet)
 
+// DustParticlesEmitSoon
 static void decomp_002FE8C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -7290,6 +7437,7 @@ static void decomp_002FE8C0(void) {
 }
 DECOMP_PORT(002FE8C0, kDiffFloatRet)
 
+// DustParticlesEmit
 static void decomp_002FE8D0(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -7347,6 +7495,7 @@ static void decomp_002FE8D0(void) {
 }
 DECOMP_PORT(002FE8D0, kDiffFloatRet)
 
+// DustParticlesStep
 static void decomp_002FEAC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7383,6 +7532,7 @@ static void decomp_002FEAC8(void) {
 }
 DECOMP_PORT(002FEAC8, 0)
 
+// DustParticlesClear
 static void decomp_002FEBD0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -7392,6 +7542,7 @@ static void decomp_002FEBD0(void) {
 }
 DECOMP_PORT(002FEBD0, 0)
 
+// DustParticlesFreeTable
 static void decomp_002FEBE0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7407,23 +7558,27 @@ static void decomp_002FEBE0(void) {
 }
 DECOMP_PORT(002FEBE0, 0)
 
+// FadingParticlesGetType
 static void decomp_002FEC18(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FEC18, 0)
 
+// FadingParticlesGetGenericKind
 static void decomp_002FEC20(void) {
     return ret(0);
 }
 DECOMP_PORT(002FEC20, 0)
 
+// FadingParticlesGetCount
 static void decomp_002FEC28(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x94));
 }
 DECOMP_PORT(002FEC28, 0)
 
+// FadingParticlesGetSettings
 static void decomp_002FEC30(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -7469,6 +7624,7 @@ static void decomp_002FEC30(void) {
 }
 DECOMP_PORT(002FEC30, kDiffFloatRet)
 
+// FadingParticlesEmitSoon
 static void decomp_002FED40(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -7477,6 +7633,7 @@ static void decomp_002FED40(void) {
 }
 DECOMP_PORT(002FED40, kDiffFloatRet)
 
+// FadingParticlesEmit
 static void decomp_002FED50(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -7530,6 +7687,7 @@ static void decomp_002FED50(void) {
 }
 DECOMP_PORT(002FED50, 0)
 
+// FadingParticlesStep
 static void decomp_002FEF20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7566,6 +7724,7 @@ static void decomp_002FEF20(void) {
 }
 DECOMP_PORT(002FEF20, 0)
 
+// FadingParticlesClear
 static void decomp_002FF028(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -7575,6 +7734,7 @@ static void decomp_002FF028(void) {
 }
 DECOMP_PORT(002FF028, 0)
 
+// FadingParticlesFreeTable
 static void decomp_002FF038(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7590,23 +7750,27 @@ static void decomp_002FF038(void) {
 }
 DECOMP_PORT(002FF038, 0)
 
+// RotatingParticlesGetType
 static void decomp_002FF070(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(002FF070, 0)
 
+// RotatingParticlesGetGenericKind
 static void decomp_002FF078(void) {
     return ret(0);
 }
 DECOMP_PORT(002FF078, 0)
 
+// RotatingParticlesGetCount
 static void decomp_002FF080(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x98));
 }
 DECOMP_PORT(002FF080, 0)
 
+// RotatingParticlesGetSettings
 static void decomp_002FF088(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -7651,6 +7815,7 @@ static void decomp_002FF088(void) {
 }
 DECOMP_PORT(002FF088, kDiffFloatRet)
 
+// RotatingParticlesEmitSoon
 static void decomp_002FF1B0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -7659,6 +7824,7 @@ static void decomp_002FF1B0(void) {
 }
 DECOMP_PORT(002FF1B0, kDiffFloatRet)
 
+// RotatingParticlesEmit
 static void decomp_002FF1C0(void) {
     Frame frame(0xB0);
     int32_t v27 = result();
@@ -7716,6 +7882,7 @@ static void decomp_002FF1C0(void) {
 }
 DECOMP_PORT(002FF1C0, kDiffFloatRet)
 
+// RotatingParticlesStep
 static void decomp_002FF3B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7752,6 +7919,7 @@ static void decomp_002FF3B8(void) {
 }
 DECOMP_PORT(002FF3B8, 0)
 
+// RotatingParticlesClear
 static void decomp_002FF4C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -7761,6 +7929,7 @@ static void decomp_002FF4C0(void) {
 }
 DECOMP_PORT(002FF4C0, 0)
 
+// RotatingParticlesFreeTable
 static void decomp_002FF4D0(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7776,12 +7945,14 @@ static void decomp_002FF4D0(void) {
 }
 DECOMP_PORT(002FF4D0, 0)
 
+// ParticlesStaticInit
 static void decomp_002FF508(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2FF51C, 0x4AE6C0));
 }
 DECOMP_PORT(002FF508, 0)
 
+// GenericFireStep
 static void decomp_002FF528(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7818,6 +7989,7 @@ static void decomp_002FF528(void) {
 }
 DECOMP_PORT(002FF528, 0)
 
+// GenericSmokeStep
 static void decomp_002FF630(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7854,6 +8026,7 @@ static void decomp_002FF630(void) {
 }
 DECOMP_PORT(002FF630, 0)
 
+// FireParticlesFreeTable
 static void decomp_002FF720(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7869,6 +8042,7 @@ static void decomp_002FF720(void) {
 }
 DECOMP_PORT(002FF720, 0)
 
+// FireParticlesMakeTable
 static void decomp_002FF758(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7908,6 +8082,7 @@ L2FF7F0:
 }
 DECOMP_PORT(002FF758, 0)
 
+// SmokeCloudParticlesFreeTable
 static void decomp_002FF810(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -7923,6 +8098,7 @@ static void decomp_002FF810(void) {
 }
 DECOMP_PORT(002FF810, 0)
 
+// SmokeCloudParticlesMakeTable
 static void decomp_002FF848(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -7962,6 +8138,7 @@ L2FF8E0:
 }
 DECOMP_PORT(002FF848, 0)
 
+// RotatingParticlesMakeTable
 static void decomp_002FF900(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8001,6 +8178,7 @@ L2FF998:
 }
 DECOMP_PORT(002FF900, 0)
 
+// FadingParticlesMakeTable
 static void decomp_002FF9B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8040,6 +8218,7 @@ L2FFA48:
 }
 DECOMP_PORT(002FF9B8, 0)
 
+// DustParticlesMakeTable
 static void decomp_002FFA68(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8079,6 +8258,7 @@ L2FFB00:
 }
 DECOMP_PORT(002FFA68, 0)
 
+// ColorBlurredParticlesMakeTable
 static void decomp_002FFB20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8118,6 +8298,7 @@ L2FFBB8:
 }
 DECOMP_PORT(002FFB20, 0)
 
+// ColorParticlesMakeTable
 static void decomp_002FFBD8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8157,6 +8338,7 @@ L2FFC70:
 }
 DECOMP_PORT(002FFBD8, 0)
 
+// NonsquareParticlesMakeTable
 static void decomp_002FFC90(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8196,6 +8378,7 @@ L2FFD20:
 }
 DECOMP_PORT(002FFC90, 0)
 
+// BlurredParticlesMakeTable
 static void decomp_002FFD40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8235,6 +8418,7 @@ L2FFDD0:
 }
 DECOMP_PORT(002FFD40, 0)
 
+// AnimatedParticlesMakeTable
 static void decomp_002FFDF0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8274,6 +8458,7 @@ L2FFE80:
 }
 DECOMP_PORT(002FFDF0, 0)
 
+// SmokeParticlesMakeTable
 static void decomp_002FFEA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8313,6 +8498,7 @@ L2FFF38:
 }
 DECOMP_PORT(002FFEA0, 0)
 
+// StdParticlesMakeTable
 static void decomp_002FFF58(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8352,6 +8538,7 @@ L2FFFE8:
 }
 DECOMP_PORT(002FFF58, 0)
 
+// RotatingSpewKeep
 static void decomp_00300008(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -8397,6 +8584,7 @@ static void decomp_00300008(void) {
 }
 DECOMP_PORT(00300008, 0)
 
+// FadingSpewKeep
 static void decomp_00300180(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -8442,6 +8630,7 @@ static void decomp_00300180(void) {
 }
 DECOMP_PORT(00300180, 0)
 
+// ParticleFramesPerSide
 static void decomp_003002F8(void) {
     Frame frame(0x30);
     const int32_t b = arg(1);
@@ -8476,6 +8665,7 @@ static void decomp_003002F8(void) {
 }
 DECOMP_PORT(003002F8, kDiffNoResult)
 
+// ParticleMakeRound
 static void decomp_003003A8(void) {
     const int32_t b = arg(1);
     // reads register 2 on entry: v3
@@ -8485,6 +8675,7 @@ static void decomp_003003A8(void) {
 }
 DECOMP_PORT(003003A8, kDiffNoResult)
 
+// ParticleDebugApply
 static void decomp_003003C0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -8510,6 +8701,7 @@ static void decomp_003003C0(void) {
 }
 DECOMP_PORT(003003C0, kDiffNoResult)
 
+// ParticleDebugMenuRead
 static void decomp_00300500(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8520,6 +8712,7 @@ static void decomp_00300500(void) {
 }
 DECOMP_PORT(00300500, 0)
 
+// ParticleDebugMenuApply
 static void decomp_00300558(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -8569,6 +8762,7 @@ static void decomp_00300558(void) {
 }
 DECOMP_PORT(00300558, 0)
 
+// ParticleDebugMenuLineCount
 static void decomp_00300628(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -8586,6 +8780,7 @@ static void decomp_00300628(void) {
 }
 DECOMP_PORT(00300628, 0)
 
+// ParticleDebugMenuInit
 static void decomp_003006A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -8602,6 +8797,7 @@ static void decomp_003006A8(void) {
 }
 DECOMP_PORT(003006A8, 0)
 
+// DebugHeapFreeSwitchLine
 static void decomp_00300728(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8648,6 +8844,7 @@ static void decomp_00300728(void) {
 }
 DECOMP_PORT(00300728, 0)
 
+// DebugHeapFreeSwitchLine2
 static void decomp_00300828(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8694,6 +8891,7 @@ static void decomp_00300828(void) {
 }
 DECOMP_PORT(00300828, 0)
 
+// DebugHeapNewSwitchLine
 static void decomp_00300928(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8745,6 +8943,7 @@ static void decomp_00300928(void) {
 }
 DECOMP_PORT(00300928, 0)
 
+// DebugSwitchLineNew
 static void decomp_00300A40(void) {
     Frame frame(0x60);
     int32_t v27;
@@ -8795,6 +8994,7 @@ static void decomp_00300A40(void) {
 }
 DECOMP_PORT(00300A40, 0)
 
+// DebugHeapFreeSubmenu
 static void decomp_00300B50(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8841,6 +9041,7 @@ static void decomp_00300B50(void) {
 }
 DECOMP_PORT(00300B50, 0)
 
+// DebugHeapFreeSubmenu2
 static void decomp_00300C50(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8887,6 +9088,7 @@ static void decomp_00300C50(void) {
 }
 DECOMP_PORT(00300C50, 0)
 
+// DebugHeapNewSubmenu
 static void decomp_00300D50(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -8938,6 +9140,7 @@ static void decomp_00300D50(void) {
 }
 DECOMP_PORT(00300D50, 0)
 
+// DebugSubmenuNew
 static void decomp_00300E68(void) {
     Frame frame(0x60);
     int32_t v27;
@@ -8988,6 +9191,7 @@ static void decomp_00300E68(void) {
 }
 DECOMP_PORT(00300E68, 0)
 
+// DebugHeapFreeNumberLine
 static void decomp_00300F78(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9034,6 +9238,7 @@ static void decomp_00300F78(void) {
 }
 DECOMP_PORT(00300F78, 0)
 
+// DebugHeapFreeNumberLine2
 static void decomp_00301078(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9080,6 +9285,7 @@ static void decomp_00301078(void) {
 }
 DECOMP_PORT(00301078, 0)
 
+// DebugHeapNewNumberLine
 static void decomp_00301178(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9131,6 +9337,7 @@ static void decomp_00301178(void) {
 }
 DECOMP_PORT(00301178, 0)
 
+// DebugNumberLineNew
 static void decomp_00301290(void) {
     Frame frame(0x60);
     int32_t v27;
@@ -9181,6 +9388,7 @@ static void decomp_00301290(void) {
 }
 DECOMP_PORT(00301290, 0)
 
+// DebugHeapFreeStepLine
 static void decomp_003013A0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9227,6 +9435,7 @@ static void decomp_003013A0(void) {
 }
 DECOMP_PORT(003013A0, 0)
 
+// DebugHeapFreeStepLine2
 static void decomp_003014A0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9273,6 +9482,7 @@ static void decomp_003014A0(void) {
 }
 DECOMP_PORT(003014A0, 0)
 
+// DebugHeapNewStepLine
 static void decomp_003015A0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9324,6 +9534,7 @@ static void decomp_003015A0(void) {
 }
 DECOMP_PORT(003015A0, 0)
 
+// DebugStepLineNew
 static void decomp_003016B8(void) {
     Frame frame(0x60);
     int32_t v27;
@@ -9374,6 +9585,7 @@ static void decomp_003016B8(void) {
 }
 DECOMP_PORT(003016B8, 0)
 
+// DebugHeapFreeChoiceLine
 static void decomp_003017C8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9420,6 +9632,7 @@ static void decomp_003017C8(void) {
 }
 DECOMP_PORT(003017C8, 0)
 
+// DebugHeapFreeChoiceLine2
 static void decomp_003018C8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9466,6 +9679,7 @@ static void decomp_003018C8(void) {
 }
 DECOMP_PORT(003018C8, 0)
 
+// DebugHeapNewChoiceLine
 static void decomp_003019C8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9517,6 +9731,7 @@ static void decomp_003019C8(void) {
 }
 DECOMP_PORT(003019C8, 0)
 
+// DebugChoiceLineNew
 static void decomp_00301AE0(void) {
     Frame frame(0x60);
     int32_t v27;
@@ -9567,12 +9782,14 @@ static void decomp_00301AE0(void) {
 }
 DECOMP_PORT(00301AE0, 0)
 
+// DebugSubmenuWriteTitle
 static void decomp_00301BF0(void) {
     const int32_t self = arg(0);
     return tail(f_003A7068, self + 0x10, 0x420840 /* "|%c| %s" */, i32(self + 0xB4) == 0 ? 0x2D : 0x2B, i32(self + 4));
 }
 DECOMP_PORT(00301BF0, 0)
 
+// DebugSubmenuDecrease
 static void decomp_00301C18(void) {
     const int32_t self = arg(0);
     i32(self + 0xB4) = 0;
@@ -9580,6 +9797,7 @@ static void decomp_00301C18(void) {
 }
 DECOMP_PORT(00301C18, 0)
 
+// DebugSubmenuIncrease
 static void decomp_00301C28(void) {
     const int32_t self = arg(0);
     i32(self + 0xB4) = 1;
@@ -9587,6 +9805,7 @@ static void decomp_00301C28(void) {
 }
 DECOMP_PORT(00301C28, 0)
 
+// DebugSubmenuLineCount
 static void decomp_00301C38(void) {
     const int32_t self = arg(0);
     int32_t v2 = 0;
@@ -9595,6 +9814,7 @@ static void decomp_00301C38(void) {
 }
 DECOMP_PORT(00301C38, 0)
 
+// DebugSubmenuLineAt
 static void decomp_00301C50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9602,6 +9822,7 @@ static void decomp_00301C50(void) {
 }
 DECOMP_PORT(00301C50, 0)
 
+// DebugSubmenuGetValue
 static void decomp_00301C60(void) {
     const int32_t b = arg(1);
     i32(b) = 0;
@@ -9609,12 +9830,14 @@ static void decomp_00301C60(void) {
 }
 DECOMP_PORT(00301C60, 0)
 
+// DebugSubmenuGetTitle
 static void decomp_00301C70(void) {
     const int32_t self = arg(0);
     return ret(self + 0x10);
 }
 DECOMP_PORT(00301C70, 0)
 
+// DebugSubmenuDestroy
 static void decomp_00301C78(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -9651,6 +9874,7 @@ static void decomp_00301C78(void) {
 }
 DECOMP_PORT(00301C78, 0)
 
+// DebugSwitchLineLess
 static void decomp_00301D48(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9660,6 +9884,7 @@ static void decomp_00301D48(void) {
 }
 DECOMP_PORT(00301D48, 0)
 
+// DebugSwitchLineMore
 static void decomp_00301D60(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9669,6 +9894,7 @@ static void decomp_00301D60(void) {
 }
 DECOMP_PORT(00301D60, 0)
 
+// DebugSwitchLineValue
 static void decomp_00301D78(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9677,6 +9903,7 @@ static void decomp_00301D78(void) {
 }
 DECOMP_PORT(00301D78, 0)
 
+// DebugSwitchLineDestroy
 static void decomp_00301D88(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -9687,6 +9914,7 @@ static void decomp_00301D88(void) {
 }
 DECOMP_PORT(00301D88, 0)
 
+// DebugNumberLineLess
 static void decomp_00301DD8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9696,6 +9924,7 @@ static void decomp_00301DD8(void) {
 }
 DECOMP_PORT(00301DD8, kDiffFloatRet)
 
+// DebugNumberLineMore
 static void decomp_00301DF8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9705,6 +9934,7 @@ static void decomp_00301DF8(void) {
 }
 DECOMP_PORT(00301DF8, kDiffFloatRet)
 
+// DebugNumberLineValue
 static void decomp_00301E18(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9713,6 +9943,7 @@ static void decomp_00301E18(void) {
 }
 DECOMP_PORT(00301E18, 0)
 
+// DebugNumberLineDestroy
 static void decomp_00301E28(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -9723,6 +9954,7 @@ static void decomp_00301E28(void) {
 }
 DECOMP_PORT(00301E28, 0)
 
+// DebugStepLineLess
 static void decomp_00301E78(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9734,6 +9966,7 @@ static void decomp_00301E78(void) {
 }
 DECOMP_PORT(00301E78, 0)
 
+// DebugStepLineMore
 static void decomp_00301EA0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 8);
@@ -9745,6 +9978,7 @@ static void decomp_00301EA0(void) {
 }
 DECOMP_PORT(00301EA0, 0)
 
+// DebugStepLineValue
 static void decomp_00301EC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9753,6 +9987,7 @@ static void decomp_00301EC8(void) {
 }
 DECOMP_PORT(00301EC8, 0)
 
+// DebugStepLineDestroy
 static void decomp_00301ED8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -9763,6 +9998,7 @@ static void decomp_00301ED8(void) {
 }
 DECOMP_PORT(00301ED8, 0)
 
+// DebugChoiceLineLess
 static void decomp_00301F28(void) {
     const int32_t self = arg(0);
     int32_t v8;
@@ -9782,6 +10018,7 @@ static void decomp_00301F28(void) {
 }
 DECOMP_PORT(00301F28, 0)
 
+// DebugChoiceLineMore
 static void decomp_00301F80(void) {
     const int32_t self = arg(0);
     int32_t v8;
@@ -9800,6 +10037,7 @@ static void decomp_00301F80(void) {
 }
 DECOMP_PORT(00301F80, 0)
 
+// DebugChoiceLineValue
 static void decomp_00301FD8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9808,6 +10046,7 @@ static void decomp_00301FD8(void) {
 }
 DECOMP_PORT(00301FD8, 0)
 
+// DebugChoiceLineDestroy
 static void decomp_00302000(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -9818,6 +10057,7 @@ static void decomp_00302000(void) {
 }
 DECOMP_PORT(00302000, 0)
 
+// DebugLineNotASubmenu
 static void decomp_00302050(void) {
     Frame frame(0x10);
     call(f_00331DF0, 0x302068, 0x420818 /* "particle: not a submenu! (%d)" */, 0xA19);
@@ -9825,23 +10065,27 @@ static void decomp_00302050(void) {
 }
 DECOMP_PORT(00302050, 0)
 
+// DebugLineIsSubmenu
 static void decomp_00302078(void) {
     return ret(0);
 }
 DECOMP_PORT(00302078, 0)
 
+// DebugSubmenuGetIndent
 static void decomp_00302080(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC));
 }
 DECOMP_PORT(00302080, 0)
 
+// DebugLineName
 static void decomp_00302088(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(00302088, 0)
 
+// DebugLineDestroy
 static void decomp_00302090(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9849,6 +10093,7 @@ static void decomp_00302090(void) {
 }
 DECOMP_PORT(00302090, 0)
 
+// GenericParticlesSetSettings
 static void decomp_00302098(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -9875,6 +10120,7 @@ static void decomp_00302098(void) {
 }
 DECOMP_PORT(00302098, 0)
 
+// GenericParticlesInit
 static void decomp_00302138(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -9893,6 +10139,7 @@ static void decomp_00302138(void) {
 }
 DECOMP_PORT(00302138, 0)
 
+// NonsquareWidthAtAge
 static void decomp_003021F8(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -9901,6 +10148,7 @@ static void decomp_003021F8(void) {
 }
 DECOMP_PORT(003021F8, kDiffFloatRet)
 
+// NonsquareDrawerFree
 static void decomp_00302210(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -9910,6 +10158,7 @@ static void decomp_00302210(void) {
 }
 DECOMP_PORT(00302210, 0)
 
+// NonsquareDrawerToSettings
 static void decomp_00302240(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9924,6 +10173,7 @@ static void decomp_00302240(void) {
 }
 DECOMP_PORT(00302240, kDiffFloatRet)
 
+// NonsquareDrawerFromSettings
 static void decomp_00302270(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -9944,6 +10194,7 @@ static void decomp_00302270(void) {
 }
 DECOMP_PORT(00302270, kDiffFloatRet)
 
+// BlurredDrawerFreeTexture
 static void decomp_003022E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -9953,6 +10204,7 @@ static void decomp_003022E0(void) {
 }
 DECOMP_PORT(003022E0, 0)
 
+// BlurredDrawerGetSettings
 static void decomp_00302310(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -9965,6 +10217,7 @@ static void decomp_00302310(void) {
 }
 DECOMP_PORT(00302310, kDiffFloatRet)
 
+// BlurredDrawerDestroy
 static void decomp_00302338(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10033,6 +10286,7 @@ static void decomp_00302338(void) {
 }
 DECOMP_PORT(00302338, kDiffFloatRet)
 
+// SmokeFramesSetUp
 static void decomp_00302490(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10067,6 +10321,7 @@ static void decomp_00302490(void) {
 }
 DECOMP_PORT(00302490, kDiffFloatRet)
 
+// SmokeDrawerFree
 static void decomp_00302590(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10076,6 +10331,7 @@ static void decomp_00302590(void) {
 }
 DECOMP_PORT(00302590, 0)
 
+// SmokeDrawerFromSettings
 static void decomp_003025C0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10097,6 +10353,7 @@ static void decomp_003025C0(void) {
 }
 DECOMP_PORT(003025C0, kDiffFloatRet)
 
+// SmokeFrameAtAge
 static void decomp_00302630(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10114,6 +10371,7 @@ static void decomp_00302630(void) {
 }
 DECOMP_PORT(00302630, kDiffFloatRet)
 
+// AnimatedDrawerSetSpeed
 static void decomp_00302688(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10129,6 +10387,7 @@ static void decomp_00302688(void) {
 }
 DECOMP_PORT(00302688, kDiffFloatRet)
 
+// AnimatedDrawerFree
 static void decomp_003026E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10138,6 +10397,7 @@ static void decomp_003026E0(void) {
 }
 DECOMP_PORT(003026E0, 0)
 
+// AnimatedDrawerToSettings
 static void decomp_00302710(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10153,6 +10413,7 @@ static void decomp_00302710(void) {
 }
 DECOMP_PORT(00302710, kDiffFloatRet)
 
+// AnimatedDrawerFromSettings
 static void decomp_00302750(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10173,6 +10434,7 @@ static void decomp_00302750(void) {
 }
 DECOMP_PORT(00302750, kDiffFloatRet)
 
+// DustDrawerFree
 static void decomp_003027D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10182,6 +10444,7 @@ static void decomp_003027D0(void) {
 }
 DECOMP_PORT(003027D0, 0)
 
+// SmokeDrawerToSettings
 static void decomp_00302800(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10194,6 +10457,7 @@ static void decomp_00302800(void) {
 }
 DECOMP_PORT(00302800, kDiffFloatRet)
 
+// DustDrawerFromSettings
 static void decomp_00302828(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10211,6 +10475,7 @@ static void decomp_00302828(void) {
 }
 DECOMP_PORT(00302828, kDiffFloatRet)
 
+// DrawerRadiusAtAge
 static void decomp_00302888(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10219,6 +10484,7 @@ static void decomp_00302888(void) {
 }
 DECOMP_PORT(00302888, kDiffFloatRet)
 
+// BlurredDrawerSetLifetime
 static void decomp_003028A8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10234,6 +10500,7 @@ static void decomp_003028A8(void) {
 }
 DECOMP_PORT(003028A8, kDiffFloatRet)
 
+// StdDrawerFree
 static void decomp_003028F0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10243,6 +10510,7 @@ static void decomp_003028F0(void) {
 }
 DECOMP_PORT(003028F0, 0)
 
+// StdDrawerToSettings
 static void decomp_00302920(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10254,6 +10522,7 @@ static void decomp_00302920(void) {
 }
 DECOMP_PORT(00302920, kDiffFloatRet)
 
+// StdDrawerFromSettings
 static void decomp_00302940(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10269,6 +10538,7 @@ static void decomp_00302940(void) {
 }
 DECOMP_PORT(00302940, 0)
 
+// RotatingRadiusAtAge
 static void decomp_00302990(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10277,6 +10547,7 @@ static void decomp_00302990(void) {
 }
 DECOMP_PORT(00302990, kDiffFloatRet)
 
+// RotatingAlphaAtAge
 static void decomp_003029B0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10285,6 +10556,7 @@ static void decomp_003029B0(void) {
 }
 DECOMP_PORT(003029B0, kDiffFloatRet)
 
+// DustAlphaAtAge
 static void decomp_003029F0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10294,6 +10566,7 @@ static void decomp_003029F0(void) {
 }
 DECOMP_PORT(003029F0, kDiffFloatRet)
 
+// DustMotionToSettings
 static void decomp_00302A48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10317,6 +10590,7 @@ static void decomp_00302A48(void) {
 }
 DECOMP_PORT(00302A48, kDiffFloatRet)
 
+// DustMotionFromSettings
 static void decomp_00302AD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10340,6 +10614,7 @@ static void decomp_00302AD0(void) {
 }
 DECOMP_PORT(00302AD0, kDiffFloatRet)
 
+// BlurredLengthAtAge
 static void decomp_00302B58(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10349,6 +10624,7 @@ static void decomp_00302B58(void) {
 }
 DECOMP_PORT(00302B58, kDiffFloatRet)
 
+// BlurredRadiusAtAge
 static void decomp_00302B70(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10357,6 +10633,7 @@ static void decomp_00302B70(void) {
 }
 DECOMP_PORT(00302B70, kDiffFloatRet)
 
+// BlurredAlphaAtAge
 static void decomp_00302B90(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10365,6 +10642,7 @@ static void decomp_00302B90(void) {
 }
 DECOMP_PORT(00302B90, kDiffFloatRet)
 
+// StdAlphaAtAge
 static void decomp_00302BD0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -10373,6 +10651,7 @@ static void decomp_00302BD0(void) {
 }
 DECOMP_PORT(00302BD0, kDiffFloatRet)
 
+// StdMotionToSettings
 static void decomp_00302C10(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10395,6 +10674,7 @@ static void decomp_00302C10(void) {
 }
 DECOMP_PORT(00302C10, kDiffFloatRet)
 
+// StdMotionFromSettings
 static void decomp_00302CB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10417,6 +10697,7 @@ static void decomp_00302CB0(void) {
 }
 DECOMP_PORT(00302CB0, kDiffFloatRet)
 
+// ParticleSettingsGetSettings
 static void decomp_00302D50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10440,6 +10721,7 @@ static void decomp_00302D50(void) {
 }
 DECOMP_PORT(00302D50, kDiffFloatRet)
 
+// ParticleSettingsDestroy
 static void decomp_00302DB8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10464,6 +10746,7 @@ static void decomp_00302DB8(void) {
 }
 DECOMP_PORT(00302DB8, kDiffFloatRet)
 
+// GenericParticlesReset
 static void decomp_00302E20(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3D94D4);
@@ -10482,6 +10765,7 @@ static void decomp_00302E20(void) {
 }
 DECOMP_PORT(00302E20, kDiffNoResult)
 
+// GenericParticlesUpdate
 static void decomp_00302E98(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -10501,6 +10785,7 @@ static void decomp_00302E98(void) {
 }
 DECOMP_PORT(00302E98, kDiffNoResult)
 
+// GenericParticlesFree
 static void decomp_00302F20(void) {
     Frame frame(0x50);
     int32_t v5 = i32(0x3D94D4);
@@ -10526,6 +10811,7 @@ static void decomp_00302F20(void) {
 }
 DECOMP_PORT(00302F20, kDiffNoResult)
 
+// WeatherParticlesReset
 static void decomp_00302FC0(void) {
     Frame frame(0x10);
     int32_t v3 = i32(0x3D94D8);
@@ -10536,6 +10822,7 @@ static void decomp_00302FC0(void) {
 }
 DECOMP_PORT(00302FC0, kDiffNoResult)
 
+// FireParticlesClear
 static void decomp_00303008(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -10545,6 +10832,7 @@ static void decomp_00303008(void) {
 }
 DECOMP_PORT(00303008, 0)
 
+// SmokeCloudParticlesClear
 static void decomp_00303018(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -10554,6 +10842,7 @@ static void decomp_00303018(void) {
 }
 DECOMP_PORT(00303018, 0)
 
+// WeatherParticlesUpdate
 static void decomp_00303028(void) {
     Frame frame(0x20);
     Num r6 = call_f(f_002114D0, 0x30303C);
@@ -10565,6 +10854,7 @@ static void decomp_00303028(void) {
 }
 DECOMP_PORT(00303028, kDiffNoResult)
 
+// WeatherParticlesFree
 static void decomp_00303080(void) {
     Frame frame(0x30);
     int32_t v11 = result();
@@ -10582,6 +10872,7 @@ static void decomp_00303080(void) {
 }
 DECOMP_PORT(00303080, kDiffNoResult)
 
+// BlendNeedsColour
 static void decomp_003030E8(void) {
     const int32_t self = arg(0);
     int32_t v1 = 0;
@@ -10590,12 +10881,14 @@ static void decomp_003030E8(void) {
 }
 DECOMP_PORT(003030E8, 0)
 
+// KindIsAnimated
 static void decomp_00303110(void) {
     const int32_t self = arg(0);
     return ret((uint32_t)(self - 3) < (uint32_t)2);
 }
 DECOMP_PORT(00303110, 0)
 
+// ParticleSettingsClear
 static void decomp_00303120(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10604,6 +10897,7 @@ static void decomp_00303120(void) {
 }
 DECOMP_PORT(00303120, kDiffNoResult)
 
+// GenericFireDestroy
 static void decomp_00303150(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10611,6 +10905,7 @@ static void decomp_00303150(void) {
 }
 DECOMP_PORT(00303150, 0)
 
+// GenericSmokeDestroy
 static void decomp_00303158(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10618,6 +10913,7 @@ static void decomp_00303158(void) {
 }
 DECOMP_PORT(00303158, 0)
 
+// ParticleQueueDraw
 static void decomp_00303160(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10634,6 +10930,7 @@ static void decomp_00303160(void) {
 }
 DECOMP_PORT(00303160, 0)
 
+// ParticlesBegin
 static void decomp_003031C8(void) {
     Frame frame(0x60);
     int32_t i = 0;
@@ -10659,6 +10956,7 @@ static void decomp_003031C8(void) {
 }
 DECOMP_PORT(003031C8, kDiffNoResult)
 
+// GenericParticlesForget
 static void decomp_00303280(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x30329C, 0x4AE6C8, 0, 0xC0);
@@ -10667,6 +10965,7 @@ static void decomp_00303280(void) {
 }
 DECOMP_PORT(00303280, kDiffNoResult)
 
+// GenericParticleFind
 static void decomp_003032B0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -10687,6 +10986,7 @@ static void decomp_003032B0(void) {
 }
 DECOMP_PORT(003032B0, 0)
 
+// GenericParticleMake
 static void decomp_00303308(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -10697,12 +10997,14 @@ static void decomp_00303308(void) {
 }
 DECOMP_PORT(00303308, 0)
 
+// ParticleDebugMenuHasChanged
 static void decomp_00303368(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x8C));
 }
 DECOMP_PORT(00303368, 0)
 
+// ParticleDebugMenuClearChanged
 static void decomp_00303370(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -10711,6 +11013,7 @@ static void decomp_00303370(void) {
 }
 DECOMP_PORT(00303370, 0)
 
+// ParticleDebugMenuMarkChanged
 static void decomp_00303378(void) {
     const int32_t self = arg(0);
     i32(self + 0x8C) = 1;
@@ -10718,12 +11021,14 @@ static void decomp_00303378(void) {
 }
 DECOMP_PORT(00303378, 0)
 
+// ParticleDebugMenuGetTitle
 static void decomp_00303388(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x88) + 4);
 }
 DECOMP_PORT(00303388, 0)
 
+// GenericParticlesGetType
 static void decomp_00303398(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10732,12 +11037,14 @@ static void decomp_00303398(void) {
 }
 DECOMP_PORT(00303398, 0)
 
+// GenericParticlesGetGenericKind
 static void decomp_003033C0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x38));
 }
 DECOMP_PORT(003033C0, 0)
 
+// GenericParticlesGetCount
 static void decomp_003033C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10746,12 +11053,14 @@ static void decomp_003033C8(void) {
 }
 DECOMP_PORT(003033C8, 0)
 
+// HeapBlockData
 static void decomp_003033F0(void) {
     const int32_t self = arg(0);
     return ret(self + 4);
 }
 DECOMP_PORT(003033F0, 0)
 
+// GenericParticlesGetSettings
 static void decomp_003033F8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10760,6 +11069,7 @@ static void decomp_003033F8(void) {
 }
 DECOMP_PORT(003033F8, 0)
 
+// GenericParticlesEmitSoon
 static void decomp_00303420(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10768,6 +11078,7 @@ static void decomp_00303420(void) {
 }
 DECOMP_PORT(00303420, 0)
 
+// GenericParticlesEmit
 static void decomp_00303448(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10777,6 +11088,7 @@ static void decomp_00303448(void) {
 }
 DECOMP_PORT(00303448, 0)
 
+// GenericParticlesStep
 static void decomp_00303478(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10785,6 +11097,7 @@ static void decomp_00303478(void) {
 }
 DECOMP_PORT(00303478, 0)
 
+// GenericParticlesDraw
 static void decomp_003034A0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10793,6 +11106,7 @@ static void decomp_003034A0(void) {
 }
 DECOMP_PORT(003034A0, 0)
 
+// GenericParticlesClear
 static void decomp_003034C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -10801,12 +11115,14 @@ static void decomp_003034C8(void) {
 }
 DECOMP_PORT(003034C8, 0)
 
+// ParticleSettingsFreeTexture
 static void decomp_003034F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003034F0, 0)
 
+// ParticleSystemDestroy
 static void decomp_003034F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10816,6 +11132,7 @@ static void decomp_003034F8(void) {
 }
 DECOMP_PORT(003034F8, 0)
 
+// DebugMenuDestroy
 static void decomp_00303520(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10825,6 +11142,7 @@ static void decomp_00303520(void) {
 }
 DECOMP_PORT(00303520, 0)
 
+// DebugMenuSourceDestroy
 static void decomp_00303548(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10834,6 +11152,7 @@ static void decomp_00303548(void) {
 }
 DECOMP_PORT(00303548, 0)
 
+// HeapSplit
 static void decomp_00303570(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10851,6 +11170,7 @@ static void decomp_00303570(void) {
 }
 DECOMP_PORT(00303570, 0)
 
+// HeapJoin
 static void decomp_003035E8(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -10872,6 +11192,7 @@ static void decomp_003035E8(void) {
 }
 DECOMP_PORT(003035E8, 0)
 
+// HeapAreNeighbours
 static void decomp_00303650(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10883,6 +11204,7 @@ static void decomp_00303650(void) {
 }
 DECOMP_PORT(00303650, 0)
 
+// HeapHeaderOf
 static void decomp_00303690(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10890,6 +11212,7 @@ static void decomp_00303690(void) {
 }
 DECOMP_PORT(00303690, 0)
 
+// HeapDataOf
 static void decomp_003036A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10897,6 +11220,7 @@ static void decomp_003036A0(void) {
 }
 DECOMP_PORT(003036A0, 0)
 
+// HeapAlign
 static void decomp_003036B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10905,6 +11229,7 @@ static void decomp_003036B0(void) {
 }
 DECOMP_PORT(003036B0, 0)
 
+// GenericParticleFindByName
 static void decomp_003036C8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -10929,6 +11254,7 @@ static void decomp_003036C8(void) {
 }
 DECOMP_PORT(003036C8, 0)
 
+// KindIsOutside
 static void decomp_00303760(void) {
     const int32_t self = arg(0);
     int32_t v1 = 0;
@@ -10937,6 +11263,7 @@ static void decomp_00303760(void) {
 }
 DECOMP_PORT(00303760, 0)
 
+// HeapBlockInit
 static void decomp_00303788(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

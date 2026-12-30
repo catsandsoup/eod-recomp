@@ -11,6 +11,7 @@ void f_00357350(void), f_003576E0(void), f_003A5E1C(void);
 
 using namespace decomp_lang;
 
+// SwizzleOrder4
 static void decomp_003563C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -84,6 +85,7 @@ L356408:
 }
 DECOMP_PORT(003563C8, 0)
 
+// Swizzle32To4
 static void decomp_00356558(void) {
     Frame frame(0x2B0);
     const int32_t self = arg(0);
@@ -276,6 +278,7 @@ static void decomp_00356558(void) {
 }
 DECOMP_PORT(00356558, 0)
 
+// Swizzle32To8
 static void decomp_00356BF8(void) {
     Frame frame(0x2B0);
     const int32_t self = arg(0);
@@ -576,6 +579,7 @@ L3572F0:
 }
 DECOMP_PORT(00356BF8, 0)
 
+// SwizzlePicture4
 static void decomp_00357350(void) {
     Frame frame(0x40D0);
     const int32_t self = arg(0);
@@ -750,6 +754,7 @@ L3575EC:
 }
 DECOMP_PORT(00357350, kDiffNoResult)
 
+// SwizzlePicture8
 static void decomp_003576E0(void) {
     Frame frame(0x40D0);
     const int32_t self = arg(0);
@@ -922,12 +927,14 @@ L357974:
 }
 DECOMP_PORT(003576E0, kDiffNoResult)
 
+// MeshStripsStaticInit
 static void decomp_00357A68(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x357A7C, 0x4D2D60));
 }
 DECOMP_PORT(00357A68, 0)
 
+// SwizzleOrder8
 static void decomp_00357A88(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -962,6 +969,7 @@ static void decomp_00357A88(void) {
 }
 DECOMP_PORT(00357A88, 0)
 
+// SwizzlePicture
 static void decomp_00357B58(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);

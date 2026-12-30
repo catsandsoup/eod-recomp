@@ -6,6 +6,7 @@
 // Called by: loading_screen, menu_extras, career_run, menu_movies, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00109AD0(void), f_00109BA8(void), f_00109C80(void), f_001111E8(void), f_00119290(void), f_0011F4A8(void), f_00125298(void);
@@ -23,6 +24,7 @@ void f_003A3BC8(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_0
 
 using namespace decomp_lang;
 
+// LoadingTrackTexts
 static void decomp_002C2738(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -38,12 +40,14 @@ static void decomp_002C2738(void) {
 }
 DECOMP_PORT(002C2738, kDiffNoResult)
 
+// LoadingScreenBegin
 static void decomp_002C27C8(void) {
     f32(0x4A8400) = -1.0f;
     return tail(f_0011F4A8);
 }
 DECOMP_PORT(002C27C8, kDiffNoResult)
 
+// LoadingHintForEve
 static void decomp_002C27E0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -64,6 +68,7 @@ static void decomp_002C27E0(void) {
 }
 DECOMP_PORT(002C27E0, kDiffNoResult)
 
+// LoadingHintForRace
 static void decomp_002C2898(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -74,6 +79,7 @@ static void decomp_002C2898(void) {
 }
 DECOMP_PORT(002C2898, kDiffNoResult)
 
+// LoadingHintPick
 static void decomp_002C28F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -82,6 +88,7 @@ static void decomp_002C28F0(void) {
 }
 DECOMP_PORT(002C28F0, kDiffNoResult)
 
+// UnlocksStaticInit
 static void decomp_002C2940(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C2954, 0x4A83F8);
@@ -95,6 +102,7 @@ static void decomp_002C2940(void) {
 }
 DECOMP_PORT(002C2940, 0)
 
+// LoadingStepIn
 static void decomp_002C2990(void) {
     Frame frame(0x30);
     call(f_00271490, 0x2C29A8, 1);
@@ -108,6 +116,7 @@ static void decomp_002C2990(void) {
 }
 DECOMP_PORT(002C2990, 0)
 
+// LoadingStepInOrOut
 static void decomp_002C2A08(void) {
     Frame frame(0x30);
     if (i32(0x4A8404) == 0) {
@@ -125,6 +134,7 @@ static void decomp_002C2A08(void) {
 }
 DECOMP_PORT(002C2A08, 0)
 
+// LoadingStepKiosk
 static void decomp_002C2AA0(void) {
     Frame frame(0x30);
     f32(frame.sp) = -1.0f;
@@ -137,6 +147,7 @@ static void decomp_002C2AA0(void) {
 }
 DECOMP_PORT(002C2AA0, 0)
 
+// LoadingIsStillMoving
 static void decomp_002C2B10(void) {
     Frame frame(0x10);
     Num r5 = call_f(f_0029E6E0, 0x2C2B20);
@@ -151,6 +162,7 @@ static void decomp_002C2B10(void) {
 }
 DECOMP_PORT(002C2B10, kDiffFloatRet)
 
+// UnlockCaptionDraw
 static void decomp_002C2B68(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -162,6 +174,7 @@ static void decomp_002C2B68(void) {
 }
 DECOMP_PORT(002C2B68, 0)
 
+// UnlockCaptionOpen
 static void decomp_002C2C40(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -172,6 +185,7 @@ static void decomp_002C2C40(void) {
 }
 DECOMP_PORT(002C2C40, kDiffFloatRet)
 
+// UnlockCaptionDestroy
 static void decomp_002C2C90(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -184,111 +198,130 @@ static void decomp_002C2C90(void) {
 }
 DECOMP_PORT(002C2C90, 0)
 
+// UnlocksUnusedZero1
 static void decomp_002C2CE8(void) {
     return ret(0);
 }
 DECOMP_PORT(002C2CE8, 0)
 
+// UnlocksUnusedZero2
 static void decomp_002C2CF0(void) {
     return ret(0);
 }
 DECOMP_PORT(002C2CF0, 0)
 
+// UnlocksUnusedZero3
 static void decomp_002C2CF8(void) {
     return ret(0);
 }
 DECOMP_PORT(002C2CF8, 0)
 
+// UnlocksUnusedNothing1
 static void decomp_002C2D00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D00, 0)
 
+// UnlocksUnusedNothing2
 static void decomp_002C2D08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D08, 0)
 
+// UnlocksUnusedNothing3
 static void decomp_002C2D10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D10, 0)
 
+// UnlocksUnusedNothing4
 static void decomp_002C2D18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D18, 0)
 
+// UnlocksUnusedNothing5
 static void decomp_002C2D20(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D20, 0)
 
+// UnlocksUnusedNothing6
 static void decomp_002C2D28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D28, 0)
 
+// UnlocksUnusedNothing7
 static void decomp_002C2D30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D30, 0)
 
+// UnlocksUnusedNothing8
 static void decomp_002C2D38(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D38, 0)
 
+// UnlocksUnusedNothing9
 static void decomp_002C2D40(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D40, 0)
 
+// UnlocksUnusedNothing10
 static void decomp_002C2D48(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D48, 0)
 
+// UnlocksUnusedNothing11
 static void decomp_002C2D50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D50, 0)
 
+// UnlocksUnusedNothing12
 static void decomp_002C2D58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D58, 0)
 
+// UnlocksUnusedRedraw1
 static void decomp_002C2D60(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002C2D60, 0)
 
+// UnlocksUnusedNothing13
 static void decomp_002C2D68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D68, 0)
 
+// UnlocksUnusedNothing14
 static void decomp_002C2D70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2D70, 0)
 
+// PageInit17
 static void decomp_002C2D78(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -298,6 +331,7 @@ static void decomp_002C2D78(void) {
 }
 DECOMP_PORT(002C2D78, 0)
 
+// ClearColourSetFloats
 static void decomp_002C2DA0(void) {
     Frame frame(0x50);
     const Num x0 = arg_f(0);
@@ -310,18 +344,21 @@ static void decomp_002C2DA0(void) {
 }
 DECOMP_PORT(002C2DA0, kDiffNoResult)
 
+// UnlocksUnusedNothing15
 static void decomp_002C2E28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2E28, 0)
 
+// UnlocksUnusedNothing16
 static void decomp_002C2E30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C2E30, 0)
 
+// FeatsMenuUpdateTexts
 static void decomp_002C2E38(void) {
     Frame frame(0x60);
     int32_t v47;
@@ -341,6 +378,7 @@ static void decomp_002C2E38(void) {
 }
 DECOMP_PORT(002C2E38, kDiffNoResult)
 
+// FeatsMenuToggle
 static void decomp_002C2F30(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -394,6 +432,7 @@ L2C3054:
 }
 DECOMP_PORT(002C2F30, 0)
 
+// UnlocksMenuLoop
 static void decomp_002C3088(void) {
     Frame frame(0x230);
     int32_t v49;
@@ -486,6 +525,7 @@ static void decomp_002C3088(void) {
 }
 DECOMP_PORT(002C3088, kDiffNoResult)
 
+// FeatsMenuLoop
 static void decomp_002C3358(void) {
     Frame frame(0x1C0);
     int32_t v128;
@@ -616,6 +656,7 @@ static void decomp_002C3358(void) {
 }
 DECOMP_PORT(002C3358, kDiffNoResult)
 
+// UnlocksStaticInit2
 static void decomp_002C3708(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C371C, 0x4A8428);
@@ -629,6 +670,7 @@ static void decomp_002C3708(void) {
 }
 DECOMP_PORT(002C3708, 0)
 
+// UnlockListPageDraw
 static void decomp_002C3758(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -702,6 +744,7 @@ static void decomp_002C3758(void) {
 }
 DECOMP_PORT(002C3758, 0)
 
+// UnlockListPageUpdate
 static void decomp_002C3B08(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -716,6 +759,7 @@ static void decomp_002C3B08(void) {
 }
 DECOMP_PORT(002C3B08, kDiffFloatRet)
 
+// UnlockListPageKeyDown
 static void decomp_002C3B58(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -742,16 +786,19 @@ static void decomp_002C3B58(void) {
 }
 DECOMP_PORT(002C3B58, 0)
 
+// UnlockListPageClose
 static void decomp_002C3BF0(void) {
     return tail(f_00164318);
 }
 DECOMP_PORT(002C3BF0, 0)
 
+// UnlockListPageOpen
 static void decomp_002C3BF8(void) {
     return tail(f_00164050);
 }
 DECOMP_PORT(002C3BF8, 0)
 
+// UnlockListPageDestroy
 static void decomp_002C3C00(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -765,6 +812,7 @@ static void decomp_002C3C00(void) {
 }
 DECOMP_PORT(002C3C00, 0)
 
+// FeatsMenuSwitches
 static void decomp_002C3C58(void) {
     Frame frame(0x30);
     int32_t v33;
@@ -817,6 +865,7 @@ static void decomp_002C3C58(void) {
 }
 DECOMP_PORT(002C3C58, 0)
 
+// FeatsMenuUnlockAll
 static void decomp_002C3D50(void) {
     Frame frame(0x10);
     call(f_00205218, 0x2C3D60);
@@ -824,6 +873,7 @@ static void decomp_002C3D50(void) {
 }
 DECOMP_PORT(002C3D50, 0)
 
+// FeatsMenuAccept
 static void decomp_002C3D70(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2C3D80);
@@ -831,12 +881,14 @@ static void decomp_002C3D70(void) {
 }
 DECOMP_PORT(002C3D70, 0)
 
+// FeatsMenuToggleShown
 static void decomp_002C3D90(void) {
     Frame frame(0x10);
     return ret(call(f_002C2F30, 0x2C3DA8, i32(0x3D80D0)));
 }
 DECOMP_PORT(002C3D90, 0)
 
+// FeatsMenuMove
 static void decomp_002C3DB8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -852,6 +904,7 @@ static void decomp_002C3DB8(void) {
 }
 DECOMP_PORT(002C3DB8, 0)
 
+// FeatsMenuMessage
 static void decomp_002C3E08(void) {
     Frame frame(0x20);
     int32_t v17;
@@ -870,6 +923,7 @@ static void decomp_002C3E08(void) {
 }
 DECOMP_PORT(002C3E08, 0)
 
+// FeatsMenuTurnOffClash
 static void decomp_002C3E78(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -914,6 +968,7 @@ L2C3F74:
 }
 DECOMP_PORT(002C3E78, 0)
 
+// FeatsMenuTurnOff
 static void decomp_002C3FA0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -930,94 +985,110 @@ static void decomp_002C3FA0(void) {
 }
 DECOMP_PORT(002C3FA0, 0)
 
+// UnlocksUnusedZero4
 static void decomp_002C4058(void) {
     return ret(0);
 }
 DECOMP_PORT(002C4058, 0)
 
+// UnlocksUnusedZero5
 static void decomp_002C4060(void) {
     return ret(0);
 }
 DECOMP_PORT(002C4060, 0)
 
+// UnlocksUnusedNothing17
 static void decomp_002C4068(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4068, 0)
 
+// UnlocksUnusedNothing18
 static void decomp_002C4070(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4070, 0)
 
+// UnlocksUnusedNothing19
 static void decomp_002C4078(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4078, 0)
 
+// UnlocksUnusedNothing20
 static void decomp_002C4080(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4080, 0)
 
+// UnlocksUnusedNothing21
 static void decomp_002C4088(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4088, 0)
 
+// UnlocksUnusedNothing22
 static void decomp_002C4090(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4090, 0)
 
+// UnlocksUnusedNothing23
 static void decomp_002C4098(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4098, 0)
 
+// UnlocksUnusedNothing24
 static void decomp_002C40A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C40A0, 0)
 
+// UnlocksUnusedNothing25
 static void decomp_002C40A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C40A8, 0)
 
+// UnlocksUnusedNothing26
 static void decomp_002C40B0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C40B0, 0)
 
+// UnlocksUnusedNothing27
 static void decomp_002C40B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C40B8, 0)
 
+// UnlocksUnusedRedraw2
 static void decomp_002C40C0(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002C40C0, 0)
 
+// UnlocksUnusedNothing28
 static void decomp_002C40C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C40C8, 0)
 
+// PageInit18
 static void decomp_002C40D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1027,56 +1098,66 @@ static void decomp_002C40D0(void) {
 }
 DECOMP_PORT(002C40D0, 0)
 
+// UnlocksUnusedZero6
 static void decomp_002C40F8(void) {
     return ret(0);
 }
 DECOMP_PORT(002C40F8, 0)
 
+// UnlocksUnusedNothing29
 static void decomp_002C4100(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4100, 0)
 
+// UnlocksUnusedNothing30
 static void decomp_002C4108(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4108, 0)
 
+// UnlocksUnusedNothing31
 static void decomp_002C4110(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4110, 0)
 
+// UnlocksUnusedNothing32
 static void decomp_002C4118(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002C4118, 0)
 
+// SaveDialogUse
 static void decomp_002C4120(void) {
     return tail(f_0033A400, 0x4A8430);
 }
 DECOMP_PORT(002C4120, kDiffNoResult)
 
+// SaveDialogUseNone
 static void decomp_002C4130(void) {
     return tail(f_0033A400, 0);
 }
 DECOMP_PORT(002C4130, kDiffNoResult)
 
+// UnlocksUnusedNothing33
 static void decomp_002C4138(void) {
     // reads register 2 on entry: v3
     return;
 }
 DECOMP_PORT(002C4138, 0)
 
+// SaveDialogStaticEnd
 static void decomp_002C4148(void) {
     return tail(f_002C41F0, 0x4A8430, 2);
 }
 DECOMP_PORT(002C4148, 0)
 
+// UnlocksStaticInit3
 static void decomp_002C4158(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2C416C, 0x4A8480);
@@ -1101,6 +1182,7 @@ static void decomp_002C4158(void) {
 }
 DECOMP_PORT(002C4158, 0)
 
+// SaveDialogEndInit
 static void decomp_002C41F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1113,6 +1195,7 @@ static void decomp_002C41F0(void) {
 }
 DECOMP_PORT(002C41F0, 0)
 
+// SaveDialogInit
 static void decomp_002C4258(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1122,6 +1205,7 @@ static void decomp_002C4258(void) {
 }
 DECOMP_PORT(002C4258, 0)
 
+// SaveDialogEndProgress
 static void decomp_002C4280(void) {
     Frame frame(0x180);
     const int32_t self = arg(0);
@@ -1172,7 +1256,7 @@ static void decomp_002C4280(void) {
         v95 = call(f_002C4E20, 0x2C4518, frame.sp, 2);
     } else {
         call(f_0034D5C0, 0x2C42C4);
-        call(f_0034D8A0, 0x2C42E0, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x2C42E0, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x2C42E8, 2);
         call(f_0034F760, 0x2C42F0);
         call(f_00297A88, 0x2C42F8, frame.sp);
@@ -1193,6 +1277,7 @@ static void decomp_002C4280(void) {
 }
 DECOMP_PORT(002C4280, 0)
 
+// SaveDialogEndAsk
 static void decomp_002C4548(void) {
     Frame frame(0x260);
     const int32_t self = arg(0);

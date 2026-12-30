@@ -4,6 +4,7 @@
 // Called by: widgets, credits, widgets_events, drawing_flat.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012F470(void), f_001326F8(void), f_002718F8(void), f_002945D0(void);
@@ -17,6 +18,7 @@ void f_0039BB28(void), f_0039BD68(void), f_003A72D8(void), f_003A7648(void), f_0
 
 using namespace decomp_lang;
 
+// BackdropPieceNew
 static void decomp_00295370(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -93,6 +95,7 @@ static void decomp_00295370(void) {
 }
 DECOMP_PORT(00295370, 0)
 
+// BackdropPieceDelete
 static void decomp_002955B0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -126,6 +129,7 @@ L295610:
 }
 DECOMP_PORT(002955B0, 0)
 
+// BackdropPieceSetView
 static void decomp_00295640(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -215,6 +219,7 @@ static void decomp_00295640(void) {
 }
 DECOMP_PORT(00295640, kDiffNoResult)
 
+// BackdropPieceDraw
 static void decomp_00295A30(void) {
     Frame frame(0x190);
     const int32_t self = arg(0);
@@ -266,6 +271,7 @@ static void decomp_00295A30(void) {
 }
 DECOMP_PORT(00295A30, 0)
 
+// BackdropPieceShake
 static void decomp_00295D30(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -349,6 +355,7 @@ L295E60:
 }
 DECOMP_PORT(00295D30, kDiffNoResult)
 
+// BackdropPieceStep
 static void decomp_00295F78(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -527,6 +534,7 @@ static void decomp_00295F78(void) {
 }
 DECOMP_PORT(00295F78, kDiffFloatRet)
 
+// BackdropPieceUpdate
 static void decomp_00296440(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -536,6 +544,7 @@ static void decomp_00296440(void) {
 }
 DECOMP_PORT(00296440, 0)
 
+// BackdropPieceMoveBack
 static void decomp_00296478(void) {
     const int32_t self = arg(0);
     int32_t v3;
@@ -587,6 +596,7 @@ L2964AC:
 }
 DECOMP_PORT(00296478, 0)
 
+// BackdropPieceMoveForward
 static void decomp_00296508(void) {
     const int32_t self = arg(0);
     int32_t v3;
@@ -643,6 +653,7 @@ L296540:
 }
 DECOMP_PORT(00296508, 0)
 
+// BackdropsStaticInit
 static void decomp_002965C0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2965D4, 0x4A7DF8);
@@ -656,6 +667,7 @@ static void decomp_002965C0(void) {
 }
 DECOMP_PORT(002965C0, 0)
 
+// BackdropPieceCount
 static void decomp_00296610(void) {
     int32_t v1 = i32(0x3D742C);
     int32_t i = 0;
@@ -670,6 +682,7 @@ static void decomp_00296610(void) {
 }
 DECOMP_PORT(00296610, 0)
 
+// BackdropStepAll
 static void decomp_00296648(void) {
     Frame frame(0x30);
     int32_t v8 = result();
@@ -693,6 +706,7 @@ static void decomp_00296648(void) {
 }
 DECOMP_PORT(00296648, 0)
 
+// BackdropPieceSetSpeed
 static void decomp_002966B0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -706,6 +720,7 @@ static void decomp_002966B0(void) {
 }
 DECOMP_PORT(002966B0, 0)
 
+// BackdropPieceSetShake
 static void decomp_002966C0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -717,6 +732,7 @@ static void decomp_002966C0(void) {
 }
 DECOMP_PORT(002966C0, 0)
 
+// BackdropPieceSetB0
 static void decomp_002966D0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -728,6 +744,7 @@ static void decomp_002966D0(void) {
 }
 DECOMP_PORT(002966D0, 0)
 
+// BackdropPieceSetA4
 static void decomp_002966E0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -737,6 +754,7 @@ static void decomp_002966E0(void) {
 }
 DECOMP_PORT(002966E0, 0)
 
+// BackdropPieceSet9C
 static void decomp_002966E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -748,6 +766,7 @@ static void decomp_002966E8(void) {
 }
 DECOMP_PORT(002966E8, 0)
 
+// BackdropPieceSetMiddle
 static void decomp_002966F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -759,6 +778,7 @@ static void decomp_002966F8(void) {
 }
 DECOMP_PORT(002966F8, 0)
 
+// BackdropPieceSetColour
 static void decomp_00296720(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -768,6 +788,7 @@ static void decomp_00296720(void) {
 }
 DECOMP_PORT(00296720, 0)
 
+// BackdropPieceSetBlend
 static void decomp_00296728(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -777,6 +798,7 @@ static void decomp_00296728(void) {
 }
 DECOMP_PORT(00296728, 0)
 
+// BackdropPieceInit
 static void decomp_00296730(void) {
     const int32_t self = arg(0);
     i32(self + 4) = 0;
@@ -800,6 +822,7 @@ static void decomp_00296730(void) {
 }
 DECOMP_PORT(00296730, kDiffNoResult)
 
+// BackdropDrawAll
 static void decomp_00296790(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
@@ -815,6 +838,7 @@ static void decomp_00296790(void) {
 }
 DECOMP_PORT(00296790, 0)
 
+// BackdropPieceFind
 static void decomp_002967D0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x3D742C);
@@ -831,6 +855,7 @@ static void decomp_002967D0(void) {
 }
 DECOMP_PORT(002967D0, 0)
 
+// BackdropFreeAll
 static void decomp_00296808(void) {
     Frame frame(0x30);
     int32_t v5 = call(f_00296610, 0x29681C);
@@ -847,6 +872,7 @@ static void decomp_00296808(void) {
 }
 DECOMP_PORT(00296808, kDiffNoResult)
 
+// BackdropBegin
 static void decomp_00296868(void) {
     Frame frame(0x10);
     if (i32(0x3D742C) != 0) call(f_00331DF0, 0x296888, 0x413660 /* "gBack system started twice.  Next time just call gBackBegin " */);
@@ -855,6 +881,7 @@ static void decomp_00296868(void) {
 }
 DECOMP_PORT(00296868, kDiffNoResult)
 
+// UiSystemEnd
 static void decomp_002968A8(void) {
     Frame frame(0x10);
     call(f_00294798, 0x2968B8);
@@ -867,6 +894,7 @@ static void decomp_002968A8(void) {
 }
 DECOMP_PORT(002968A8, kDiffNoResult)
 
+// DrawTexturedSkewed
 static void decomp_002968F0(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -985,10 +1013,11 @@ static void decomp_002968F0(void) {
 }
 DECOMP_PORT(002968F0, kDiffNoResult)
 
+// FlatSceneBegin
 static void decomp_00296D28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0034D8A0, 0x296D54, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+    call(f_0034D8A0, 0x296D54, 0, 0, view::screen_width(), view::screen_height());
     call(f_0034D988, 0x296D5C, 3);
     call(f_0034D5C0, 0x296D64);
     call(f_0034D7D0, 0x296D6C, self);
@@ -996,6 +1025,7 @@ static void decomp_00296D28(void) {
 }
 DECOMP_PORT(00296D28, kDiffNoResult)
 
+// FlatSceneEnd
 static void decomp_00296D98(void) {
     Frame frame(0x10);
     call(f_0034FC78, 0x296DA8);
@@ -1003,6 +1033,7 @@ static void decomp_00296D98(void) {
 }
 DECOMP_PORT(00296D98, kDiffNoResult)
 
+// DrawCrossAt
 static void decomp_00296DB8(void) {
     Frame frame(0x1B0);
     const Num x0 = arg_f(0);

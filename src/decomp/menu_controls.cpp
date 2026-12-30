@@ -24,6 +24,7 @@ void f_003A5FD0(void), f_003A7068(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// PadSettingsRead
 static void decomp_002A8FB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -39,6 +40,7 @@ static void decomp_002A8FB0(void) {
 }
 DECOMP_PORT(002A8FB0, kDiffNoResult)
 
+// PadSettingsWrite
 static void decomp_002A9080(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -53,6 +55,7 @@ static void decomp_002A9080(void) {
 }
 DECOMP_PORT(002A9080, kDiffNoResult)
 
+// MenuDoDrivingControls
 static void decomp_002A9148(void) {
     Frame frame(0x7B0);
     const int32_t self = arg(0);
@@ -245,6 +248,7 @@ static void decomp_002A9148(void) {
 }
 DECOMP_PORT(002A9148, kDiffNoResult)
 
+// MenuDoDrivingControlsOptions
 static void decomp_002A9890(void) {
     Frame frame(0x30);
     const int32_t b = arg(1);
@@ -265,6 +269,7 @@ static void decomp_002A9890(void) {
 }
 DECOMP_PORT(002A9890, kDiffNoResult)
 
+// MenuDoDrivingControlsRace
 static void decomp_002A9928(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -284,6 +289,7 @@ static void decomp_002A9928(void) {
 }
 DECOMP_PORT(002A9928, kDiffNoResult)
 
+// MenuDoControlUnits
 static void decomp_002A99B0(void) {
     Frame frame(0x6A0);
     const int32_t self = arg(0);
@@ -594,6 +600,7 @@ static void decomp_002A99B0(void) {
 }
 DECOMP_PORT(002A99B0, kDiffNoResult)
 
+// ControlsEveryFrame
 static void decomp_002AA3B8(void) {
     Frame frame(0x10);
     if (i32(0x3D7544) == 0) call(f_00271420, 0x2AA3D4, 0x1F);
@@ -601,12 +608,14 @@ static void decomp_002AA3B8(void) {
 }
 DECOMP_PORT(002AA3B8, 0)
 
+// ControlsHideWarning
 static void decomp_002AA3E8(void) {
     if (i32(0x3D7544) != 0) return ret(0x3D0000);
     return tail(f_00271420, 0x1F);
 }
 DECOMP_PORT(002AA3E8, 0)
 
+// ControlsUseProfile
 static void decomp_002AA408(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -620,12 +629,14 @@ static void decomp_002AA408(void) {
 }
 DECOMP_PORT(002AA408, kDiffNoResult)
 
+// ControlsSetAirlift
 static void decomp_002AA478(void) {
     const int32_t self = arg(0);
     return tail(f_00137568, self, 0x415D30 /* "airlift" */, 0x415D38 /* "Button 10" */);
 }
 DECOMP_PORT(002AA478, kDiffNoResult)
 
+// ControlsWriteLayout
 static void decomp_002AA490(void) {
     Frame frame(0x70);
     int32_t v119;
@@ -691,6 +702,7 @@ static void decomp_002AA490(void) {
 }
 DECOMP_PORT(002AA490, kDiffNoResult)
 
+// MenuControlsStaticInit
 static void decomp_002AA970(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2AA984, 0x4A8178);
@@ -704,6 +716,7 @@ static void decomp_002AA970(void) {
 }
 DECOMP_PORT(002AA970, 0)
 
+// ControlsForget
 static void decomp_002AA9C0(void) {
     i32(0x4A8190) = 0;
     i32(0x3D7534) = 0x13;
@@ -711,6 +724,7 @@ static void decomp_002AA9C0(void) {
 }
 DECOMP_PORT(002AA9C0, kDiffNoResult)
 
+// PlayersPutPadsBack
 static void decomp_002AA9D8(void) {
     Frame frame(0x40);
     int32_t i = 0;
@@ -730,6 +744,7 @@ static void decomp_002AA9D8(void) {
 }
 DECOMP_PORT(002AA9D8, kDiffNoResult)
 
+// PlayersKeepPads
 static void decomp_002AAA58(void) {
     Frame frame(0x40);
     int32_t i = 0;
@@ -749,18 +764,21 @@ static void decomp_002AAA58(void) {
 }
 DECOMP_PORT(002AAA58, kDiffNoResult)
 
+// ControlsNothing1
 static void decomp_002AAAC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AAAC8, 0)
 
+// ControlsNothing2
 static void decomp_002AAAD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AAAD0, 0)
 
+// ControlsWriteAllProfiles
 static void decomp_002AAAD8(void) {
     Frame frame(0x60);
     call(f_0013D3A0, 0x2AAAF4);
@@ -784,6 +802,7 @@ static void decomp_002AAAD8(void) {
 }
 DECOMP_PORT(002AAAD8, kDiffNoResult)
 
+// ControlsFadeIn
 static void decomp_002AAB70(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2AAB80);
@@ -791,6 +810,7 @@ static void decomp_002AAB70(void) {
 }
 DECOMP_PORT(002AAB70, 0)
 
+// MenuDoUnitsInOptions
 static void decomp_002AAB90(void) {
     Frame frame(0x20);
     i32(0x3D7544) = 1;
@@ -801,6 +821,7 @@ static void decomp_002AAB90(void) {
 }
 DECOMP_PORT(002AAB90, 0)
 
+// MenuDoUnitsInRace
 static void decomp_002AABD8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -811,6 +832,7 @@ static void decomp_002AABD8(void) {
 }
 DECOMP_PORT(002AABD8, kDiffNoResult)
 
+// UnitsEveryFrame
 static void decomp_002AAC10(void) {
     Frame frame(0x10);
     if (call(f_00271878, 0x2AAC20) != 4) {

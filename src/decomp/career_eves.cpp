@@ -22,6 +22,7 @@ void f_0036A2A0(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_0
 
 using namespace decomp_lang;
 
+// CareerEvesLoad
 static void decomp_002E4560(void) {
     Frame frame(0xD0);
     int32_t v70;
@@ -84,6 +85,7 @@ static void decomp_002E4560(void) {
 }
 DECOMP_PORT(002E4560, kDiffNoResult)
 
+// CareerRankListLoad
 static void decomp_002E4800(void) {
     Frame frame(0x370);
     int32_t v95;
@@ -171,6 +173,7 @@ static void decomp_002E4800(void) {
 }
 DECOMP_PORT(002E4800, kDiffNoResult)
 
+// CareerRankMoviesLoad
 static void decomp_002E4A58(void) {
     Frame frame(0xA0);
     int32_t v6 = 0;
@@ -212,6 +215,7 @@ static void decomp_002E4A58(void) {
 }
 DECOMP_PORT(002E4A58, kDiffNoResult)
 
+// CareerRankListInsert
 static void decomp_002E4C00(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -239,6 +243,7 @@ static void decomp_002E4C00(void) {
 }
 DECOMP_PORT(002E4C00, kDiffNoResult)
 
+// CareerRankListCheckNames
 static void decomp_002E4CA8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -300,6 +305,7 @@ L2E4CF0:
 }
 DECOMP_PORT(002E4CA8, kDiffNoResult)
 
+// CareerEvesCheckOverlap
 static void decomp_002E4DF0(void) {
     Frame frame(0x140);
     int32_t v23;
@@ -360,12 +366,14 @@ static void decomp_002E4DF0(void) {
 }
 DECOMP_PORT(002E4DF0, kDiffNoResult)
 
+// CareerEvesStaticInit
 static void decomp_002E4F40(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E4F54, 0x4AB148));
 }
 DECOMP_PORT(002E4F40, 0)
 
+// CareerRankListMerge
 static void decomp_002E4F60(void) {
     Frame frame(0x70);
     int32_t v44 = result();
@@ -393,11 +401,13 @@ static void decomp_002E4F60(void) {
 }
 DECOMP_PORT(002E4F60, kDiffNoResult)
 
+// CareerWasWon
 static void decomp_002E5038(void) {
     return ret(i32(0x3D93E0));
 }
 DECOMP_PORT(002E5038, 0)
 
+// CareerTakeNews
 static void decomp_002E5048(void) {
     int32_t v1 = i32(0x4AE4C0);
     i32(0x4AE4C0) = 0;
@@ -405,6 +415,7 @@ static void decomp_002E5048(void) {
 }
 DECOMP_PORT(002E5048, 0)
 
+// CareerSetNews
 static void decomp_002E5058(void) {
     const int32_t self = arg(0);
     i32(0x4AE4C0) = self;
@@ -412,12 +423,14 @@ static void decomp_002E5058(void) {
 }
 DECOMP_PORT(002E5058, 0)
 
+// CareerForgetOldRank
 static void decomp_002E5068(void) {
     i32(0x4AE4BC) = -1;
     return ret(-1);
 }
 DECOMP_PORT(002E5068, kDiffNoResult)
 
+// CareerSetOldRank
 static void decomp_002E5078(void) {
     const int32_t self = arg(0);
     i32(0x4AE4BC) = self;
@@ -425,21 +438,25 @@ static void decomp_002E5078(void) {
 }
 DECOMP_PORT(002E5078, kDiffNoResult)
 
+// CareerOldRank
 static void decomp_002E5088(void) {
     return ret(i32(0x4AE4BC));
 }
 DECOMP_PORT(002E5088, 0)
 
+// CareerHasOldRank
 static void decomp_002E5098(void) {
     return ret(~i32(0x4AE4BC) != 0);
 }
 DECOMP_PORT(002E5098, 0)
 
+// CareerAsksName
 static void decomp_002E50B0(void) {
     return ret(i32(0x3D93DC));
 }
 DECOMP_PORT(002E50B0, 0)
 
+// CareerSetAsksName
 static void decomp_002E50C0(void) {
     const int32_t self = arg(0);
     i32(0x3D93DC) = self;
@@ -447,6 +464,7 @@ static void decomp_002E50C0(void) {
 }
 DECOMP_PORT(002E50C0, kDiffNoResult)
 
+// CareerMovieOfRank
 static void decomp_002E50D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -455,11 +473,13 @@ static void decomp_002E50D0(void) {
 }
 DECOMP_PORT(002E50D0, 0)
 
+// CareerPurseMultiplier
 static void decomp_002E5118(void) {
     return ret_f(f32(0x4AE4B8), 0x4B0000);
 }
 DECOMP_PORT(002E5118, kDiffFloatRet | kDiffNoResult)
 
+// CareerRankOfName
 static void decomp_002E5128(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -494,22 +514,26 @@ static void decomp_002E5128(void) {
 }
 DECOMP_PORT(002E5128, 0)
 
+// CareerNameOfRank
 static void decomp_002E51E0(void) {
     const int32_t self = arg(0);
     return ret(self * 0x40 + 0x4AB338);
 }
 DECOMP_PORT(002E51E0, 0)
 
+// CareerLastRank
 static void decomp_002E51F8(void) {
     return ret(0x63);
 }
 DECOMP_PORT(002E51F8, 0)
 
+// CareerEveCount
 static void decomp_002E5238(void) {
     return ret(i32(0x4AB150));
 }
 DECOMP_PORT(002E5238, 0)
 
+// CareerEveInfo
 static void decomp_002E5248(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -529,18 +553,21 @@ static void decomp_002E5248(void) {
 }
 DECOMP_PORT(002E5248, 0)
 
+// CareerEveAt
 static void decomp_002E52B8(void) {
     const int32_t self = arg(0);
     return ret(self * 0xC + 0x4AB158);
 }
 DECOMP_PORT(002E52B8, 0)
 
+// CareerEvesEnd
 static void decomp_002E52D0(void) {
     i32(0x3D93E4) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E52D0, kDiffNoResult)
 
+// CareerEvesBegin
 static void decomp_002E52E0(void) {
     Frame frame(0x10);
     i32(0x3D93E4) = 1;
@@ -553,6 +580,7 @@ static void decomp_002E52E0(void) {
 }
 DECOMP_PORT(002E52E0, kDiffNoResult)
 
+// MaltshopPickRivals
 static void decomp_002E5328(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -699,6 +727,7 @@ L2E5524:
 }
 DECOMP_PORT(002E5328, kDiffNoResult)
 
+// CareerChallengeResults
 static void decomp_002E55B0(void) {
     Frame frame(0xD60);
     int32_t v18;
@@ -922,6 +951,7 @@ L2E5ACC:
 }
 DECOMP_PORT_INSIDE(002E5758, 0)
 
+// MaltshopCheckRivals
 static void decomp_002E5B08(void) {
     Frame frame(0xA0);
     int32_t v60 = result();
@@ -982,6 +1012,7 @@ L2E5BBC:
 }
 DECOMP_PORT(002E5B08, kDiffNoResult)
 
+// CareerChallengeStart
 static void decomp_002E5C48(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -1046,6 +1077,7 @@ static void decomp_002E5C48(void) {
 }
 DECOMP_PORT(002E5C48, kDiffNoResult)
 
+// CareerChallengeGrid
 static void decomp_002E5E18(void) {
     Frame frame(0x1B0);
     const int32_t self = arg(0);

@@ -21,6 +21,7 @@ void f_00394290(void), f_0039B570(void), f_003A5FD0(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// DriverNameScreen
 static void decomp_00385F80(void) {
     Frame frame(0x220);
     call(f_002E6508, 0x385FA0);
@@ -102,6 +103,7 @@ static void decomp_00385F80(void) {
 }
 DECOMP_PORT(00385F80, kDiffNoResult)
 
+// TownPlacesStaticInit
 static void decomp_00386230(void) {
     Frame frame(0x10);
     call(f_00119290, 0x386244, 0x4DDEA8);
@@ -115,6 +117,7 @@ static void decomp_00386230(void) {
 }
 DECOMP_PORT(00386230, 0)
 
+// CareerAskDriverName
 static void decomp_00386280(void) {
     Frame frame(0x10);
     call(f_00385F80, 0x386290);
@@ -122,6 +125,7 @@ static void decomp_00386280(void) {
 }
 DECOMP_PORT(00386280, kDiffNoResult)
 
+// SlidingDriverNameUpdate
 static void decomp_003862A0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -192,6 +196,7 @@ static void decomp_003862A0(void) {
 }
 DECOMP_PORT(003862A0, 0)
 
+// SlidingDriverNameOpen
 static void decomp_003864A0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -213,6 +218,7 @@ static void decomp_003864A0(void) {
 }
 DECOMP_PORT(003864A0, kDiffFloatRet)
 
+// SlidingDriverNameDestroy
 static void decomp_00386560(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -224,6 +230,7 @@ static void decomp_00386560(void) {
 }
 DECOMP_PORT(00386560, 0)
 
+// DriverNamePageNext
 static void decomp_003865B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -235,6 +242,7 @@ static void decomp_003865B8(void) {
 }
 DECOMP_PORT(003865B8, 0)
 
+// DriverNamePagePrevious
 static void decomp_003865F8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x18);
@@ -244,6 +252,7 @@ static void decomp_003865F8(void) {
 }
 DECOMP_PORT(003865F8, 0)
 
+// DriverNamePageName
 static void decomp_00386618(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -251,6 +260,7 @@ static void decomp_00386618(void) {
 }
 DECOMP_PORT(00386618, 0)
 
+// DriverNamePageDraw
 static void decomp_00386638(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -266,6 +276,7 @@ static void decomp_00386638(void) {
 }
 DECOMP_PORT(00386638, 0)
 
+// DriverNamePageUpdate
 static void decomp_00386730(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -280,6 +291,7 @@ static void decomp_00386730(void) {
 }
 DECOMP_PORT(00386730, kDiffFloatRet)
 
+// DriverNamePageKeyDown
 static void decomp_00386790(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -300,6 +312,7 @@ static void decomp_00386790(void) {
 }
 DECOMP_PORT(00386790, 0)
 
+// DriverNamePageDestroy
 static void decomp_00386810(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -310,6 +323,7 @@ static void decomp_00386810(void) {
 }
 DECOMP_PORT(00386810, 0)
 
+// RedBarDraw
 static void decomp_00386858(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -321,6 +335,7 @@ static void decomp_00386858(void) {
 }
 DECOMP_PORT(00386858, 0)
 
+// RedBarDestroy
 static void decomp_003868D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -329,6 +344,7 @@ static void decomp_003868D0(void) {
 }
 DECOMP_PORT(003868D0, 0)
 
+// MotionTimerIsDone3
 static void decomp_003868E8(void) {
     const int32_t self = arg(0);
     int32_t v5 = 1;
@@ -337,6 +353,7 @@ static void decomp_003868E8(void) {
 }
 DECOMP_PORT(003868E8, kDiffFloatRet)
 
+// MotionTimerSquare3
 static void decomp_00386918(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v6
@@ -345,6 +362,7 @@ static void decomp_00386918(void) {
 }
 DECOMP_PORT(00386918, kDiffFloatRet)
 
+// MotionTimerStep3
 static void decomp_00386938(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -359,6 +377,7 @@ static void decomp_00386938(void) {
 }
 DECOMP_PORT(00386938, kDiffFloatRet)
 
+// MotionTimerRestart3
 static void decomp_00386970(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -367,6 +386,7 @@ static void decomp_00386970(void) {
 }
 DECOMP_PORT(00386970, 0)
 
+// MotionTimerFinish3
 static void decomp_00386978(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v4
@@ -375,6 +395,7 @@ static void decomp_00386978(void) {
 }
 DECOMP_PORT(00386978, kDiffFloatRet)
 
+// MotionTimerInit3
 static void decomp_00386990(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -384,6 +405,7 @@ static void decomp_00386990(void) {
 }
 DECOMP_PORT(00386990, kDiffFloatRet)
 
+// GroupVisiblePageStep3
 static void decomp_003869B0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -439,6 +461,7 @@ static void decomp_003869B0(void) {
 }
 DECOMP_PORT(003869B0, 0)
 
+// GroupVisiblePageOff3
 static void decomp_00386B20(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -447,6 +470,7 @@ static void decomp_00386B20(void) {
 }
 DECOMP_PORT(00386B20, 0)
 
+// GroupVisiblePageOn3
 static void decomp_00386B28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -457,6 +481,7 @@ static void decomp_00386B28(void) {
 }
 DECOMP_PORT(00386B28, 0)
 
+// SlidingGroupInit3
 static void decomp_00386B58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -471,123 +496,144 @@ static void decomp_00386B58(void) {
 }
 DECOMP_PORT(00386B58, 0)
 
+// TownPlacesUnusedZero1
 static void decomp_00386B88(void) {
     return ret(0);
 }
 DECOMP_PORT(00386B88, 0)
 
+// TownPlacesUnusedZero2
 static void decomp_00386B90(void) {
     return ret(0);
 }
 DECOMP_PORT(00386B90, 0)
 
+// TownPlacesUnusedZero3
 static void decomp_00386B98(void) {
     return ret(0);
 }
 DECOMP_PORT(00386B98, 0)
 
+// TownPlacesUnusedNothing1
 static void decomp_00386BA0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BA0, 0)
 
+// TownPlacesUnusedNothing2
 static void decomp_00386BA8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BA8, 0)
 
+// TownPlacesUnusedNothing3
 static void decomp_00386BB0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BB0, 0)
 
+// TownPlacesUnusedNothing4
 static void decomp_00386BB8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BB8, 0)
 
+// TownPlacesUnusedNothing5
 static void decomp_00386BC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BC0, 0)
 
+// TownPlacesUnusedNothing6
 static void decomp_00386BC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BC8, 0)
 
+// TownPlacesUnusedNothing7
 static void decomp_00386BD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BD0, 0)
 
+// TownPlacesUnusedNothing8
 static void decomp_00386BD8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BD8, 0)
 
+// TownPlacesUnusedNothing9
 static void decomp_00386BE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BE0, 0)
 
+// TownPlacesUnusedNothing10
 static void decomp_00386BE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BE8, 0)
 
+// TownPlacesUnusedNothing11
 static void decomp_00386BF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BF0, 0)
 
+// TownPlacesUnusedNothing12
 static void decomp_00386BF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386BF8, 0)
 
+// TownPlacesUnusedNothing13
 static void decomp_00386C00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386C00, 0)
 
+// TownPlacesUnusedRedraw1
 static void decomp_00386C08(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(00386C08, 0)
 
+// TownPlacesUnusedNothing14
 static void decomp_00386C10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386C10, 0)
 
+// TownPlacesUnusedNothing15
 static void decomp_00386C18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386C18, 0)
 
+// TownPlacesUnusedNothing16
 static void decomp_00386C20(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00386C20, 0)
 
+// PageInit30
 static void decomp_00386C28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -597,6 +643,7 @@ static void decomp_00386C28(void) {
 }
 DECOMP_PORT(00386C28, 0)
 
+// RedBarFraction
 static void decomp_00386C50(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -642,11 +689,13 @@ L386D20:
 }
 DECOMP_PORT(00386C90, kDiffNoResult)
 
+// TeleportDrawBehind
 static void decomp_00386D88(void) {
     return tail(f_0020F168, kKeep, 0);
 }
 DECOMP_PORT(00386D88, 0)
 
+// TeleportHooksOff
 static void decomp_00386D98(void) {
     Frame frame(0x10);
     call(f_0027F8D8, 0x386DA8, 0);
@@ -654,6 +703,7 @@ static void decomp_00386D98(void) {
 }
 DECOMP_PORT(00386D98, kDiffNoResult)
 
+// TeleportShowRows
 static void decomp_00386DB8(void) {
     Frame frame(0x10);
     if (call(f_002E27F8, 0x386DC8, 0) == 0) return tail(frame, f_00271420, 1);
@@ -661,6 +711,7 @@ static void decomp_00386DB8(void) {
 }
 DECOMP_PORT(00386DB8, 0)
 
+// TeleportScreen
 static void decomp_00386DE8(void) {
     Frame frame(0x1D0);
     call(f_00275420, 0x386E10, frame.sp, 0x3E6600, 2, 0);
@@ -746,6 +797,7 @@ static void decomp_00386DE8(void) {
 }
 DECOMP_PORT(00386DE8, 0)
 
+// TeleportDriveScreen
 static void decomp_00387080(void) {
     Frame frame(0x120);
     call(f_00275420, 0x3870A4, frame.sp, 0x3E6600, 2, 1);
@@ -786,6 +838,7 @@ static void decomp_00387080(void) {
 }
 DECOMP_PORT(00387080, 0)
 
+// TownPlacesStaticInit2
 static void decomp_003871E8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3871FC, 0x4DDED0);
@@ -799,6 +852,7 @@ static void decomp_003871E8(void) {
 }
 DECOMP_PORT(003871E8, 0)
 
+// MovieWaitSync
 static void decomp_00387238(void) {
     Frame frame(0x10);
     call(f_0039B570, 0x387248);
@@ -806,18 +860,21 @@ static void decomp_00387238(void) {
 }
 DECOMP_PORT(00387238, kDiffNoResult)
 
+// MovieRewindJump
 static void decomp_00387258(void) {
     const int32_t self = arg(0);
     return tail(f_00387788, self);
 }
 DECOMP_PORT(00387258, 0)
 
+// MovieFillIfOpen
 static void decomp_00387260(void) {
     if (i32(i32(0x4DDEE0) + 0x100) != 0) return ret(0x4E0000);
     return tail(f_00387F38, 0);
 }
 DECOMP_PORT(00387260, 0)
 
+// MovieClose
 static void decomp_00387288(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -876,6 +933,7 @@ static void decomp_00387288(void) {
 }
 DECOMP_PORT(00387288, kDiffNoResult)
 
+// MovieFileClose
 static void decomp_00387398(void) {
     return tail(f_00368680);
 }

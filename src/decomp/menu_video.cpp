@@ -20,6 +20,7 @@ void f_003AFF20(void), f_003B06C0(void), f_003B89E0(void), f_003B8A38(void);
 
 using namespace decomp_lang;
 
+// MovieOpen
 static void decomp_003873A0(void) {
     Frame frame(0x29B0);
     const int32_t self = arg(0);
@@ -157,6 +158,7 @@ L387590:
 }
 DECOMP_PORT(003873A0, 0)
 
+// MovieRewind
 static void decomp_00387788(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -193,6 +195,7 @@ static void decomp_00387788(void) {
 }
 DECOMP_PORT(00387788, 0)
 
+// MovieDecodePicture
 static void decomp_00387898(void) {
     Frame frame(0x80);
     int32_t v8 = i32(0x4DDEE0);
@@ -235,6 +238,7 @@ static void decomp_00387898(void) {
 }
 DECOMP_PORT(00387898, 0)
 
+// MovieReadSome
 static void decomp_00387A28(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -248,6 +252,7 @@ static void decomp_00387A28(void) {
 }
 DECOMP_PORT(00387A28, kDiffNoResult)
 
+// MovieTakeVideo
 static void decomp_00387B08(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -286,6 +291,7 @@ static void decomp_00387B08(void) {
 }
 DECOMP_PORT(00387B08, 0)
 
+// MovieTakeSound
 static void decomp_00387C30(void) {
     Frame frame(0x50);
     const int32_t b = arg(1);
@@ -344,6 +350,7 @@ static void decomp_00387C30(void) {
 }
 DECOMP_PORT(00387C30, 0)
 
+// MovieFeedDecoder
 static void decomp_00387DE8(void) {
     Frame frame(0x40);
     int32_t v13;
@@ -410,6 +417,7 @@ L387E74:
 }
 DECOMP_PORT(00387DE8, 0)
 
+// MovieFillBuffers
 static void decomp_00387F38(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -520,23 +528,27 @@ L388018:
 }
 DECOMP_PORT(00387F38, 0)
 
+// MoviePoll
 static void decomp_00388178(void) {
     return tail(f_00387260);
 }
 DECOMP_PORT(00388178, kDiffNoResult)
 
+// MenuVideoStaticInit
 static void decomp_00388188(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x38819C, 0x4DDED8));
 }
 DECOMP_PORT(00388188, 0)
 
+// UncachedAddress3
 static void decomp_003881A8(void) {
     const int32_t self = arg(0);
     return ret((self & 0xFFFFFFF) | 0x20000000);
 }
 DECOMP_PORT(003881A8, 0)
 
+// MovieReadFile
 static void decomp_003881C0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -550,6 +562,7 @@ static void decomp_003881C0(void) {
 }
 DECOMP_PORT(003881C0, 0)
 
+// MovieDecoderSend
 static void decomp_00388220(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -561,6 +574,7 @@ static void decomp_00388220(void) {
 }
 DECOMP_PORT(00388220, kDiffNoResult)
 
+// MovieDecoderError
 static void decomp_00388288(void) {
     Frame frame(0x10);
     const int32_t b = arg(1);
@@ -569,6 +583,7 @@ static void decomp_00388288(void) {
 }
 DECOMP_PORT(00388288, 0)
 
+// MovieWaitDecoder
 static void decomp_003882B0(void) {
     Frame frame(0x10);
     for (;;) {
@@ -578,6 +593,7 @@ static void decomp_003882B0(void) {
 }
 DECOMP_PORT(003882B0, 0)
 
+// MovieIsOver
 static void decomp_003882E8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -591,6 +607,7 @@ static void decomp_003882E8(void) {
 }
 DECOMP_PORT(003882E8, 0)
 
+// MovieNextPicture
 static void decomp_00388328(void) {
     Frame frame(0x20);
     const int32_t b = arg(1);
@@ -608,6 +625,7 @@ static void decomp_00388328(void) {
 }
 DECOMP_PORT(00388328, 0)
 
+// MovieOpenJump
 static void decomp_00388398(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -619,6 +637,7 @@ static void decomp_00388398(void) {
 }
 DECOMP_PORT(00388398, 0)
 
+// MovieInPictureOpen
 static void decomp_003883B8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -658,6 +677,7 @@ static void decomp_003883B8(void) {
 }
 DECOMP_PORT(003883B8, 0)
 
+// MovieInPictureStep
 static void decomp_00388538(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -709,18 +729,21 @@ static void decomp_00388538(void) {
 }
 DECOMP_PORT(00388538, 0)
 
+// MenuVideoStaticInit2
 static void decomp_00388690(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3886A4, 0x4DDEE8));
 }
 DECOMP_PORT(00388690, 0)
 
+// MovieInPictureSelf
 static void decomp_003886B0(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(003886B0, 0)
 
+// MovieInPictureEdges
 static void decomp_003886B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -738,12 +761,14 @@ static void decomp_003886B8(void) {
 }
 DECOMP_PORT(003886B8, kDiffNoResult)
 
+// MovieInPictureTexture
 static void decomp_00388718(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x44));
 }
 DECOMP_PORT(00388718, 0)
 
+// MovieInPictureClose
 static void decomp_00388720(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -756,6 +781,7 @@ static void decomp_00388720(void) {
 }
 DECOMP_PORT(00388720, kDiffNoResult)
 
+// VideoChipModeSet
 static void decomp_00388768(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);

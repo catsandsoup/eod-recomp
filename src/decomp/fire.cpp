@@ -52,6 +52,7 @@ static int32_t free_slot(int32_t self) {
     return 0;
 }
 
+// FireEnd
 static void decomp_0030AD28(void) {
     Frame frame(0x40);
     int32_t v9 = result();
@@ -87,6 +88,7 @@ static void decomp_0030AD28(void) {
 }
 DECOMP_PORT(0030AD28, kDiffNoResult)
 
+// FireDraw
 static void decomp_0030AE30(void) {
     Frame frame(0x10);
     call(f_00310760, 0x30AE48, i32(0x3DC084));
@@ -100,6 +102,7 @@ static void decomp_0030AE30(void) {
 }
 DECOMP_PORT(0030AE30, kDiffNoResult)
 
+// FireUpdate
 static void decomp_0030AEA0(void) {
     Frame frame(0x290);
     int32_t v19;
@@ -154,6 +157,7 @@ static void decomp_0030AEA0(void) {
 }
 DECOMP_PORT(0030AEA0, kDiffNoResult)
 
+// ObjectFireRegister
 static void decomp_0030B0B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -162,18 +166,21 @@ static void decomp_0030B0B8(void) {
 }
 DECOMP_PORT(0030B0B8, kDiffNoResult)
 
+// ObjectFireStart
 static void decomp_0030B0D8(void) {
     const int32_t self = arg(0);
     return tail(f_0030D340, i32(0x3DC094), self);
 }
 DECOMP_PORT(0030B0D8, 0)
 
+// ObjectFireStop
 static void decomp_0030B0E8(void) {
     const int32_t self = arg(0);
     return tail(f_0030D390, i32(0x3DC094), self);
 }
 DECOMP_PORT(0030B0E8, 0)
 
+// FireBurnAround
 static void decomp_0030B0F8(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -181,6 +188,7 @@ static void decomp_0030B0F8(void) {
 }
 DECOMP_PORT(0030B0F8, kDiffNoResult)
 
+// RingFireStart
 static void decomp_0030B108(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -188,6 +196,7 @@ static void decomp_0030B108(void) {
 }
 DECOMP_PORT(0030B108, 0)
 
+// GroundFireSpew
 static void decomp_0030B118(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -200,6 +209,7 @@ static void decomp_0030B118(void) {
 }
 DECOMP_PORT(0030B118, kDiffNoResult)
 
+// GroundFireDestroy
 static void decomp_0030B1A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -213,6 +223,7 @@ static void decomp_0030B1A8(void) {
 }
 DECOMP_PORT(0030B1A8, kDiffNoResult)
 
+// GroundFireUpdate
 static void decomp_0030B210(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -256,12 +267,14 @@ static void decomp_0030B210(void) {
 }
 DECOMP_PORT(0030B210, kDiffNoResult)
 
+// GroundFireDraw
 static void decomp_0030B3C8(void) {
     const int32_t self = arg(0);
     return tail(f_00303160, i32(self + 0xB0));
 }
 DECOMP_PORT(0030B3C8, kDiffNoResult)
 
+// GroundFirePlace
 static void decomp_0030B3D0(void) {
     Frame frame(0x80);
     const int32_t b = arg(1);
@@ -352,6 +365,7 @@ static void decomp_0030B3D0(void) {
 }
 DECOMP_PORT(0030B3D0, 0)
 
+// GroundFireStep
 static void decomp_0030B630(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -400,6 +414,7 @@ static void decomp_0030B630(void) {
 }
 DECOMP_PORT(0030B630, kDiffNoResult)
 
+// GroundFireMake
 static void decomp_0030B7C0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -441,6 +456,7 @@ static void decomp_0030B7C0(void) {
 }
 DECOMP_PORT(0030B7C0, kDiffNoResult)
 
+// EngineFireReadCars
 static void decomp_0030B950(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -500,6 +516,7 @@ static void decomp_0030B950(void) {
 }
 DECOMP_PORT(0030B950, 0)
 
+// EngineFireDestroy
 static void decomp_0030BB40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -526,6 +543,7 @@ static void decomp_0030BB40(void) {
 }
 DECOMP_PORT(0030BB40, kDiffNoResult)
 
+// EngineFireDraw
 static void decomp_0030BBD8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -577,6 +595,7 @@ static void decomp_0030BBD8(void) {
 }
 DECOMP_PORT(0030BBD8, kDiffNoResult)
 
+// EngineFireSetLevel
 static void decomp_0030BDC8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -623,6 +642,7 @@ static void decomp_0030BDC8(void) {
 }
 DECOMP_PORT(0030BDC8, kDiffNoResult)
 
+// EngineFireSpew
 static void decomp_0030BF98(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -668,6 +688,7 @@ static void decomp_0030BF98(void) {
 }
 DECOMP_PORT(0030BF98, kDiffNoResult)
 
+// EngineFireMake
 static void decomp_0030C170(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -710,6 +731,7 @@ static void decomp_0030C170(void) {
 }
 DECOMP_PORT(0030C170, kDiffNoResult)
 
+// GroundGlowDestroy
 static void decomp_0030C2F0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -725,6 +747,7 @@ static void decomp_0030C2F0(void) {
 }
 DECOMP_PORT(0030C2F0, kDiffNoResult)
 
+// GroundGlowStart
 static void decomp_0030C368(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -798,6 +821,7 @@ static void decomp_0030C368(void) {
 }
 DECOMP_PORT(0030C368, 0)
 
+// RingFireDestroy
 static void decomp_0030C598(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -826,6 +850,7 @@ static void decomp_0030C598(void) {
 }
 DECOMP_PORT(0030C598, kDiffNoResult)
 
+// RingFireMake
 static void decomp_0030C630(void) {
     Frame frame(0xF0);
     const int32_t b = arg(1);
@@ -934,6 +959,7 @@ static void decomp_0030C630(void) {
 }
 DECOMP_PORT(0030C630, kDiffNoResult)
 
+// RingFireStep
 static void decomp_0030C9D0(void) {
     Frame frame(0xA0);
     const int32_t b = arg(1);
@@ -986,6 +1012,7 @@ static void decomp_0030C9D0(void) {
 }
 DECOMP_PORT(0030C9D0, kDiffNoResult)
 
+// CarFireHeatFromGround
 static void decomp_0030CB78(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1004,6 +1031,7 @@ static void decomp_0030CB78(void) {
 }
 DECOMP_PORT(0030CB78, kDiffNoResult)
 
+// CarFireSetGround
 static void decomp_0030CC08(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1032,6 +1060,7 @@ static void decomp_0030CC08(void) {
 }
 DECOMP_PORT(0030CC08, kDiffNoResult)
 
+// CarFireBoxPlace
 static void decomp_0030CCB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1066,6 +1095,7 @@ static void decomp_0030CCB0(void) {
 }
 DECOMP_PORT(0030CCB0, kDiffNoResult)
 
+// CarFireReadBox
 static void decomp_0030CE28(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1144,6 +1174,7 @@ L30CFE8:
 }
 DECOMP_PORT(0030CE28, kDiffNoResult)
 
+// CarFireBoxCopy
 static void decomp_0030D010(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1181,6 +1212,7 @@ static void decomp_0030D010(void) {
 }
 DECOMP_PORT(0030D010, kDiffNoResult)
 
+// ObjectFireDestroy
 static void decomp_0030D160(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1201,6 +1233,7 @@ static void decomp_0030D160(void) {
 }
 DECOMP_PORT(0030D160, kDiffNoResult)
 
+// ObjectFireReset
 static void decomp_0030D1F0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1219,6 +1252,7 @@ static void decomp_0030D1F0(void) {
 }
 DECOMP_PORT(0030D1F0, kDiffNoResult)
 
+// ObjectFireUpdate
 static void decomp_0030D260(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1236,6 +1270,7 @@ static void decomp_0030D260(void) {
 }
 DECOMP_PORT(0030D260, kDiffNoResult)
 
+// ObjectFireDraw
 static void decomp_0030D2D8(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -1253,6 +1288,7 @@ static void decomp_0030D2D8(void) {
 }
 DECOMP_PORT(0030D2D8, kDiffNoResult)
 
+// ObjectFireAdd
 static void decomp_0030D320(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1263,6 +1299,7 @@ static void decomp_0030D320(void) {
 }
 DECOMP_PORT(0030D320, kDiffNoResult)
 
+// ObjectFireLight
 static void decomp_0030D340(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1277,6 +1314,7 @@ static void decomp_0030D340(void) {
 }
 DECOMP_PORT(0030D340, 0)
 
+// ObjectFirePutOut
 static void decomp_0030D390(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1287,6 +1325,7 @@ static void decomp_0030D390(void) {
 }
 DECOMP_PORT(0030D390, 0)
 
+// ObjectFireMakeBoth
 static void decomp_0030D3D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1295,6 +1334,7 @@ static void decomp_0030D3D0(void) {
 }
 DECOMP_PORT(0030D3D0, kDiffNoResult)
 
+// ObjectFireMakeBox
 static void decomp_0030D3F8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1343,6 +1383,7 @@ static void decomp_0030D3F8(void) {
 }
 DECOMP_PORT(0030D3F8, kDiffNoResult)
 
+// ObjectFireMakeBarrel
 static void decomp_0030D5A8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1391,6 +1432,7 @@ static void decomp_0030D5A8(void) {
 }
 DECOMP_PORT(0030D5A8, kDiffNoResult)
 
+// ObjectFireAddBarrel
 static void decomp_0030D740(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1440,6 +1482,7 @@ static void decomp_0030D740(void) {
 }
 DECOMP_PORT(0030D740, kDiffNoResult)
 
+// ObjectFireHeatAt
 static void decomp_0030D880(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1525,6 +1568,7 @@ static void decomp_0030D880(void) {
 }
 DECOMP_PORT(0030D880, kDiffNoResult)
 
+// BarrelFireSpew
 static void decomp_0030DB10(void) {
     Frame frame(0xC0);
     const int32_t b = arg(1);
@@ -1577,6 +1621,7 @@ static void decomp_0030DB10(void) {
 }
 DECOMP_PORT(0030DB10, kDiffNoResult)
 
+// ObjectFireMeasure
 static void decomp_0030DCD0(void) {
     Frame frame(0xD0);
     const int32_t b = arg(1);
@@ -1633,6 +1678,7 @@ static void decomp_0030DCD0(void) {
 }
 DECOMP_PORT(0030DCD0, kDiffNoResult)
 
+// ObjectFireSurfacePoint
 static void decomp_0030DF20(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1707,6 +1753,7 @@ static void decomp_0030DF20(void) {
 }
 DECOMP_PORT(0030DF20, kDiffNoResult)
 
+// ObjectFireSpew
 static void decomp_0030E158(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1757,6 +1804,7 @@ static void decomp_0030E158(void) {
 }
 DECOMP_PORT(0030E158, kDiffNoResult)
 
+// BackfireDestroy
 static void decomp_0030E310(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1768,6 +1816,7 @@ static void decomp_0030E310(void) {
 }
 DECOMP_PORT(0030E310, kDiffNoResult)
 
+// BackfireDraw
 static void decomp_0030E368(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1793,6 +1842,7 @@ static void decomp_0030E368(void) {
 }
 DECOMP_PORT(0030E368, kDiffNoResult)
 
+// BackfireSet
 static void decomp_0030E458(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1882,6 +1932,7 @@ static void decomp_0030E458(void) {
 }
 DECOMP_PORT(0030E458, kDiffNoResult)
 
+// BackfireDrawSide
 static void decomp_0030E898(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1938,6 +1989,7 @@ static void decomp_0030E898(void) {
 }
 DECOMP_PORT(0030E898, 0)
 
+// BackfireDrawFlame
 static void decomp_0030EAA0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -2027,6 +2079,7 @@ static void decomp_0030EAA0(void) {
 }
 DECOMP_PORT(0030EAA0, 0)
 
+// ExhaustTorchDestroy
 static void decomp_0030EE18(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2043,12 +2096,14 @@ static void decomp_0030EE18(void) {
 }
 DECOMP_PORT(0030EE18, kDiffNoResult)
 
+// ExhaustTorchDraw
 static void decomp_0030EE80(void) {
     const int32_t self = arg(0);
     return tail(f_0030E368, i32(self));
 }
 DECOMP_PORT(0030EE80, kDiffNoResult)
 
+// ExhaustTorchOnEngine
 static void decomp_0030EE88(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2094,6 +2149,7 @@ static void decomp_0030EE88(void) {
 }
 DECOMP_PORT(0030EE88, kDiffNoResult)
 
+// ExhaustTorchSet
 static void decomp_0030EFD8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2151,6 +2207,7 @@ L30F0FC:
 }
 DECOMP_PORT(0030EFD8, kDiffNoResult)
 
+// DebrisFireDestroy
 static void decomp_0030F120(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2163,6 +2220,7 @@ static void decomp_0030F120(void) {
 }
 DECOMP_PORT(0030F120, kDiffNoResult)
 
+// DebrisFireMake
 static void decomp_0030F180(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2203,12 +2261,14 @@ static void decomp_0030F180(void) {
 }
 DECOMP_PORT(0030F180, kDiffNoResult)
 
+// FireStaticInit
 static void decomp_0030F2F0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x30F304, 0x4AEF90));
 }
 DECOMP_PORT(0030F2F0, 0)
 
+// DebrisFireInit
 static void decomp_0030F310(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2217,6 +2277,7 @@ static void decomp_0030F310(void) {
 }
 DECOMP_PORT(0030F310, 0)
 
+// ExhaustTorchEvent
 static void decomp_0030F338(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2225,6 +2286,7 @@ static void decomp_0030F338(void) {
 }
 DECOMP_PORT(0030F338, 0)
 
+// ExhaustTorchReset
 static void decomp_0030F368(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2250,6 +2312,7 @@ static void decomp_0030F368(void) {
 }
 DECOMP_PORT(0030F368, kDiffNoResult)
 
+// ExhaustTorchInit
 static void decomp_0030F400(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2263,6 +2326,7 @@ static void decomp_0030F400(void) {
 }
 DECOMP_PORT(0030F400, 0)
 
+// BackfireDrawFlames
 static void decomp_0030F478(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2290,6 +2354,7 @@ static void decomp_0030F478(void) {
 }
 DECOMP_PORT(0030F478, kDiffNoResult)
 
+// BackfireDrawGlows
 static void decomp_0030F500(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -2327,6 +2392,7 @@ static void decomp_0030F500(void) {
 }
 DECOMP_PORT(0030F500, kDiffNoResult)
 
+// BackfireLoad
 static void decomp_0030F608(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2415,6 +2481,7 @@ L30F764:
 }
 DECOMP_PORT(0030F608, kDiffNoResult)
 
+// BackfireFrameCorner
 static void decomp_0030F7A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2435,6 +2502,7 @@ static void decomp_0030F7A0(void) {
 }
 DECOMP_PORT(0030F7A0, kDiffFloatRet)
 
+// BackfireReset
 static void decomp_0030F800(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2444,6 +2512,7 @@ static void decomp_0030F800(void) {
 }
 DECOMP_PORT(0030F800, kDiffNoResult)
 
+// BackfireInit
 static void decomp_0030F830(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2453,6 +2522,7 @@ static void decomp_0030F830(void) {
 }
 DECOMP_PORT(0030F830, 0)
 
+// ObjectFireSpewBarrels
 static void decomp_0030F860(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2482,6 +2552,7 @@ static void decomp_0030F860(void) {
 }
 DECOMP_PORT(0030F860, kDiffNoResult)
 
+// ObjectFireResetBarrels
 static void decomp_0030F930(void) {
     int32_t v8 = result();
     const int32_t self = arg(0);
@@ -2500,6 +2571,7 @@ static void decomp_0030F930(void) {
 }
 DECOMP_PORT(0030F930, kDiffNoResult)
 
+// FlammableSideAreas
 static void decomp_0030F968(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -2559,6 +2631,7 @@ static void decomp_0030F968(void) {
 }
 DECOMP_PORT(0030F968, 0)
 
+// ObjectFireClearSlots
 static void decomp_0030FB18(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2568,6 +2641,7 @@ static void decomp_0030FB18(void) {
 }
 DECOMP_PORT(0030FB18, kDiffNoResult)
 
+// ObjectFireResetObjects
 static void decomp_0030FB50(void) {
     const int32_t self = arg(0);
     int32_t v12;
@@ -2619,6 +2693,7 @@ static void decomp_0030FB50(void) {
 }
 DECOMP_PORT(0030FB50, kDiffNoResult)
 
+// ObjectFireEndSlot
 static void decomp_0030FC10(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2631,6 +2706,7 @@ static void decomp_0030FC10(void) {
 }
 DECOMP_PORT(0030FC10, 0)
 
+// ObjectFireStartSlot
 static void decomp_0030FC30(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2658,6 +2734,7 @@ static void decomp_0030FC30(void) {
 }
 DECOMP_PORT(0030FC30, 0)
 
+// ObjectFireAddBox
 static void decomp_0030FDB0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2706,6 +2783,7 @@ static void decomp_0030FDB0(void) {
 }
 DECOMP_PORT(0030FDB0, kDiffNoResult)
 
+// ObjectFireSlotOf
 static void decomp_0030FED0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2717,12 +2795,14 @@ static void decomp_0030FED0(void) {
 }
 DECOMP_PORT(0030FED0, 0)
 
+// ObjectFireFreeSlot
 static void decomp_0030FF48(void) {
     const int32_t self = arg(0);
     return ret(free_slot(self));
 }
 DECOMP_PORT(0030FF48, 0)
 
+// ObjectFireFind
 static void decomp_0030FF90(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2741,6 +2821,7 @@ static void decomp_0030FF90(void) {
 }
 DECOMP_PORT(0030FF90, 0)
 
+// ObjectFireSpread
 static void decomp_0030FFE0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2783,6 +2864,7 @@ static void decomp_0030FFE0(void) {
 }
 DECOMP_PORT(0030FFE0, kDiffNoResult)
 
+// ObjectFireInit
 static void decomp_003100E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2810,6 +2892,7 @@ static void decomp_003100E0(void) {
 }
 DECOMP_PORT(003100E0, 0)
 
+// CarFireTouches
 static void decomp_00310190(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2830,6 +2913,7 @@ static void decomp_00310190(void) {
 }
 DECOMP_PORT(00310190, 0)
 
+// CarFireBoxClear
 static void decomp_00310240(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2858,6 +2942,7 @@ static void decomp_00310240(void) {
 }
 DECOMP_PORT(00310240, kDiffNoResult)
 
+// CarFireInit
 static void decomp_003102B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2866,6 +2951,7 @@ static void decomp_003102B8(void) {
 }
 DECOMP_PORT(003102B8, 0)
 
+// RingFireFreeOne
 static void decomp_003102E0(void) {
     Frame frame(0x20);
     int32_t v11 = result();
@@ -2881,6 +2967,7 @@ static void decomp_003102E0(void) {
 }
 DECOMP_PORT(003102E0, kDiffNoResult)
 
+// RingFireAdd
 static void decomp_00310320(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2898,6 +2985,7 @@ static void decomp_00310320(void) {
 }
 DECOMP_PORT(00310320, 0)
 
+// RingFireDraw
 static void decomp_003103A0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2919,6 +3007,7 @@ static void decomp_003103A0(void) {
 }
 DECOMP_PORT(003103A0, kDiffNoResult)
 
+// RingFireUpdate
 static void decomp_00310408(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2939,12 +3028,14 @@ static void decomp_00310408(void) {
 }
 DECOMP_PORT(00310408, kDiffNoResult)
 
+// RingFireReset
 static void decomp_00310480(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00310480, kDiffNoResult)
 
+// RingFireInit
 static void decomp_00310488(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2966,6 +3057,7 @@ static void decomp_00310488(void) {
 }
 DECOMP_PORT(00310488, 0)
 
+// GroundGlowDrawOne
 static void decomp_00310530(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3003,6 +3095,7 @@ static void decomp_00310530(void) {
 }
 DECOMP_PORT(00310530, 0)
 
+// GroundGlowOf
 static void decomp_00310600(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3019,6 +3112,7 @@ static void decomp_00310600(void) {
 }
 DECOMP_PORT(00310600, 0)
 
+// GroundGlowFreeSlot
 static void decomp_00310648(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3084,6 +3178,7 @@ L5:
 }
 DECOMP_PORT(00310648, 0)
 
+// GroundGlowDraw
 static void decomp_00310760(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3113,6 +3208,7 @@ static void decomp_00310760(void) {
 }
 DECOMP_PORT(00310760, kDiffNoResult)
 
+// GroundGlowUpdate
 static void decomp_00310830(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3186,6 +3282,7 @@ L31099C:
 }
 DECOMP_PORT(00310830, kDiffNoResult)
 
+// GroundGlowReset
 static void decomp_00310A10(void) {
     const int32_t self = arg(0);
     i32(self) = -1;
@@ -3204,6 +3301,7 @@ static void decomp_00310A10(void) {
 }
 DECOMP_PORT(00310A10, kDiffNoResult)
 
+// GroundGlowFade
 static void decomp_00310A48(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3221,6 +3319,7 @@ static void decomp_00310A48(void) {
 }
 DECOMP_PORT(00310A48, kDiffFloatRet | kDiffNoResult)
 
+// GroundGlowInit
 static void decomp_00310A88(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3249,6 +3348,7 @@ static void decomp_00310A88(void) {
 }
 DECOMP_PORT(00310A88, 0)
 
+// EngineFireUpdate
 static void decomp_00310B58(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3269,6 +3369,7 @@ static void decomp_00310B58(void) {
 }
 DECOMP_PORT(00310B58, kDiffNoResult)
 
+// EngineFireReset
 static void decomp_00310BF8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3286,6 +3387,7 @@ static void decomp_00310BF8(void) {
 }
 DECOMP_PORT(00310BF8, kDiffNoResult)
 
+// GroundFireFreeSlot
 static void decomp_00310C70(void) {
     const int32_t self = arg(0);
     if (i32(self + 0x28) == 0) return ret(self);
@@ -3301,6 +3403,7 @@ static void decomp_00310C70(void) {
 }
 DECOMP_PORT(00310C70, 0)
 
+// GroundFireStart
 static void decomp_00310CB8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3320,6 +3423,7 @@ static void decomp_00310CB8(void) {
 }
 DECOMP_PORT(00310CB8, 0)
 
+// GroundFireStop
 static void decomp_00310D38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3330,6 +3434,7 @@ static void decomp_00310D38(void) {
 }
 DECOMP_PORT(00310D38, kDiffFloatRet)
 
+// GroundFireStartFor
 static void decomp_00310D80(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -3356,6 +3461,7 @@ static void decomp_00310D80(void) {
 }
 DECOMP_PORT(00310D80, 0)
 
+// GroundFireReset
 static void decomp_00310E58(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3369,6 +3475,7 @@ static void decomp_00310E58(void) {
 }
 DECOMP_PORT(00310E58, kDiffNoResult)
 
+// GroundFireInit
 static void decomp_00310EA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3381,6 +3488,7 @@ static void decomp_00310EA0(void) {
 }
 DECOMP_PORT(00310EA0, 0)
 
+// FireReset
 static void decomp_00310ED8(void) {
     Frame frame(0x10);
     call(f_00310A10, 0x310EF0, i32(0x3DC084));
@@ -3396,6 +3504,7 @@ static void decomp_00310ED8(void) {
 }
 DECOMP_PORT(00310ED8, kDiffNoResult)
 
+// FireBegin
 static void decomp_00310F60(void) {
     Frame frame(0x30);
     int32_t v9 = call(f_0012E870, 0x310F84, 0x13C, 0x421CA8 /* "RingFireMan" */);
@@ -3407,12 +3516,14 @@ static void decomp_00310F60(void) {
 }
 DECOMP_PORT(00310F60, kDiffNoResult)
 
+// ParticlePointerDraw
 static void decomp_00310FC8(void) {
     const int32_t self = arg(0);
     return tail(f_00303160, i32(self));
 }
 DECOMP_PORT(00310FC8, kDiffNoResult)
 
+// FireObjectDestroy
 static void decomp_00310FD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3422,6 +3533,7 @@ static void decomp_00310FD0(void) {
 }
 DECOMP_PORT(00310FD0, kDiffNoResult)
 
+// TextureEffectInit
 static void decomp_00310FF0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3455,6 +3567,7 @@ static void decomp_00310FF0(void) {
 }
 DECOMP_PORT(00310FF0, 0)
 
+// TextureEffectDestroy
 static void decomp_003110D0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);

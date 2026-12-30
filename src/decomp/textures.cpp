@@ -1,6 +1,6 @@
 // Textures: loading, the lists they live in, copies, and the cache of their sharpest level.
 // .tex and .tm0 files: format, size, palette, smaller copies (mips). A texture belongs to the scene that loaded it.
-// Limits: 512 textures in the list (272 bytes each in work, 34,816 bytes for the list); one more stops the game.
+// Limits: 512 textures in the list, 68 bytes each; one more stops the game.
 // Files: PBMPImage.tex, badtex.tex.
 // Names it looks up (settings, widgets, parts): stex, tmp_image_data, team, envmap, rtarg, sky, am_tex_dat, TEXTURE_NULL, mip0.
 // Memory it takes, bytes: "texlist" 34816, "mem_tex" 72, "texcache" 10316, "mip0-ic[]" 48, "og[]" 200, "mip0-allocator" 16.
@@ -8,6 +8,7 @@
 // Called by: particles, paint_shop, view, race_loop, fireworks, pictures, images, fire, flipbooks.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/texture.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012EAB8(void), f_00131928(void);
@@ -29,6 +30,7 @@ void f_003A7E30(void), f_003A7E80(void);
 
 using namespace decomp_lang;
 
+// ImageRowsConvert
 static void decomp_0034FD40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -186,6 +188,7 @@ L34FFD0:
 }
 DECOMP_PORT(0034FD40, 0)
 
+// TextureFromPalette
 static void decomp_0034FFE0(void) {
     Frame frame(0x4B0);
     const int32_t self = arg(0);
@@ -282,6 +285,7 @@ static void decomp_0034FFE0(void) {
 }
 DECOMP_PORT(0034FFE0, 0)
 
+// TextureFromPicture
 static void decomp_00350210(void) {
     Frame frame(0x4C0);
     const int32_t self = arg(0);
@@ -623,36 +627,38 @@ L3504A4:
 }
 DECOMP_PORT(00350210, kDiffNoResult)
 
+// TexturesStaticInit
 static void decomp_003507D8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3507EC, 0x4CD490));
 }
 DECOMP_PORT(003507D8, 0)
 
+// TexturesBegin
 static void decomp_003507F8(void) {
     Frame frame(0x50);
     i32(0x4CD4AC) = 0;
     int32_t v15 = 0;
-    i32(0x4CD4B0) = 1;
+    texture::order_is_old() = 1;
     int32_t v16 = 0x1FF;
-    i32(0x4D2D30) = call(f_0012E7D0, 0x350844, 0x8800, 0x4288E0 /* "texlist" */);
+    texture::list() = call(f_0012E7D0, 0x350844, 0x8800, 0x4288E0 /* "texlist" */);
     call(f_00352D28, 0x35084C);
-    int32_t v23 = i32(0x4D2D30);
+    int32_t v23 = texture::list();
     for (;;) {
         v16 -= 8;
         call(f_003A5FD0, 0x350864, v23 + v15, 0, 0x44);
-        call(f_003A5FD0, 0x35087C, i32(0x4D2D30) + v15 + 0x44, 0, 0x44);
-        call(f_003A5FD0, 0x350894, i32(0x4D2D30) + v15 + 0x88, 0, 0x44);
-        call(f_003A5FD0, 0x3508AC, i32(0x4D2D30) + v15 + 0xCC, 0, 0x44);
-        call(f_003A5FD0, 0x3508C4, i32(0x4D2D30) + v15 + 0x110, 0, 0x44);
-        call(f_003A5FD0, 0x3508DC, i32(0x4D2D30) + v15 + 0x154, 0, 0x44);
-        call(f_003A5FD0, 0x3508F4, i32(0x4D2D30) + v15 + 0x198, 0, 0x44);
+        call(f_003A5FD0, 0x35087C, texture::list() + v15 + 0x44, 0, 0x44);
+        call(f_003A5FD0, 0x350894, texture::list() + v15 + 0x88, 0, 0x44);
+        call(f_003A5FD0, 0x3508AC, texture::list() + v15 + 0xCC, 0, 0x44);
+        call(f_003A5FD0, 0x3508C4, texture::list() + v15 + 0x110, 0, 0x44);
+        call(f_003A5FD0, 0x3508DC, texture::list() + v15 + 0x154, 0, 0x44);
+        call(f_003A5FD0, 0x3508F4, texture::list() + v15 + 0x198, 0, 0x44);
         int32_t v79 = v15 + 0x1DC;
         v15 += 0x220;
-        call(f_003A5FD0, 0x350910, i32(0x4D2D30) + v79, 0, 0x44);
-        v23 = i32(0x4D2D30);
+        call(f_003A5FD0, 0x350910, texture::list() + v79, 0, 0x44);
+        v23 = texture::list();
         if (v16 < 0) {
-            i32(0x4D2D38) = -2;
+            texture::bound() = -2;
             call(f_00352520, 0x350944, 0x4D2CE8, 5, 5, 1, 2, 0);
             int32_t v101 = 0xFF;
             int32_t v102 = i32(0x4D2D04) + 0x3FC;
@@ -696,7 +702,7 @@ static void decomp_003507F8(void) {
                                 v103 = v107;
                                 v106 = v103;
                                 if (v103 < 0x40) break;
-                                i32(0x4D2D34) = call(f_003549B8, 0x350A48, 0x4D2CE8, 0);
+                                texture::none_on_chip() = call(f_003549B8, 0x350A48, 0x4D2CE8, 0);
                                 i32(0x3DD678) = -1;
                                 return ret(0x3E0000);
                             }
@@ -709,6 +715,7 @@ static void decomp_003507F8(void) {
 }
 DECOMP_PORT(003507F8, kDiffNoResult)
 
+// TexturesEnd
 static void decomp_00350A78(void) {
     Frame frame(0x60);
     int32_t v74;
@@ -718,22 +725,22 @@ static void decomp_00350A78(void) {
         i32(0x3DD67C) = -1;
     }
     int32_t v15 = 0;
-    call(f_00360B40, 0x350ACC, i32(0x4D2D34));
+    call(f_00360B40, 0x350ACC, texture::none_on_chip());
     int32_t v23 = 0;
     for (;;) {
-        int32_t v25 = v23 + i32(0x4D2D30);
+        int32_t v25 = v23 + texture::list();
         if (i32(v25) != 0) call(f_00331DF0, 0x350AF0, 0x4288E8 /* "gxTexture: texture %d (%s) still in use" */, v15, v25 + 4);
-        int32_t v33 = i32(0x4D2D30);
+        int32_t v33 = texture::list();
         int32_t v35 = v23 + v33 + 0x44;
         int32_t v37 = v15 + 1;
         if (i32(v35) != 0) {
             call(f_00331DF0, 0x350B14, 0x4288E8 /* "gxTexture: texture %d (%s) still in use" */, v37, v35 + 4);
-            v33 = i32(0x4D2D30);
+            v33 = texture::list();
         }
         int32_t v44 = v23 + v33 + 0x88;
         int32_t v46 = v15 + 2;
         if (i32(v44) != 0) call(f_00331DF0, 0x350B38, 0x4288E8 /* "gxTexture: texture %d (%s) still in use" */, v46, v44 + 4);
-        int32_t v54 = v23 + i32(0x4D2D30) + 0xCC;
+        int32_t v54 = v23 + texture::list() + 0xCC;
         int32_t v56 = v15 + 3;
         if (i32(v54) != 0) call(f_00331DF0, 0x350B5C, 0x4288E8 /* "gxTexture: texture %d (%s) still in use" */, v56, v54 + 4);
         v15 += 4;
@@ -741,14 +748,14 @@ static void decomp_00350A78(void) {
         if (v15 >= 0x200) {
             call(f_00354980, 0x350B78, 0x4D2CE8);
             int32_t v68 = call(f_00353A40, 0x350B80);
-            int32_t v71 = i32(0x4D2D30);
+            int32_t v71 = texture::list();
             if (v71 == 0) {
                 v74 = i32(0x3DD678);
             } else {
                 v68 = call(f_0012DC38, 0x350B94, v71);
                 v74 = i32(0x3DD678);
             }
-            i32(0x4D2D30) = 0;
+            texture::list() = 0;
             if (v74 != -1) {
                 v68 = call(f_00351320, 0x350BAC, v74);
                 i32(0x3DD678) = -1;
@@ -759,6 +766,7 @@ static void decomp_00350A78(void) {
 }
 DECOMP_PORT(00350A78, kDiffNoResult)
 
+// RenderTargetSet
 static void decomp_00350BD0(void) {
     const int32_t self = arg(0);
     if ((uint32_t)(self + 2) < (uint32_t)2) {
@@ -766,16 +774,18 @@ static void decomp_00350BD0(void) {
         return ret(-1);
     }
     i32(0x3DD678) = self;
-    return tail(f_0035DAD0, i32(self * 0x44 + i32(0x4D2D30) + 0x18));
+    return tail(f_0035DAD0, i32(self * 0x44 + texture::list() + 0x18));
 }
 DECOMP_PORT(00350BD0, kDiffNoResult)
 
+// RenderTargetSetCopy
 static void decomp_00350C18(void) {
     const int32_t self = arg(0);
-    return tail(f_0035CF40, i32(self * 0x44 + i32(0x4D2D30) + 0x18));
+    return tail(f_0035CF40, i32(self * 0x44 + texture::list() + 0x18));
 }
 DECOMP_PORT(00350C18, kDiffNoResult)
 
+// RenderTargetUnset
 static void decomp_00350C38(void) {
     const int32_t self = arg(0);
     if ((uint32_t)(self + 2) < (uint32_t)2) {
@@ -787,6 +797,7 @@ static void decomp_00350C38(void) {
 }
 DECOMP_PORT(00350C38, kDiffNoResult)
 
+// TextureIsForTeam
 static void decomp_00350C80(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -818,6 +829,7 @@ static void decomp_00350C80(void) {
 }
 DECOMP_PORT(00350C80, 0)
 
+// TextureCreateRecord
 static void decomp_00350D78(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -881,6 +893,7 @@ static void decomp_00350D78(void) {
 }
 DECOMP_PORT(00350D78, 0)
 
+// TextureLoadNamed
 static void decomp_00350F58(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -912,11 +925,11 @@ static void decomp_00350F58(void) {
     int32_t v75;
     int32_t v84;
     int32_t v93;
-    int32_t v111;
+    int32_t entry;
     int32_t v118;
     int32_t length;
     i32(frame.sp + 0x14) = c;
-    i32(0x4CD4B0) = 1;
+    texture::order_is_old() = 1;
     v20 = c != 0;
     if (i8(self) != 0) {
         if (v20 == 0) {
@@ -935,14 +948,14 @@ L350FD8:
                 v35 = 0;
                 v37 = 0;
                 for (;;) {
-                    v40 = i32(0x4D2D30) + v37;
+                    v40 = texture::list() + v37;
                     v42 = v40 + 4;
                     if (i32(v40) <= 0) {
                         v34 = -1 >= v34 ? v35 : v34;
                     } else if (call(f_003A72D8, 0x351018, v42, v30) == 0) {
                         v49 = v37 + 0x44;
                         if (i32(v40 + 0x14) != b) goto L351050;
-                        v50 = i32(0x4D2D30);
+                        v50 = texture::list();
                         if (v20 != 0) goto L351054;
                         v51 = i32(v40);
                         v52 = v35;
@@ -950,7 +963,7 @@ L350FD8:
                     }
                     v49 = v37 + 0x44;
 L351050:
-                    v50 = i32(0x4D2D30);
+                    v50 = texture::list();
 L351054:
                     v40 = v50 + v49;
                     v55 = v35 + 1;
@@ -959,14 +972,14 @@ L351054:
                     } else if (call(f_003A72D8, 0x351070, v40 + 4, v30) == 0) {
                         v63 = v37 + 0x88;
                         if (i32(v40 + 0x14) != b) goto L3510A4;
-                        v64 = i32(0x4D2D30);
+                        v64 = texture::list();
                         if (v20 != 0) goto L3510A8;
                         v51 = i32(v40);
                         goto L351138;
                     }
                     v63 = v37 + 0x88;
 L3510A4:
-                    v64 = i32(0x4D2D30);
+                    v64 = texture::list();
 L3510A8:
                     v40 = v64 + v63;
                     v55 = v35 + 2;
@@ -975,14 +988,14 @@ L3510A8:
                     } else if (call(f_003A72D8, 0x3510C4, v40 + 4, v30) == 0) {
                         v74 = v37 + 0xCC;
                         if (i32(v40 + 0x14) != b) goto L3510F8;
-                        v75 = i32(0x4D2D30);
+                        v75 = texture::list();
                         if (v20 != 0) goto L3510FC;
                         v51 = i32(v40);
                         goto L351138;
                     }
                     v74 = v37 + 0xCC;
 L3510F8:
-                    v75 = i32(0x4D2D30);
+                    v75 = texture::list();
 L3510FC:
                     v40 = v75 + v74;
                     v55 = v35 + 3;
@@ -1010,20 +1023,20 @@ L351158:
                         v93 = call(f_00352400, 0x351184, v30);
                     }
                     if (v93 == 0) goto L3511A0;
-                    v111 = i32(0x4D2D30) + v34 * 0x44;
-                    i32(v111) = 1;
-                    i32(v111 + 0x20) = v20;
-                    i32(v111 + 0x2C) = 0;
-                    i32(v111 + 0x40) = 0;
-                    i32(v111 + 0x28) = u8(v93 + 0xD) != 0;
-                    v118 = v111 + 4;
+                    entry = texture::list() + v34 * 0x44;
+                    texture::shares(entry) = 1;
+                    texture::is_made(entry) = v20;
+                    i32(entry + 0x2C) = 0;
+                    texture::uses(entry) = 0;
+                    texture::needs_blending(entry) = u8(v93 + 0xD) != 0;
+                    v118 = entry + 4;
                     if ((uint32_t)call(f_003A78A0, 0x3511E0, v30) >= (uint32_t)0x10) {
                         length = call(f_003A78A0, 0x3511FC, v30);
                         call(f_00331DF0, 0x351210, 0x428A90 /* "texture: "%s" is too long (%d >= %d)" */, v30, length, 0x10);
-                        v118 = v111 + 4;
+                        v118 = entry + 4;
                     }
                     call(f_003A778C, 0x35121C, v118, v30);
-                    i32(v111 + 0x14) = b;
+                    i32(entry + 0x14) = b;
                     if (v20 == 0) {
                         call(f_003A778C, 0x351238, frame.sp, v30);
                         v145 = call(f_003A7E30, 0x351248, frame.sp, 0x2E);
@@ -1040,15 +1053,15 @@ L351158:
                     } else {
                         v136 = 0;
                     }
-                    i32(v111 + 0x34) = v136;
-                    if (v136 < 0x3E80) i32(v111 + 0x34) = 0;
-                    i32(v111 + 0x38) = 0;
-                    i32(v111 + 0x3C) = 0;
-                    i32(v111 + 0x1C) = v93;
+                    texture::large_file(entry) = v136;
+                    if (v136 < 0x3E80) texture::large_file(entry) = 0;
+                    texture::large_on_chip(entry) = 0;
+                    texture::large_memory(entry) = 0;
+                    texture::file(entry) = v93;
                     v171 = call(f_00350C80, 0x3512C4, v30);
-                    i32(v111 + 0x24) = v171;
-                    i32(v111 + 0x18) = call(f_00350D78, 0x3512DC, v93, v171, v30, 0);
-                    i32(0x4D2D38) = -2;
+                    i32(entry + 0x24) = v171;
+                    texture::on_chip(entry) = call(f_00350D78, 0x3512DC, v93, v171, v30, 0);
+                    texture::bound() = -2;
                     v52 = v34;
                     return ret(v52);
 L351138:
@@ -1066,22 +1079,23 @@ L3511A0:
 }
 DECOMP_PORT(00350F58, 0)
 
+// TextureForget
 static void decomp_00351320(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     int32_t v26;
-    i32(0x4CD4B0) = 1;
+    texture::order_is_old() = 1;
     int32_t v8 = -1;
     if (self != -1) {
         int32_t v15 = self * 0x44;
-        int32_t v16 = i32(0x4D2D30);
+        int32_t v16 = texture::list();
         int32_t v17 = v15 + v16;
         int32_t v18 = i32(v17);
         if (v18 > 0) {
             v26 = v16 + v15;
         } else {
             call(f_00331DF0, 0x35137C, 0x428AB8 /* "gxForgetTexture: "%s" refcount = %d" */, v17 + 4, v18);
-            v26 = i32(0x4D2D30) + v15;
+            v26 = texture::list() + v15;
         }
         if (i32(v26 + 0x20) != 0) {
             call(f_00331E48, 0x3513A4, 0x428AE0 /* "hey: gxForgetTexture: %s is in_place!" */, v26 + 4);
@@ -1103,19 +1117,20 @@ static void decomp_00351320(void) {
 }
 DECOMP_PORT(00351320, 0)
 
+// TextureBlendAndDepth
 static void decomp_00351410(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    int32_t v14;
+    int32_t entry;
     int32_t v24;
     int32_t v27;
     int32_t v37;
     int32_t v39;
     int32_t v45;
     if (self == -1) return tail(frame, f_0034F700, 0);
-    v14 = i32(0x4D2D30) + self * 0x44;
-    call(f_0034F700, 0x351454, u8(i32(v14 + 0x1C) + 0xD) == 4);
-    v24 = u8(i32(v14 + 0x1C) + 0x14);
+    entry = texture::list() + self * 0x44;
+    call(f_0034F700, 0x351454, u8(texture::file(entry) + 0xD) == 4);
+    v24 = u8(texture::file(entry) + 0x14);
     if (v24 != 1) {
         v27 = v24 - 2;
         if (v24 != 3) goto L35147C;
@@ -1124,10 +1139,10 @@ static void decomp_00351410(void) {
     v27 = v24 - 2;
 L35147C:
     if ((uint32_t)v27 >= (uint32_t)2) {
-        v37 = i32(v14 + 0x1C);
+        v37 = texture::file(entry);
     } else {
         call(f_0034DFE0, 0x351490, 4);
-        v37 = i32(v14 + 0x1C);
+        v37 = texture::file(entry);
     }
     v39 = u8(v37 + 0xE);
     call(f_0034F7C8, 0x3514A4, 0x10, (uint32_t)v39 < (uint32_t)2);
@@ -1137,26 +1152,27 @@ L35147C:
 }
 DECOMP_PORT(00351410, kDiffNoResult)
 
+// TextureBind
 static void decomp_003514F0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     int32_t v48;
-    if (self == i32(0x4D2D38)) {
+    if (self == texture::bound()) {
         call(f_00351410, 0x351514, self);
         return tail(frame, f_0034E8C8);
     }
-    i32(0x4D2D38) = self;
+    texture::bound() = self;
     call(f_00351410, 0x351530, self);
     if (self == -1) {
         call(f_0034E8C8, 0x351544);
-        return tail(frame, f_00360680, i32(0x4D2D34), 0);
+        return tail(frame, f_00360680, texture::none_on_chip(), 0);
     }
-    int32_t v40 = i32(0x4D2D30) + self * 0x44;
-    i32(v40 + 0x40) = i32(v40 + 0x40) + 1;
+    int32_t entry = texture::list() + self * 0x44;
+    texture::uses(entry) = texture::uses(entry) + 1;
     call(f_0034E8C8, 0x351580);
-    int32_t v46 = i32(v40 + 0x38);
+    int32_t v46 = texture::large_on_chip(entry);
     if (v46 == 0) {
-        v48 = call(f_00360680, 0x3515A8, i32(v40 + 0x18), 0);
+        v48 = call(f_00360680, 0x3515A8, texture::on_chip(entry), 0);
     } else {
         v48 = call(f_00360680, 0x351594, v46, 0);
     }
@@ -1164,14 +1180,15 @@ static void decomp_003514F0(void) {
 }
 DECOMP_PORT(003514F0, kDiffNoResult)
 
+// TextureSwapEverywhere
 static void decomp_003515B8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v14 = call(f_00354A98, 0x3515DC, self);
     if (v14 < 0) {
-        v14 = i32(0x4CD4A8);
-        i32(0x4CD4A8) = v14 + 1;
+        v14 = texture_swap_all::count();
+        texture_swap_all::count() = v14 + 1;
     }
     int32_t v18 = v14 * 0x20;
     call(f_003A778C, 0x35160C, v18 + 0x3DD6D0, self);
@@ -1179,6 +1196,8 @@ static void decomp_003515B8(void) {
 }
 DECOMP_PORT(003515B8, 0)
 
+// gxTextureSummary
+// TexturesPrintUse
 static void decomp_00351638(void) {
     Frame frame(0x850);
     int32_t v13;
@@ -1186,7 +1205,7 @@ static void decomp_00351638(void) {
     int32_t v3 = frame.sp;
     int32_t v7 = 0;
     int32_t v9 = 0;
-    int32_t v11 = i32(0x4D2D30);
+    int32_t v11 = texture::list();
     for (;;) {
         if (i32(v11) <= 0) {
             v13 = i32(v11 + 0x44);
@@ -1248,7 +1267,7 @@ static void decomp_00351638(void) {
                 if (v9 > 0) {
                     v33 = i * 4;
                     for (;;) {
-                        int32_t v51 = i32(0x4D2D30) + i32(frame.sp + v33) * 0x44;
+                        int32_t v51 = texture::list() + i32(frame.sp + v33) * 0x44;
                         if (i32(v51 + 0x24) == 0) {
                             v55 = 0x428B60;
                         } else {
@@ -1267,6 +1286,8 @@ static void decomp_00351638(void) {
 }
 DECOMP_PORT(00351638, 0)
 
+// gxCreateTexture
+// TextureCreateFromPixels
 static void decomp_003517F0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1278,7 +1299,7 @@ static void decomp_003517F0(void) {
     int32_t v34;
     int32_t v36;
     int32_t v43;
-    i32(0x4CD4B0) = 1;
+    texture::order_is_old() = 1;
     int32_t v6 = e & 1;
     int32_t v8 = (e >> 1) & 1;
     int32_t v10 = 0;
@@ -1317,11 +1338,11 @@ static void decomp_003517F0(void) {
         v43 = 7 >= v36 ? v36 : 7;
     }
     int32_t v45 = -1;
-    if (i32(i32(0x4D2D30) + 0x44) != 0) {
+    if (i32(texture::list() + 0x44) != 0) {
         int32_t j = 2;
         for (;;) {
             if (j >= 0x200) break;
-            if (i32(j * 0x44 + i32(0x4D2D30)) == 0) {
+            if (i32(j * 0x44 + texture::list()) == 0) {
                 v45 = j;
                 break;
             }
@@ -1331,41 +1352,42 @@ static void decomp_003517F0(void) {
     } else {
         v45 = 1;
     }
-    int32_t v71 = i32(0x4D2D30) + v45 * 0x44;
-    call(f_003A5FD0, 0x35197C, v71, 0, 0x44);
-    i32(v71) = 1;
+    int32_t entry = texture::list() + v45 * 0x44;
+    call(f_003A5FD0, 0x35197C, entry, 0, 0x44);
+    texture::shares(entry) = 1;
     int32_t v80 = call(f_0012E870, 0x351994, 0x48, 0x428B90 /* "mem_tex" */);
-    i32(v71 + 0x14) = i32(frame.sp + 4);
+    i32(entry + 0x14) = i32(frame.sp + 4);
     int32_t v85 = i32(frame.sp);
-    i32(v71 + 0x28) = v34;
-    i32(v71 + 0x34) = 0;
-    i32(v71 + 0x38) = 0;
-    i32(v71 + 0x3C) = 0;
-    i32(v71 + 0x2C) = v80;
-    call(f_003A778C, 0x3519BC, v71 + 4, v85);
-    call(f_00352520, 0x3519D8, i32(v71 + 0x2C), i, v36, v43, (e & 4) != 0 ? 1 : v25, v26);
-    if (v32 != 0) i8(i32(v71 + 0x2C) + 0x19) = 1;
-    int32_t v100 = i32(v71 + 0x2C);
-    i32(v71 + 0x1C) = v100 + 4;
-    i32(v71 + 0x18) = call(f_003549B8, 0x3519FC, v100, 0);
+    texture::needs_blending(entry) = v34;
+    texture::large_file(entry) = 0;
+    texture::large_on_chip(entry) = 0;
+    texture::large_memory(entry) = 0;
+    i32(entry + 0x2C) = v80;
+    call(f_003A778C, 0x3519BC, entry + 4, v85);
+    call(f_00352520, 0x3519D8, i32(entry + 0x2C), i, v36, v43, (e & 4) != 0 ? 1 : v25, v26);
+    if (v32 != 0) i8(i32(entry + 0x2C) + 0x19) = 1;
+    int32_t v100 = i32(entry + 0x2C);
+    texture::file(entry) = v100 + 4;
+    texture::on_chip(entry) = call(f_003549B8, 0x3519FC, v100, 0);
     return ret(v45);
 }
 DECOMP_PORT(003517F0, 0)
 
+// TextureCreateRenderTarget
 static void decomp_00351A38(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v24;
     int32_t v18 = -1;
-    int32_t v20 = i32(0x4D2D30);
-    i32(0x4CD4B0) = 1;
+    int32_t v20 = texture::list();
+    texture::order_is_old() = 1;
     if (i32(v20 + 0x44) != 0) {
         v24 = self < 2;
         int32_t i = 2;
         for (;;) {
             if (i >= 0x200) break;
-            if (i32(i * 0x44 + i32(0x4D2D30)) == 0) {
+            if (i32(i * 0x44 + texture::list()) == 0) {
                 v18 = i;
                 break;
             }
@@ -1376,16 +1398,16 @@ static void decomp_00351A38(void) {
         v18 = 1;
         v24 = self < 2;
     }
-    int32_t v48 = i32(0x4D2D30) + v18 * 0x44;
-    call(f_003A5FD0, 0x351B0C, v48, 0, 0x44);
-    i32(v48) = 1;
+    int32_t entry = texture::list() + v18 * 0x44;
+    call(f_003A5FD0, 0x351B0C, entry, 0, 0x44);
+    texture::shares(entry) = 1;
     int32_t v56 = call(f_0012E870, 0x351B20, 0x48, 0x428B90 /* "mem_tex" */);
-    i32(v48 + 0x14) = 0;
-    i32(v48 + 0x34) = 0;
-    i32(v48 + 0x38) = 0;
-    i32(v48 + 0x3C) = 0;
-    i32(v48 + 0x2C) = v56;
-    call(f_003A778C, 0x351B40, v48 + 4, 0x428B98 /* "rtarg" */);
+    i32(entry + 0x14) = 0;
+    texture::large_file(entry) = 0;
+    texture::large_on_chip(entry) = 0;
+    texture::large_memory(entry) = 0;
+    i32(entry + 0x2C) = v56;
+    call(f_003A778C, 0x351B40, entry + 4, 0x428B98 /* "rtarg" */);
     int32_t v64 = self;
     int32_t j = 0;
     if (v24 == 0) {
@@ -1406,21 +1428,22 @@ static void decomp_00351A38(void) {
             if (v64 < 2) break;
         }
     }
-    call(f_00352520, 0x351BA8, i32(v48 + 0x2C), j, k, 1, 2, 0);
-    int32_t v76 = i32(v48 + 0x2C);
+    call(f_00352520, 0x351BA8, i32(entry + 0x2C), j, k, 1, 2, 0);
+    int32_t v76 = i32(entry + 0x2C);
     i32(v76 + 4) = self;
     int32_t v80 = i32(v76);
-    i32(v48 + 0x1C) = v76 + 4;
+    texture::file(entry) = v76 + 4;
     i8(v76 + 0x10) = 2;
     i32(v76 + 8) = b;
-    int32_t v82 = i32(v48 + 0x2C);
+    int32_t v82 = i32(entry + 0x2C);
     i32(v76 + 0xC) = 1;
     i32(v76 + 0x20) = v80;
-    i32(v48 + 0x18) = call(f_003549B8, 0x351BE0, v82, 1);
+    texture::on_chip(entry) = call(f_003549B8, 0x351BE0, v82, 1);
     return ret(v18);
 }
 DECOMP_PORT(00351A38, 0)
 
+// gxGrabTexture
 static void decomp_00351C10(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1439,7 +1462,7 @@ static void decomp_00351C10(void) {
     int32_t v61;
     if (self != -1) {
         v28 = 6;
-        v31 = i32(i32(0x4D2D30) + self * 0x44 + 0x1C);
+        v31 = i32(texture::list() + self * 0x44 + 0x1C);
         v32 = u8(v31 + 0xC);
         v33 = v32 & 0xF7;
         v34 = 0;
@@ -1496,12 +1519,13 @@ L351CE8:
 }
 DECOMP_PORT(00351C10, 0)
 
+// TextureOfScreenMakeOpaque
 static void decomp_00351DB0(void) {
     Frame frame(0x30);
     int32_t v32;
     int32_t v37;
     int32_t v44;
-    int32_t v14;
+    int32_t entry;
     int32_t v15;
     int32_t v48;
     int32_t v49;
@@ -1510,8 +1534,8 @@ static void decomp_00351DB0(void) {
     int32_t v52;
     int32_t v28;
     int32_t v30;
-    v14 = i32(0x4D2D30) + i32(0x3DD6B8) * 0x44;
-    v15 = i32(v14 + 0x1C);
+    entry = texture::list() + i32(0x3DD6B8) * 0x44;
+    v15 = texture::file(entry);
     if ((u8(v15 + 0xC) & 0xF7) == 3) {
         v20 = i32(0x3DD6BC);
         v28 = (i32(v15) >> (v20 & 0x1F)) * (i32(v15 + 4) >> (v20 & 0x1F));
@@ -1558,13 +1582,15 @@ L351E9C:
         }
     }
 L351EF4:
-    call(f_00360AE8, 0x351EFC, i32(v14 + 0x18));
+    call(f_00360AE8, 0x351EFC, texture::on_chip(entry));
     i32(0x3DD6BC) = -1;
     i32(0x3DD6B8) = -1;
     return ret(-1);
 }
 DECOMP_PORT(00351DB0, 0)
 
+// gxCopyTexture
+// TextureOfScreenCopy
 static void decomp_00351F20(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1586,12 +1612,12 @@ static void decomp_00351F20(void) {
     if (self != -1) {
         i32(0x3DD6B8) = self;
         i32(0x4D2D40) = 1;
-        v17 = i32(i32(0x4D2D30) + self * 0x44 + 0x1C);
+        v17 = i32(texture::list() + self * 0x44 + 0x1C);
     } else {
         v17 = 0;
         call(f_00331DF0, 0x351F6C, 0x428C20 /* "gxGrabOpaqueTexture: grabbing NULL texture" */, b, self);
     }
-    v39 = i32(i32(0x4D2D30) + b * 0x44 + 0x1C);
+    v39 = i32(texture::list() + b * 0x44 + 0x1C);
     v40 = i32(v39);
     v41 = 0;
     if (v40 == i32(v17)) {
@@ -1639,7 +1665,7 @@ L3520E0:
                     }
                 }
             }
-            call(f_00360AE8, 0x3521B0, i32(i32(0x4D2D30) + v108 * 0x44 + 0x18));
+            call(f_00360AE8, 0x3521B0, i32(texture::list() + v108 * 0x44 + 0x18));
             i32(0x4D2D40) = 0;
             i32(0x3DD6B8) = -1;
             return ret(-1);
@@ -1651,6 +1677,7 @@ L3520E0:
 }
 DECOMP_PORT(00351F20, kDiffNoResult)
 
+// TextureFileLink
 static void decomp_003521E8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1796,6 +1823,7 @@ L352348:
 }
 DECOMP_PORT(003521E8, kDiffNoResult)
 
+// TextureFileLoad
 static void decomp_00352400(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1830,6 +1858,7 @@ static void decomp_00352400(void) {
 }
 DECOMP_PORT(00352400, 0)
 
+// TextureMemoryCreate
 static void decomp_00352520(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1933,6 +1962,7 @@ L3526D4:
 }
 DECOMP_PORT(00352520, kDiffNoResult)
 
+// TextureDrawOrderCompare
 static void decomp_00352738(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1944,24 +1974,24 @@ static void decomp_00352738(void) {
     int32_t v8 = i32(self);
     int32_t v10 = i32(b);
     if (v8 != -1) {
-        v11 = u8(i32(i32(0x4D2D30) + v8 * 0x44 + 0x1C) + 0x11);
+        v11 = u8(i32(texture::list() + v8 * 0x44 + 0x1C) + 0x11);
     } else {
         v11 = 5;
     }
     if (v10 != -1) {
-        v21 = u8(i32(i32(0x4D2D30) + v10 * 0x44 + 0x1C) + 0x11);
+        v21 = u8(i32(texture::list() + v10 * 0x44 + 0x1C) + 0x11);
     } else {
         v21 = 5;
     }
     int32_t v30 = v11 - v21;
     if (v11 == v21) {
         if (v8 != -1) {
-            v33 = u8(i32(i32(0x4D2D30) + v8 * 0x44 + 0x1C) + 0x12);
+            v33 = u8(i32(texture::list() + v8 * 0x44 + 0x1C) + 0x12);
         } else {
             v33 = 0x32;
         }
         if (v10 != -1) {
-            v42 = u8(i32(i32(0x4D2D30) + v10 * 0x44 + 0x1C) + 0x12);
+            v42 = u8(i32(texture::list() + v10 * 0x44 + 0x1C) + 0x12);
         } else {
             v42 = 0x32;
         }
@@ -1970,7 +2000,7 @@ static void decomp_00352738(void) {
             if (v8 != -1) {
                 v30 = -1;
                 if (v10 != -1) {
-                    int32_t v53 = i32(0x4D2D30);
+                    int32_t v53 = texture::list();
                     int32_t v60 = v53 + v8 * 0x44;
                     int32_t v61 = v10 * 0x44 + v53;
                     v30 = call(f_003A72D8, 0x352858, v60 + 4, v61 + 4);
@@ -1990,12 +2020,14 @@ static void decomp_00352738(void) {
 }
 DECOMP_PORT(00352738, 0)
 
+// TextureListSort
 static void decomp_003528A0(void) {
     const int32_t self = arg(0);
     return tail(f_003A6130, self, i32(self + 0x800), 4, 0x352738);
 }
 DECOMP_PORT(003528A0, kDiffNoResult)
 
+// TextureListPrint
 static void decomp_003528B8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2014,8 +2046,8 @@ static void decomp_003528B8(void) {
             v19 = i32(self + v15);
             if (v19 != -1) {
                 if ((uint32_t)v19 < (uint32_t)0x200) {
-                    if (0 < i32(v19 * 0x44 + i32(0x4D2D30))) {
-                        v22 = i32(0x4D2D30) + v19 * 0x44 + 4;
+                    if (0 < i32(v19 * 0x44 + texture::list())) {
+                        v22 = texture::list() + v19 * 0x44 + 4;
                         goto L352968;
                     }
                 }
@@ -2025,12 +2057,12 @@ static void decomp_003528B8(void) {
             }
 L352968:
             if (v19 != -1) {
-                v47 = u8(i32(i32(0x4D2D30) + v19 * 0x44 + 0x1C) + 0x11);
+                v47 = u8(i32(texture::list() + v19 * 0x44 + 0x1C) + 0x11);
             } else {
                 v47 = 5;
             }
             if (v19 != -1) {
-                v56 = u8(i32(i32(0x4D2D30) + v19 * 0x44 + 0x1C) + 0x12);
+                v56 = u8(i32(texture::list() + v19 * 0x44 + 0x1C) + 0x12);
             } else {
                 v56 = 0x32;
             }
@@ -2044,6 +2076,7 @@ L352968:
 }
 DECOMP_PORT(003528B8, 0)
 
+// TexturesSort
 static void decomp_003529F8(void) {
     Frame frame(0x90);
     int32_t v3;
@@ -2075,15 +2108,15 @@ static void decomp_003529F8(void) {
     int32_t v108;
     int32_t v112;
     int32_t v118;
-    v3 = i32(0x4CD4B0);
+    v3 = texture::order_is_old();
     if (v3 == 0) return ret(v3);
-    i32(0x4CD4B0) = 0;
+    texture::order_is_old() = 0;
     v15 = 0;
     v24 = 0;
     for (;;) {
         v26 = -1;
         v27 = v15 + 1;
-        v28 = i32(0x4D2D30) - 0x44;
+        v28 = texture::list() - 0x44;
         v29 = v24;
         v30 = v24 + 0x4CDCB8;
         i32(v30) = 0;
@@ -2157,7 +2190,7 @@ L352B9C:
                 if (v15 < 0xA) break;
                 i32(0x4D2CE0) = 0;
                 v91 = -1;
-                v92 = i32(0x4D2D30) - 0x44;
+                v92 = texture::list() - 0x44;
                 for (;;) {
                     v96 = i32(0x4D2CE0);
                     i32(v96 * 4 + 0x4D24E0) = v91;
@@ -2206,6 +2239,7 @@ L352CB4:
 }
 DECOMP_PORT(003529F8, kDiffNoResult)
 
+// ChipTextureFree
 static void decomp_00352D20(void) {
     const int32_t self = arg(0);
     return tail(f_00360B40, self);
@@ -2213,6 +2247,7 @@ static void decomp_00352D20(void) {
 DECOMP_PORT(00352D20, kDiffNoResult)
 
 // TextureSubsystemInit
+// TextureCacheBegin
 static void decomp_00352D28(void) {
     Frame frame(0x50);
     int32_t v11 = call(f_0012E870, 0x352D54, 0x284C, 0x4293D0 /* "texcache" */);
@@ -2248,11 +2283,12 @@ static void decomp_00352D28(void) {
     i32(i32(v11 + 0x14) + 0xC4) = 0;
     call(f_003A5FD0, 0x352E44, v11 + 0x18, 0, 8);
     int32_t v68 = call(f_00354208, 0x352E4C, v11);
-    i32(0x3DD6C8) = v11;
+    texture_cache::cache() = v11;
     return ret(v68);
 }
 DECOMP_PORT(00352D28, kDiffNoResult)
 
+// TextureCacheSlotReady
 static void decomp_00352E70(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2260,7 +2296,7 @@ static void decomp_00352E70(void) {
     int32_t v16;
     int32_t v23;
     int32_t v24;
-    int32_t v31;
+    int32_t entry;
     int32_t v37;
     int32_t v44;
     int32_t v48;
@@ -2285,7 +2321,7 @@ static void decomp_00352E70(void) {
     int32_t v115;
     int32_t v116;
     int32_t v122;
-    v10 = i32(0x3DD6C8);
+    v10 = texture_cache::cache();
     v16 = v10 + self * 0x14 + 0x3C;
     v23 = i32(v16 + 4);
     v24 = 1;
@@ -2359,11 +2395,11 @@ static void decomp_00352E70(void) {
             }
         }
     } else {
-        v31 = i32(0x4D2D30) + self * 0x44;
-        call(f_00352D20, 0x352EE4, i32(v31 + 0x38));
-        i32(v31 + 0x38) = 0;
+        entry = texture::list() + self * 0x44;
+        call(f_00352D20, 0x352EE4, texture::large_on_chip(entry));
+        texture::large_on_chip(entry) = 0;
         v37 = call(f_00354368, 0x352EF0, v10);
-        v44 = call(f_00303690, 0x352F04, v37, i32(v31 + 0x3C));
+        v44 = call(f_00303690, 0x352F04, v37, texture::large_memory(entry));
         v48 = i32(v37 + 0xC);
         v49 = v37 + 8;
         if (v48 != 0) {
@@ -2393,7 +2429,7 @@ static void decomp_00352E70(void) {
             for (;;) {
                 v58 = i32(v57);
                 if (v58 == 0) {
-                    i32(v31 + 0x3C) = 0;
+                    texture::large_memory(entry) = 0;
                     goto L353108;
                 }
                 v64 = v55;
@@ -2413,6 +2449,7 @@ L353108:
 }
 DECOMP_PORT(00352E70, kDiffNoResult)
 
+// TextureCacheDraw
 static void decomp_00353140(void) {
     Frame frame(0xB0);
     int32_t v129;
@@ -2421,7 +2458,7 @@ static void decomp_00353140(void) {
     int32_t v148;
     int32_t v23;
     int32_t v24;
-    int32_t v32;
+    int32_t entry;
     int32_t v38;
     int32_t v45;
     int32_t v49;
@@ -2448,7 +2485,7 @@ static void decomp_00353140(void) {
     int32_t v120;
     int32_t v122;
     int32_t v123;
-    v4 = i32(0x3DD6C8);
+    v4 = texture_cache::cache();
     v9 = 0;
     i32(frame.sp + 8) = v4 + 0x2C;
     i32(frame.sp + 4) = v4 + 0x20;
@@ -2528,11 +2565,11 @@ static void decomp_00353140(void) {
                 }
             }
         } else {
-            v32 = i32(0x4D2D30) + v9 * 0x44;
-            call(f_00352D20, 0x3531CC, i32(v32 + 0x38));
-            i32(v32 + 0x38) = 0;
+            entry = texture::list() + v9 * 0x44;
+            call(f_00352D20, 0x3531CC, texture::large_on_chip(entry));
+            texture::large_on_chip(entry) = 0;
             v38 = call(f_00354368, 0x3531D8, v4);
-            v45 = call(f_00303690, 0x3531EC, v38, i32(v32 + 0x3C));
+            v45 = call(f_00303690, 0x3531EC, v38, texture::large_memory(entry));
             v49 = i32(v38 + 0xC);
             v50 = v9 + 1;
             if (v49 == 0) {
@@ -2564,7 +2601,7 @@ static void decomp_00353140(void) {
                 for (;;) {
                     v61 = i32(v60);
                     if (v61 == 0) {
-                        i32(v32 + 0x3C) = 0;
+                        texture::large_memory(entry) = 0;
                         goto L353408;
                     }
                     v67 = v58;
@@ -2590,14 +2627,16 @@ L35340C:
 }
 DECOMP_PORT(00353140, kDiffNoResult)
 
+// TextureCacheRemove
 static void decomp_00353460(void) {
     const int32_t self = arg(0);
-    return tail(f_00353E00, i32(0x3DD6C8), self);
+    return tail(f_00353E00, texture_cache::cache(), self);
 }
 DECOMP_PORT(00353460, kDiffNoResult)
 
+// TexturesPictureBegin
 static void decomp_003534D8(void) {
-    int32_t v4 = i32(0x4D2D30);
+    int32_t v4 = texture::list();
     int32_t v5 = 0x1FF;
     for (;;) {
         f32(v4 + 0x30) = 1e+12f;
@@ -2622,11 +2661,12 @@ static void decomp_003534D8(void) {
         f32(v11 + 0x30) = 1e+12f;
         i32(v12 + 0x40) = 0;
         f32(v12 + 0x30) = 1e+12f;
-        if (v5 < 0) return tail(f_003541B8, i32(0x3DD6C8), kKeep, kKeep, v4);
+        if (v5 < 0) return tail(f_003541B8, texture_cache::cache(), kKeep, kKeep, v4);
     }
 }
 DECOMP_PORT(003534D8, kDiffNoResult)
 
+// TexturesPictureEnd
 static void decomp_00353568(void) {
     Frame frame(0x460);
     int32_t v9;
@@ -2658,23 +2698,23 @@ static void decomp_00353568(void) {
     v9 = 0;
     v11 = 0;
     for (;;) {
-        v15 = i32(0x4D2D30) + v9;
+        v15 = texture::list() + v9;
         v16 = i32(v15 + 0x34);
         if (i32(v15) > 0) {
-            v19 = i32(0x4D2D30);
+            v19 = texture::list();
             if (v16 == 0) goto L353628;
             v21 = v11;
             if (i32(v15 + 0x40) > 0) {
                 v22 = i32(v15 + 0x1C);
                 v25 = i32(v22 + 4);
                 v26 = i32(v22);
-                call(f_00354108, 0x353608, i32(0x3DD6C8), v21, 1, Num(to_float((v26 >= v25 ? v26 : v25) * 2) * f32(v15 + 0x30) - 1.0f));
-                v19 = i32(0x4D2D30);
+                call(f_00354108, 0x353608, texture_cache::cache(), v21, 1, Num(to_float((v26 >= v25 ? v26 : v25) * 2) * f32(v15 + 0x30) - 1.0f));
+                v19 = texture::list();
                 goto L353628;
             }
-            call(f_00354108, 0x353624, i32(0x3DD6C8), v21, 0, Num(4.0f));
+            call(f_00354108, 0x353624, texture_cache::cache(), v21, 0, Num(4.0f));
         }
-        v19 = i32(0x4D2D30);
+        v19 = texture::list();
 L353628:
         v45 = v9 + 0x44;
         v46 = v11 + 1;
@@ -2690,26 +2730,26 @@ L353628:
                 v55 = i32(v53 + 0x1C);
                 v58 = i32(v55 + 4);
                 v59 = i32(v55);
-                call(f_00354108, 0x353694, i32(0x3DD6C8), v46, 1, Num(to_float((v59 >= v58 ? v59 : v58) * 2) * f32(v47 + 0x30) - 1.0f));
+                call(f_00354108, 0x353694, texture_cache::cache(), v46, 1, Num(to_float((v59 >= v58 ? v59 : v58) * 2) * f32(v47 + 0x30) - 1.0f));
                 v11 += 2;
                 goto L3536B8;
             }
-            call(f_00354108, 0x3536B4, i32(0x3DD6C8), v46, 0, Num(4.0f));
+            call(f_00354108, 0x3536B4, texture_cache::cache(), v46, 0, Num(4.0f));
         }
         v11 += 2;
 L3536B8:
         v9 += 0x88;
         if (v11 >= 0x200) {
-            v80 = i32(0x3DD6C8);
+            v80 = texture_cache::cache();
             if (i32(0x3DD6C4) == 0) {
-                v81 = i32(0x3DD6C8);
+                v81 = texture_cache::cache();
                 v83 = i32(v81 + 0x283C);
                 for (;;) {
-                    v80 = i32(0x3DD6C8);
+                    v80 = texture_cache::cache();
                     if (v83 == 0) break;
                     if (i32(v83 + 4) == 2) {
                         if (call(f_003546A8, 0x353708, v81, i32(v83), i32(v83 + 0xC) + 2, 0) != 0) i32(v83 + 4) = 0;
-                        v80 = i32(0x3DD6C8);
+                        v80 = texture_cache::cache();
                         break;
                     }
                     v83 = i32(v83 + 0x10);
@@ -2748,13 +2788,14 @@ L3536B8:
                 }
             }
             i32(v80 + 0x2848) = v100 + 1;
-            i32(0x4D2D38) = -2;
+            texture::bound() = -2;
             return ret(0x4D0000);
         }
     }
 }
 DECOMP_PORT(00353568, kDiffNoResult)
 
+// TexturesStaticInit2
 static void decomp_003537D0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3537E4, 0x4CD4A0));
@@ -2806,6 +2847,7 @@ L35386C:
 }
 DECOMP_PORT(003537F0, kDiffNoResult)
 
+// HeapNodeUnlink
 static void decomp_00353888(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2850,19 +2892,22 @@ L353904:
 }
 DECOMP_PORT(00353888, kDiffNoResult)
 
+// TextureCacheIsIdle
 static void decomp_00353920(void) {
-    int32_t v1 = i32(0x3DD6C8);
+    int32_t v1 = texture_cache::cache();
     int32_t v2 = 0;
     if (v1 == 0 || i32(v1 + 4) != 0) v2 = 1;
     return ret(v2);
 }
 DECOMP_PORT(00353920, 0)
 
+// TextureLoadFlagGet
 static void decomp_00353948(void) {
     return ret(i32(0x3DD6C4));
 }
 DECOMP_PORT(00353948, 0)
 
+// TextureLoadFlagSet
 static void decomp_00353958(void) {
     const int32_t self = arg(0);
     i32(0x3DD6C4) = self;
@@ -2870,16 +2915,18 @@ static void decomp_00353958(void) {
 }
 DECOMP_PORT(00353958, kDiffNoResult)
 
+// TextureIsComplete
 static void decomp_00353968(void) {
     const int32_t self = arg(0);
     if (self == -1) return ret(1);
-    int32_t v9 = i32(0x4D2D30) + self * 0x44;
+    int32_t entry = texture::list() + self * 0x44;
     int32_t v11 = 0;
-    if (i32(v9 + 0x34) == 0 || i32(v9 + 0x38) != 0) v11 = 1;
+    if (texture::large_file(entry) == 0 || texture::large_on_chip(entry) != 0) v11 = 1;
     return ret(v11);
 }
 DECOMP_PORT(00353968, 0)
 
+// TextureNeedNow
 static void decomp_003539B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2887,34 +2934,37 @@ static void decomp_003539B8(void) {
     if (self != -1) {
         call(f_00353470, 0x3539EC, self, Num(1.0f), Num(1e-05f));
         v2 = 0xF4240;
-        i32(self * 0x44 + i32(0x4D2D30) + 0x40) = 0xF4240;
+        i32(self * 0x44 + texture::list() + 0x40) = 0xF4240;
     }
     return ret(v2);
 }
 DECOMP_PORT(003539B8, kDiffNoResult)
 
+// SetDetailPerPixel
 static void decomp_00353A20(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
-    f32(0x3DD6CC) = (x0 + x0) / to_float(self);
+    texture_cache::detail_per_pixel() = (x0 + x0) / to_float(self);
     return ret(0x3E0000);
 }
 DECOMP_PORT(00353A20, 0)
 
+// TextureCacheEnd
 static void decomp_00353A40(void) {
     Frame frame(0x20);
     int32_t v7 = result();
-    int32_t v5 = i32(0x3DD6C8);
+    int32_t v5 = texture_cache::cache();
     if (v5 == 0) {
-        i32(0x3DD6C8) = 0;
+        texture_cache::cache() = 0;
     } else {
         v7 = call(f_003542E8, 0x353A64, v5, 3);
-        i32(0x3DD6C8) = 0;
+        texture_cache::cache() = 0;
     }
     return ret(v7);
 }
 DECOMP_PORT(00353A40, kDiffNoResult)
 
+// HeapNew
 static void decomp_00353A78(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -2953,10 +3003,10 @@ static void decomp_00353A78(void) {
                 if (v29 == 0) {
                     if (v26 != 0) {
                         int32_t v116 = i32(v26);
-                        if (i32(v116 * 0x44 + i32(0x4D2D30) + 0x3C) != 0 && call(f_003546A8, 0x353CE4, self, v116, i32(v26 + 0xC) + 2, 0) != 0) i32(v26 + 4) = 0;
+                        if (i32(v116 * 0x44 + texture::list() + 0x3C) != 0 && call(f_003546A8, 0x353CE4, self, v116, i32(v26 + 0xC) + 2, 0) != 0) i32(v26 + 4) = 0;
                     }
                 } else {
-                    int32_t v38 = i32(0x4D2D30);
+                    int32_t v38 = texture::list();
                     i32(v16 + 0x10) = 0;
                     for (;;) {
                         v41 = 0;
@@ -3036,6 +3086,7 @@ static void decomp_00353A78(void) {
 }
 DECOMP_PORT(00353A78, kDiffNoResult)
 
+// TextureCacheRequest
 static void decomp_00353D30(void) {
     Frame frame(0xA0);
     int32_t v20 = result();
@@ -3068,6 +3119,7 @@ static void decomp_00353D30(void) {
 }
 DECOMP_PORT(00353D30, kDiffNoResult)
 
+// TextureCacheFindSlot
 static void decomp_00353E00(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -3076,7 +3128,7 @@ static void decomp_00353E00(void) {
     int32_t v7;
     int32_t v22;
     int32_t v23;
-    int32_t v31;
+    int32_t entry;
     int32_t v37;
     int32_t v44;
     int32_t v48;
@@ -3181,11 +3233,11 @@ static void decomp_00353E00(void) {
                 }
             }
         } else {
-            v31 = i32(0x4D2D30) + v7 * 0x44;
-            call(f_00352D20, 0x353E7C, i32(v31 + 0x38));
-            i32(v31 + 0x38) = 0;
+            entry = texture::list() + v7 * 0x44;
+            call(f_00352D20, 0x353E7C, texture::large_on_chip(entry));
+            texture::large_on_chip(entry) = 0;
             v37 = call(f_00354368, 0x353E88, self);
-            v44 = call(f_00303690, 0x353E9C, v37, i32(v31 + 0x3C));
+            v44 = call(f_00303690, 0x353E9C, v37, texture::large_memory(entry));
             v48 = i32(v37 + 0xC);
             v49 = v7 + 1;
             if (v48 == 0) {
@@ -3217,7 +3269,7 @@ static void decomp_00353E00(void) {
                 for (;;) {
                     v60 = i32(v59);
                     if (v60 == 0) {
-                        i32(v31 + 0x3C) = 0;
+                        texture::large_memory(entry) = 0;
                         goto L3540B8;
                     }
                     v66 = v57;
@@ -3239,6 +3291,7 @@ L3540BC:
 }
 DECOMP_PORT(00353E00, kDiffNoResult)
 
+// TextureCacheTouch
 static void decomp_00354108(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3263,6 +3316,7 @@ static void decomp_00354108(void) {
 }
 DECOMP_PORT(00354108, kDiffNoResult)
 
+// TextureCacheListInit
 static void decomp_003541B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3281,6 +3335,7 @@ static void decomp_003541B8(void) {
 }
 DECOMP_PORT(003541B8, kDiffNoResult)
 
+// TextureCacheInit
 static void decomp_00354208(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3331,6 +3386,7 @@ static void decomp_00354208(void) {
 }
 DECOMP_PORT(00354208, kDiffNoResult)
 
+// TextureCacheDestroy
 static void decomp_003542E8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3341,21 +3397,24 @@ static void decomp_003542E8(void) {
 }
 DECOMP_PORT(003542E8, kDiffNoResult)
 
+// TextureLargerSide
 static void decomp_00354338(void) {
     const int32_t self = arg(0);
-    int32_t v8 = i32(self * 0x44 + i32(0x4D2D30) + 0x1C);
+    int32_t v8 = i32(self * 0x44 + texture::list() + 0x1C);
     int32_t v9 = i32(v8 + 4);
     int32_t v10 = i32(v8);
     return ret(v10 < v9 ? v9 : v10);
 }
 DECOMP_PORT(00354338, 0)
 
+// TextureCacheFirstTexture
 static void decomp_00354368(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 0x38) + 4));
 }
 DECOMP_PORT(00354368, 0)
 
+// TextureCacheFree
 static void decomp_00354378(void) {
     Frame frame(0x20);
     int32_t v8 = result();
@@ -3400,6 +3459,7 @@ static void decomp_003543D0(void) {
 }
 DECOMP_PORT(003543D0, kDiffNoResult)
 
+// TextureCacheInitHeap
 static void decomp_00354470(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3408,42 +3468,45 @@ static void decomp_00354470(void) {
 }
 DECOMP_PORT(00354470, kDiffNoResult)
 
+// TextureLargeArrived
 static void decomp_00354498(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     int32_t v23 = i32(b + 0xC);
-    int32_t v26 = i32(0x4D2D30) + i32(b + 4) * 0x44;
-    i32(v26 + 0x3C) = i32(b + 8);
+    int32_t entry = texture::list() + i32(b + 4) * 0x44;
+    texture::large_memory(entry) = i32(b + 8);
     call(f_003521E8, 0x3544F4, c, 0x428DF8 /* "mip0" */);
-    i32(v26 + 0x38) = call(f_00350D78, 0x35450C, c, 0, i32(0x3DD6B4), v23);
+    texture::large_on_chip(entry) = call(f_00350D78, 0x35450C, c, 0, i32(0x3DD6B4), v23);
     i32(b + 0xC) = 0;
     call(f_00131AA8, 0x35451C, i32(b));
     i32(b) = 0;
     i32(b + 8) = 0;
     call(f_003537F0, 0x354534, self + 4, self, b);
-    i32(self + 0x18) = i32(self + 0x18) + i32(v26 + 0x34);
+    i32(self + 0x18) = i32(self + 0x18) + texture::large_file(entry);
     return ret(i32(b + 4));
 }
 DECOMP_PORT(00354498, 0)
 
+// TextureLargeRead
 static void decomp_00354568(void) {
     Frame frame(0x10);
     const int32_t b = arg(1);
-    int32_t v10 = i32(0x4D2D30);
+    int32_t v10 = texture::list();
     i32(b + 0x10) = -1;
     return ret(call(f_001322E0, 0x3545A8, i32(b), i32(b + 8), i32(i32(b + 4) * 0x44 + v10 + 0x34), 0));
 }
 DECOMP_PORT(00354568, kDiffNoResult)
 
 // TextureLoadHiResTm0
+// TextureLargeAsk
 static void decomp_003545B8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
-    call(f_003A778C, 0x3545F8, frame.sp, i32(0x4D2D30) + c * 0x44 + 4);
+    call(f_003A778C, 0x3545F8, frame.sp, texture::list() + c * 0x44 + 4);
     int32_t v26 = call(f_003A7E30, 0x354604, frame.sp, 0x2E);
     int32_t v35 = i8(0x4289DC);
     i32(v26) = i32(0x4289D8 /* ".tm0" */);
@@ -3459,6 +3522,7 @@ static void decomp_003545B8(void) {
 }
 DECOMP_PORT(003545B8, kDiffNoResult)
 
+// TextureUserAdd
 static void decomp_003546A8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -3469,7 +3533,7 @@ static void decomp_003546A8(void) {
     int32_t v11 = i32(self + 0x10);
     int32_t v12 = 0;
     if (v11 != 0) {
-        int32_t v19 = i32(0x4D2D30);
+        int32_t v19 = texture::list();
         i32(v11 + 0xC) = d;
         i32(v11 + 8) = c;
         int32_t v25 = v19 + b * 0x44;
@@ -3525,6 +3589,7 @@ static void decomp_003546A8(void) {
 }
 DECOMP_PORT(003546A8, 0)
 
+// TextureUserRemove
 static void decomp_00354808(void) {
     int32_t v2 = result();
     const int32_t self = arg(0);
@@ -3544,6 +3609,7 @@ static void decomp_00354808(void) {
 DECOMP_PORT(00354808, kDiffNoResult)
 
 // TextureMip0PoolResize
+// TextureCacheResize
 static void decomp_00354838(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3560,6 +3626,7 @@ static void decomp_00354838(void) {
 }
 DECOMP_PORT(00354838, kDiffNoResult)
 
+// TextureCacheDestructor
 static void decomp_00354908(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3580,6 +3647,7 @@ static void decomp_00354908(void) {
 }
 DECOMP_PORT(00354908, kDiffNoResult)
 
+// TextureListFree
 static void decomp_00354980(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -3595,11 +3663,12 @@ static void decomp_00354980(void) {
 }
 DECOMP_PORT(00354980, kDiffNoResult)
 
+// TextureFromMemory
 static void decomp_003549B8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(0x4D2D38) = -2;
+    texture::bound() = -2;
     call(f_003A5FD0, 0x3549EC, frame.sp, 0, 0x24);
     int32_t v19 = u8(self + 0x19);
     int32_t v23 = i32(self + 0xC);
@@ -3634,16 +3703,17 @@ static void decomp_003549B8(void) {
 }
 DECOMP_PORT(003549B8, 0)
 
+// TextureSwapFind
 static void decomp_00354A98(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     int32_t v22;
     int32_t i = 0;
-    if (i32(0x4CD4A8) > 0) {
+    if (texture_swap_all::count() > 0) {
         int32_t v13 = i * 0x20;
         for (;;) {
             int32_t v17 = call(f_003A72D8, 0x354AE0, self, v13 + 0x3DD6D0);
-            int32_t v21 = i32(0x4CD4A8);
+            int32_t v21 = texture_swap_all::count();
             if (v17 == 0) {
                 v22 = i;
                 return ret(v22);
@@ -3658,35 +3728,41 @@ static void decomp_00354A98(void) {
 }
 DECOMP_PORT(00354A98, 0)
 
+// TextureNone
 static void decomp_00354B20(void) {
     return ret(-1);
 }
 DECOMP_PORT(00354B20, 0)
 
+// TexturesUnusedNothing1
 static void decomp_00354B28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00354B28, 0)
 
+// TexturesUnusedNothing2
 static void decomp_00354B30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00354B30, 0)
 
+// TexturesUnusedNothing3
 static void decomp_00354B38(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00354B38, 0)
 
+// TexturesUnusedNothing4
 static void decomp_00354B40(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00354B40, 0)
 
+// TextureFillChecks
 static void decomp_00354B48(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(0x4D2CE8);
@@ -3716,6 +3792,7 @@ static void decomp_00354B48(void) {
 }
 DECOMP_PORT(00354B48, kDiffNoResult)
 
+// TextureOrderGet
 static void decomp_00354BB8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3728,6 +3805,7 @@ static void decomp_00354BB8(void) {
 }
 DECOMP_PORT(00354BB8, kDiffNoResult)
 
+// TextureListOfOrder
 static void decomp_00354C00(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -3742,6 +3820,7 @@ static void decomp_00354C00(void) {
 }
 DECOMP_PORT(00354C00, kDiffNoResult)
 
+// TextureSetWrap
 static void decomp_00354C60(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3751,7 +3830,7 @@ static void decomp_00354C60(void) {
         v19 = -2;
         i32(0x3DD6C0) = -2;
     } else {
-        call(f_0035CF10, 0x354C98, i32(i32(0x4D2D30) + self * 0x44 + 0x18));
+        call(f_0035CF10, 0x354C98, i32(texture::list() + self * 0x44 + 0x18));
         v19 = 0x3E0000;
         i32(0x3DD6C0) = self;
     }
@@ -3759,30 +3838,32 @@ static void decomp_00354C60(void) {
 }
 DECOMP_PORT(00354C60, kDiffNoResult)
 
+// TextureDrawOrder
 static void decomp_00354CD0(void) {
     const int32_t self = arg(0);
-    if (self != -1) return ret(u8(i32(i32(0x4D2D30) + self * 0x44 + 0x1C) + 0x11));
+    if (self != -1) return ret(u8(i32(texture::list() + self * 0x44 + 0x1C) + 0x11));
     return ret(5);
 }
 DECOMP_PORT(00354CD0, 0)
 
+// TextureRelease
 static void decomp_00354D08(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
     int32_t v4 = -1;
     if (self != -1) {
-        int32_t v12 = i32(0x4D2D30) + self * 0x44;
-        if (i32(v12 + 0x20) == 0) {
+        int32_t entry = texture::list() + self * 0x44;
+        if (texture::is_made(entry) == 0) {
             v4 = call(f_00351320, 0x354D80, self);
         } else {
-            i32(0x4CD4B0) = 1;
-            v4 = i32(v12) - 1;
-            i32(v12) = v4;
+            texture::order_is_old() = 1;
+            v4 = texture::shares(entry) - 1;
+            texture::shares(entry) = v4;
             if (v4 == 0) {
-                v4 = i32(v12 + 0x1C);
+                v4 = texture::file(entry);
                 if (v4 != 0) {
-                    i32(v12 + 0x1C) = 0;
-                    v4 = call(f_00360B40, 0x354D6C, i32(v12 + 0x18));
+                    texture::file(entry) = 0;
+                    v4 = call(f_00360B40, 0x354D6C, texture::on_chip(entry));
                 }
             }
         }
@@ -3791,19 +3872,21 @@ static void decomp_00354D08(void) {
 }
 DECOMP_PORT(00354D08, kDiffNoResult)
 
+// TextureFree
 static void decomp_00354D90(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    i32(0x4CD4B0) = 1;
-    int32_t v13 = i32(0x4D2D30) + self * 0x44;
-    call(f_00360B40, 0x354DC4, i32(v13 + 0x18));
-    call(f_00354980, 0x354DCC, i32(v13 + 0x2C));
-    int32_t v23 = call(f_0012DC30, 0x354DD4, i32(v13 + 0x2C));
-    i32(v13) = 0;
+    texture::order_is_old() = 1;
+    int32_t entry = texture::list() + self * 0x44;
+    call(f_00360B40, 0x354DC4, texture::on_chip(entry));
+    call(f_00354980, 0x354DCC, i32(entry + 0x2C));
+    int32_t v23 = call(f_0012DC30, 0x354DD4, i32(entry + 0x2C));
+    texture::shares(entry) = 0;
     return ret(v23);
 }
 DECOMP_PORT(00354D90, 0)
 
+// TextureLoadB
 static void decomp_00354DE8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3812,6 +3895,7 @@ static void decomp_00354DE8(void) {
 }
 DECOMP_PORT(00354DE8, 0)
 
+// TextureLoadC
 static void decomp_00354E08(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3820,15 +3904,17 @@ static void decomp_00354E08(void) {
 }
 DECOMP_PORT(00354E08, 0)
 
+// TextureOfScreenEnd
 static void decomp_00354E28(void) {
     Frame frame(0x20);
-    call(f_00360AE8, 0x354E58, i32(i32(0x4D2D30) + i32(0x3DD6B8) * 0x44 + 0x18));
+    call(f_00360AE8, 0x354E58, i32(texture::list() + i32(0x3DD6B8) * 0x44 + 0x18));
     i32(0x3DD6B8) = -1;
     i32(0x4D2D40) = 0;
     return ret(-1);
 }
 DECOMP_PORT(00354E28, 0)
 
+// TextureOfScreenBegin
 static void decomp_00354E78(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3836,7 +3922,7 @@ static void decomp_00354E78(void) {
     if (self != -1) {
         i32(0x4D2D40) = 1;
         i32(0x3DD6B8) = self;
-        v11 = i32(i32(0x4D2D30) + self * 0x44 + 0x1C);
+        v11 = i32(texture::list() + self * 0x44 + 0x1C);
     } else {
         call(f_00331DF0, 0x354E98, 0x428C20 /* "gxGrabOpaqueTexture: grabbing NULL texture" */);
         v11 = 0;
@@ -3845,27 +3931,30 @@ static void decomp_00354E78(void) {
 }
 DECOMP_PORT(00354E78, 0)
 
+// TextureFreeMade
 static void decomp_00354EE0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    i32(0x4CD4B0) = 1;
-    int32_t v13 = i32(0x4D2D30) + self * 0x44;
-    call(f_00360B40, 0x354F14, i32(v13 + 0x18));
-    call(f_00354980, 0x354F1C, i32(v13 + 0x2C));
-    int32_t v23 = call(f_0012DC30, 0x354F24, i32(v13 + 0x2C));
-    i32(v13) = 0;
+    texture::order_is_old() = 1;
+    int32_t entry = texture::list() + self * 0x44;
+    call(f_00360B40, 0x354F14, texture::on_chip(entry));
+    call(f_00354980, 0x354F1C, i32(entry + 0x2C));
+    int32_t v23 = call(f_0012DC30, 0x354F24, i32(entry + 0x2C));
+    texture::shares(entry) = 0;
     return ret(v23);
 }
 DECOMP_PORT(00354EE0, kDiffNoResult)
 
+// TextureUsesCompare
 static void decomp_00354F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v6 = i32(0x4D2D30);
+    int32_t v6 = texture::list();
     return ret(i32(i32(self) * 0x44 + v6 + 0x40) - i32(i32(b) * 0x44 + v6 + 0x40));
 }
 DECOMP_PORT(00354F38, 0)
 
+// TextureIsThere
 static void decomp_00354F70(void) {
     const int32_t self = arg(0);
     Num r2 = 1.0f;
@@ -3874,20 +3963,23 @@ static void decomp_00354F70(void) {
 }
 DECOMP_PORT(00354F70, kDiffFloatRet)
 
+// TextureLayerWithin
 static void decomp_00354F90(void) {
     const int32_t self = arg(0);
-    if (self != -1) return ret(u8(i32(i32(0x4D2D30) + self * 0x44 + 0x1C) + 0x12));
+    if (self != -1) return ret(u8(i32(texture::list() + self * 0x44 + 0x1C) + 0x12));
     return ret(0x32);
 }
 DECOMP_PORT(00354F90, 0)
 
+// TextureLayer
 static void decomp_00354FC8(void) {
     const int32_t self = arg(0);
-    if (self != -1) return ret(u8(i32(i32(0x4D2D30) + self * 0x44 + 0x1C) + 0x11));
+    if (self != -1) return ret(u8(i32(texture::list() + self * 0x44 + 0x1C) + 0x11));
     return ret(5);
 }
 DECOMP_PORT(00354FC8, 0)
 
+// TextureRepeats
 static void decomp_00355000(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3898,7 +3990,7 @@ static void decomp_00355000(void) {
         return ret(1);
     }
     int32_t v13 = 0;
-    int32_t v17 = u8(i32(i32(0x4D2D30) + self * 0x44 + 0x1C) + 0xE);
+    int32_t v17 = u8(i32(texture::list() + self * 0x44 + 0x1C) + 0xE);
     int32_t v18 = (uint32_t)v17 < (uint32_t)2;
     i32(b) = v18;
     if (v17 == 2 || v17 == 0) v13 = 1;
@@ -3907,68 +3999,75 @@ static void decomp_00355000(void) {
 }
 DECOMP_PORT(00355000, 0)
 
+// TextureNeedsBlending
 static void decomp_00355068(void) {
     const int32_t self = arg(0);
-    if (self != -1) return ret(i32(i32(0x4D2D30) + self * 0x44 + 0x28));
+    if (self != -1) return ret(i32(texture::list() + self * 0x44 + 0x28));
     return ret(1);
 }
 DECOMP_PORT(00355068, 0)
 
+// TextureBoundName
 static void decomp_00355098(void) {
-    int32_t v2 = i32(0x4D2D38);
+    int32_t v2 = texture::bound();
     if (v2 == -1) return ret(0x428B08 /* "TEXTURE_NULL" */);
-    if ((uint32_t)v2 < (uint32_t)0x200) if (0 < i32(v2 * 0x44 + i32(0x4D2D30))) return ret(i32(0x4D2D30) + v2 * 0x44 + 4);
+    if ((uint32_t)v2 < (uint32_t)0x200) if (0 < i32(v2 * 0x44 + texture::list())) return ret(texture::list() + v2 * 0x44 + 4);
     return ret(0x428B18 /* "(INVALID)" */);
 }
 DECOMP_PORT(00355098, 0)
 
+// TextureName
 static void decomp_00355108(void) {
     const int32_t self = arg(0);
     if (self == -1) return ret(0x428B08 /* "TEXTURE_NULL" */);
-    if ((uint32_t)self < (uint32_t)0x200) if (0 < i32(self * 0x44 + i32(0x4D2D30))) return ret(i32(0x4D2D30) + self * 0x44 + 4);
+    if ((uint32_t)self < (uint32_t)0x200) if (0 < i32(self * 0x44 + texture::list())) return ret(texture::list() + self * 0x44 + 4);
     return ret(0x428B18 /* "(INVALID)" */);
 }
 DECOMP_PORT(00355108, 0)
 
+// TextureIsValid
 static void decomp_00355178(void) {
     const int32_t self = arg(0);
     int32_t v3 = 0;
-    if ((uint32_t)self < (uint32_t)0x200) v3 = 0 < i32(self * 0x44 + i32(0x4D2D30));
+    if ((uint32_t)self < (uint32_t)0x200) v3 = 0 < i32(self * 0x44 + texture::list());
     return ret(v3);
 }
 DECOMP_PORT(00355178, 0)
 
+// TextureSwapsClear
 static void decomp_003551B0(void) {
-    i32(0x4CD4A8) = 0;
+    texture_swap_all::count() = 0;
     return ret(0x4D0000);
 }
 DECOMP_PORT(003551B0, kDiffNoResult)
 
+// TextureStateForget
 static void decomp_003551C0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     call(f_00351410, 0x3551D8, -1);
     call(f_0034E8C8, 0x3551E0);
     call(f_00360680, 0x3551EC, self, 0);
-    i32(0x4D2D38) = -2;
+    texture::bound() = -2;
     return ret(-2);
 }
 DECOMP_PORT(003551C0, 0)
 
+// TextureShareAgain
 static void decomp_00355208(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
-    i32(0x4CD4B0) = 1;
+    texture::order_is_old() = 1;
     int32_t v4 = -1;
     if (self != -1) {
-        int32_t v13 = i32(0x4D2D30) + self * 0x44;
-        v4 = i32(v13) - 1;
-        i32(v13) = v4;
+        int32_t entry = texture::list() + self * 0x44;
+        v4 = texture::shares(entry) - 1;
+        texture::shares(entry) = v4;
         if (v4 == 0) {
-            v4 = i32(v13 + 0x1C);
+            v4 = texture::file(entry);
             if (v4 != 0) {
-                i32(v13 + 0x1C) = 0;
-                v4 = call(f_00360B40, 0x355260, i32(v13 + 0x18));
+                texture::file(entry) = 0;
+                v4 = call(f_00360B40, 0x355260, texture::on_chip(entry));
             }
         }
     }
@@ -3976,6 +4075,7 @@ static void decomp_00355208(void) {
 }
 DECOMP_PORT(00355208, 0)
 
+// TextureLoadPlain
 static void decomp_00355270(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3984,6 +4084,7 @@ static void decomp_00355270(void) {
 }
 DECOMP_PORT(00355270, 0)
 
+// TextureLoad
 static void decomp_00355290(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3992,6 +4093,7 @@ static void decomp_00355290(void) {
 }
 DECOMP_PORT(00355290, 0)
 
+// gxTextureClearStaticTextures
 static void decomp_003552B0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -4000,25 +4102,25 @@ static void decomp_003552B0(void) {
     i32(0x4D2D3C) = self < 9;
     i32(0x4CD4AC) = 0;
     for (;;) {
-        int32_t v17 = i32(0x4D2D30);
+        int32_t v17 = texture::list();
         int32_t v18 = v17 + v14;
         int32_t v21 = v14 + 0x44;
         if (i32(v18) != 0) {
             if (i32(v18 + 0x24) != 0) call(f_00331DF0, 0x355320, 0x428910 /* "gxTextureClearStaticTextures: %s still resident" */, v18 + 4);
-            v17 = i32(0x4D2D30);
+            v17 = texture::list();
             v21 = v14 + 0x44;
         }
         int32_t v28 = v17 + v21;
-        int32_t v30 = i32(0x4D2D30);
+        int32_t v30 = texture::list();
         if (i32(v28) != 0) {
             if (i32(v28 + 0x24) != 0) call(f_00331DF0, 0x35534C, 0x428910 /* "gxTextureClearStaticTextures: %s still resident" */, v28 + 4);
-            v30 = i32(0x4D2D30);
+            v30 = texture::list();
         }
         int32_t v38 = v30 + v14 + 0x88;
-        int32_t v40 = i32(0x4D2D30);
+        int32_t v40 = texture::list();
         if (i32(v38) != 0) {
             if (i32(v38 + 0x24) != 0) call(f_00331DF0, 0x355378, 0x428910 /* "gxTextureClearStaticTextures: %s still resident" */, v38 + 4);
-            v40 = i32(0x4D2D30);
+            v40 = texture::list();
         }
         int32_t v48 = v40 + v14 + 0xCC;
         if (i32(v48) == 0) {
@@ -4040,17 +4142,20 @@ static void decomp_003552B0(void) {
 }
 DECOMP_PORT(003552B0, kDiffNoResult)
 
+// TextureChipRecord
 static void decomp_00355400(void) {
     const int32_t self = arg(0);
-    return ret(i32(self * 0x44 + i32(0x4D2D30) + 0x18));
+    return ret(i32(self * 0x44 + texture::list() + 0x18));
 }
 DECOMP_PORT(00355400, 0)
 
+// RenderTargetGet
 static void decomp_00355420(void) {
     return ret(i32(0x3DD678));
 }
 DECOMP_PORT(00355420, kDiffNoResult)
 
+// CacheHeapBlockInit
 static void decomp_00355430(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4064,6 +4169,7 @@ static void decomp_00355430(void) {
 }
 DECOMP_PORT(00355430, 0)
 
+// CacheHeapSplit
 static void decomp_00355468(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4081,6 +4187,7 @@ static void decomp_00355468(void) {
 }
 DECOMP_PORT(00355468, 0)
 
+// CacheHeapJoin
 static void decomp_003554E0(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -4102,6 +4209,7 @@ static void decomp_003554E0(void) {
 }
 DECOMP_PORT(003554E0, 0)
 
+// CacheHeapAreNeighbours
 static void decomp_00355548(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4113,6 +4221,7 @@ static void decomp_00355548(void) {
 }
 DECOMP_PORT(00355548, 0)
 
+// CacheHeapHeaderOf
 static void decomp_00355588(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4120,6 +4229,7 @@ static void decomp_00355588(void) {
 }
 DECOMP_PORT(00355588, 0)
 
+// CacheHeapDataOf
 static void decomp_00355598(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4127,6 +4237,7 @@ static void decomp_00355598(void) {
 }
 DECOMP_PORT(00355598, 0)
 
+// CacheHeapAlign
 static void decomp_003555A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4135,6 +4246,7 @@ static void decomp_003555A8(void) {
 }
 DECOMP_PORT(003555A8, 0)
 
+// CacheHeapSetAlignment
 static void decomp_003555C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4143,6 +4255,7 @@ static void decomp_003555C0(void) {
 }
 DECOMP_PORT(003555C0, kDiffNoResult)
 
+// CacheHeapDestroy
 static void decomp_003555E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4157,6 +4270,7 @@ static void decomp_003555E0(void) {
 }
 DECOMP_PORT(003555E0, kDiffNoResult)
 
+// TextureWaitListInsert
 static void decomp_00355648(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4179,6 +4293,7 @@ static void decomp_00355648(void) {
 }
 DECOMP_PORT(00355648, kDiffNoResult)
 
+// TextureWaitListAdd
 static void decomp_00355690(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4198,6 +4313,7 @@ static void decomp_00355690(void) {
 }
 DECOMP_PORT(00355690, kDiffNoResult)
 
+// HeapInit
 static void decomp_003556C8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -4208,6 +4324,7 @@ static void decomp_003556C8(void) {
 }
 DECOMP_PORT(003556C8, kDiffNoResult)
 
+// HeapDump
 static void decomp_003556D8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);

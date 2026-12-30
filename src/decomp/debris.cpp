@@ -16,6 +16,7 @@ void f_0030A148(void), f_0030B0F8(void), f_00331E48(void);
 
 using namespace decomp_lang;
 
+// EngineSmokeReadCars
 static void decomp_002ED840(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -47,6 +48,7 @@ static void decomp_002ED840(void) {
 }
 DECOMP_PORT(002ED840, kDiffNoResult)
 
+// EngineSmokeUpdateSystems
 static void decomp_002ED948(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -60,6 +62,7 @@ static void decomp_002ED948(void) {
 }
 DECOMP_PORT(002ED948, kDiffNoResult)
 
+// EngineSmokeReset
 static void decomp_002ED9B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -72,6 +75,7 @@ static void decomp_002ED9B8(void) {
 }
 DECOMP_PORT(002ED9B8, kDiffNoResult)
 
+// EngineSmokeInit
 static void decomp_002EDA18(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -83,6 +87,7 @@ static void decomp_002EDA18(void) {
 }
 DECOMP_PORT(002EDA18, 0)
 
+// SmallFireSmokeSpew
 static void decomp_002EDA58(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -92,6 +97,7 @@ static void decomp_002EDA58(void) {
 }
 DECOMP_PORT(002EDA58, kDiffNoResult)
 
+// LargeFireSmokeSpew
 static void decomp_002EDAA8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -101,12 +107,14 @@ static void decomp_002EDAA8(void) {
 }
 DECOMP_PORT(002EDAA8, kDiffNoResult)
 
+// AmbientDustDrawSystem
 static void decomp_002EDAF8(void) {
     const int32_t self = arg(0);
     return tail(f_00303160, i32(self + 8));
 }
 DECOMP_PORT(002EDAF8, 0)
 
+// SparksBegin
 static void decomp_002EDB00(void) {
     Frame frame(0xF0);
     call(f_00303120, 0x2EDB2C, frame.sp);
@@ -157,6 +165,7 @@ static void decomp_002EDB00(void) {
 }
 DECOMP_PORT(002EDB00, kDiffNoResult)
 
+// SparksEnd
 static void decomp_002EDD50(void) {
     Frame frame(0x40);
     call(f_0021CAF8, 0x2EDD74, 0x2EE778);
@@ -185,6 +194,7 @@ static void decomp_002EDD50(void) {
 }
 DECOMP_PORT(002EDD50, kDiffNoResult)
 
+// SparksUpdate
 static void decomp_002EDE48(void) {
     Frame frame(0xA0);
     int32_t v57;
@@ -254,6 +264,7 @@ static void decomp_002EDE48(void) {
 }
 DECOMP_PORT(002EDE48, kDiffNoResult)
 
+// SparksDraw
 static void decomp_002EE118(void) {
     Frame frame(0x10);
     call(f_00303160, 0x2EE130, i32(0x3D9474));
@@ -264,6 +275,7 @@ static void decomp_002EE118(void) {
 }
 DECOMP_PORT(002EE118, kDiffNoResult)
 
+// FeathersMake
 static void decomp_002EE160(void) {
     Frame frame(0xB0);
     call(f_00303120, 0x2EE174, frame.sp);
@@ -301,6 +313,7 @@ static void decomp_002EE160(void) {
 }
 DECOMP_PORT(002EE160, kDiffNoResult)
 
+// SparksOnHit
 static void decomp_002EE2A8(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -407,6 +420,7 @@ L2EE478:
 }
 DECOMP_PORT(002EE2A8, 0)
 
+// SparksOnScrape
 static void decomp_002EE5B0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -448,6 +462,7 @@ static void decomp_002EE5B0(void) {
 }
 DECOMP_PORT(002EE5B0, 0)
 
+// SparksOnCrash
 static void decomp_002EE778(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -510,12 +525,14 @@ L2EE82C:
 }
 DECOMP_PORT(002EE778, 0)
 
+// DebrisStaticInit
 static void decomp_002EE8E0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2EE8F4, 0x4AE690));
 }
 DECOMP_PORT(002EE8E0, 0)
 
+// CrashFlashDraw
 static void decomp_002EE900(void) {
     Frame frame(0x70);
     int32_t v37;
@@ -553,6 +570,7 @@ static void decomp_002EE900(void) {
 }
 DECOMP_PORT(002EE900, kDiffNoResult)
 
+// FeathersSpew
 static void decomp_002EE9E8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -574,6 +592,7 @@ static void decomp_002EE9E8(void) {
 }
 DECOMP_PORT(002EE9E8, kDiffNoResult)
 
+// DebrisSayGrass
 static void decomp_002EEA98(void) {
     Frame frame(0x10);
     int32_t v3 = i32(0x4AE540);
@@ -585,6 +604,7 @@ static void decomp_002EEA98(void) {
 }
 DECOMP_PORT(002EEA98, kDiffNoResult)
 
+// FeathersDraw
 static void decomp_002EEAD8(void) {
     Frame frame(0x10);
     int32_t v4 = i32(0x3D9478);
@@ -592,6 +612,7 @@ static void decomp_002EEAD8(void) {
 }
 DECOMP_PORT(002EEAD8, kDiffNoResult)
 
+// SparksReset
 static void decomp_002EEB08(void) {
     Frame frame(0x10);
     int32_t v3 = i32(0x3D9470);

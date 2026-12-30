@@ -86,6 +86,7 @@ static void decomp_00381D40(void) {
 DECOMP_PORT_INSIDE(00381D40, kDiffNoResult)
 
 // One icon by itself, for the directions a place gives (0x383FC8): (radar, place, x, y, size)
+// RadarDrawIconAt
 static void decomp_003821E0(void) {
     const int32_t radar = arg(0), place = arg(1);
     const Num x = arg_f(0), y = arg_f(1), size = arg_f(2);
@@ -94,6 +95,7 @@ static void decomp_003821E0(void) {
 DECOMP_PORT(003821E0, kDiffNoResult)
 
 // Start of the program: a list and a number nothing else of the radar reads.
+// RadarStaticInit
 static void decomp_003821F8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x38220C, 0x4DDCA8);

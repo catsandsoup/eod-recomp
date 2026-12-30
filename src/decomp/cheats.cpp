@@ -31,6 +31,7 @@ static void decomp_002B6DB8(void) {
 }
 DECOMP_PORT(002B6DB8, 0)
 
+// CheatCareerUnlock
 static void decomp_002B6E00(void) {
     Frame frame(0x20);
     call(f_002E06A0, 0x2B6E10);
@@ -46,30 +47,35 @@ static void decomp_002B6E00(void) {
 }
 DECOMP_PORT(002B6E00, 0)
 
+// CheatUnlockAllDrivers
 static void decomp_002B6E70(void) {
     const int32_t self = arg(0);
     return tail(f_0012CAB8, self);
 }
 DECOMP_PORT(002B6E70, 0)
 
+// CheatFeatComplete
 static void decomp_002B6E78(void) {
     const int32_t self = arg(0);
     return tail(f_002051F8, self);
 }
 DECOMP_PORT(002B6E78, 0)
 
+// CheatsUnusedNothing1
 static void decomp_002B6E80(void) {
     // reads register 2 on entry: v3
     return;
 }
 DECOMP_PORT(002B6E80, 0)
 
+// CheatsStaticInit
 static void decomp_002B6E90(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2B6EA4, 0x4A8288));
 }
 DECOMP_PORT(002B6E90, 0)
 
+// MenuDoHack
 static void decomp_002B6EB0(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -84,6 +90,7 @@ static void decomp_002B6EB0(void) {
 }
 DECOMP_PORT(002B6EB0, kDiffNoResult)
 
+// CheatGet
 static void decomp_002B6F20(void) {
     const int32_t self = arg(0);
     if (self >= 0 && self < 0x21) return ret(self * 0x24 + 0x3D765C);
@@ -91,11 +98,13 @@ static void decomp_002B6F20(void) {
 }
 DECOMP_PORT(002B6F20, 0)
 
+// CheatCount
 static void decomp_002B6F50(void) {
     return ret(0x21);
 }
 DECOMP_PORT(002B6F50, 0)
 
+// CheatButtonsAsText
 static void decomp_002B6F58(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -200,6 +209,7 @@ L2B70F0:
 }
 DECOMP_PORT(002B6F58, 0)
 
+// CheatButtonName
 static void decomp_002B7138(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -260,6 +270,7 @@ static void decomp_002B7138(void) {
 }
 DECOMP_PORT(002B7138, 0)
 
+// CheatFeatText
 static void decomp_002B72A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -276,6 +287,7 @@ static void decomp_002B72A8(void) {
 }
 DECOMP_PORT(002B72A8, 0)
 
+// CheatUnlockText
 static void decomp_002B7308(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -292,16 +304,19 @@ static void decomp_002B7308(void) {
 }
 DECOMP_PORT(002B7308, 0)
 
+// CheatMoneyText
 static void decomp_002B7360(void) {
     return ret(0x417678 /* "give player money" */);
 }
 DECOMP_PORT(002B7360, 0)
 
+// CheatEverythingText
 static void decomp_002B7370(void) {
     return ret(0x417618 /* "unlock everything" */);
 }
 DECOMP_PORT(002B7370, 0)
 
+// AttractRaceSetup
 static void decomp_002B7380(void) {
     Frame frame(0x4690);
     const SetupOwner setup(frame.sp);
@@ -352,6 +367,7 @@ static void decomp_002B7380(void) {
 }
 DECOMP_PORT(002B7380, 0)
 
+// CheatsStaticInit2
 static void decomp_002B7570(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2B7584, 0x4A82A8);
@@ -364,6 +380,7 @@ static void decomp_002B7570(void) {
 }
 DECOMP_PORT(002B7570, 0)
 
+// AttractMoviePlay
 static void decomp_002B75B0(void) {
     Frame frame(0x60);
     i32(0x3D7AF4) = 1;
@@ -376,11 +393,13 @@ static void decomp_002B75B0(void) {
 }
 DECOMP_PORT(002B75B0, kDiffNoResult)
 
+// AttractMovieWasPlayed
 static void decomp_002B7610(void) {
     return ret(i32(0x3D7AF4));
 }
 DECOMP_PORT(002B7610, 0)
 
+// AttractRaceGone
 static void decomp_002B7620(void) {
     Frame frame(0x20);
     call(f_00331DF0, 0x2B7634, 0x4177C8 /* "mattract: Sorry this type of attract mode no longer function" */);

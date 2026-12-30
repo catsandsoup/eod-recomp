@@ -14,6 +14,7 @@ void f_00337718(void), f_003A3CC8(void);
 
 using namespace decomp_lang;
 
+// RaceMusicBegin
 static void decomp_00268B08(void) {
     Frame frame(0x70);
     Num r76;
@@ -54,6 +55,7 @@ static void decomp_00268B08(void) {
 }
 DECOMP_PORT(00268B08, kDiffNoResult)
 
+// RaceMusicUpdate
 static void decomp_00268CD0(void) {
     Frame frame(0xA0);
     uint64_t v68;
@@ -164,12 +166,14 @@ L268EC4:
 }
 DECOMP_PORT(00268CD0, kDiffNoResult)
 
+// RaceMusicStaticInit
 static void decomp_002690C0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2690D4, 0x4A15E8));
 }
 DECOMP_PORT(002690C0, 0)
 
+// RaceMusicFadeOut
 static void decomp_002690E0(void) {
     f32(0x3D72E4) = f32(0x3D72E0);
     f32(0x3D72EC) = f32(kRaceClock);
@@ -180,6 +184,7 @@ static void decomp_002690E0(void) {
 }
 DECOMP_PORT(002690E0, kDiffNoResult)
 
+// RaceMusicNext
 static void decomp_00269128(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_002688F8, 0x269138);
@@ -189,6 +194,7 @@ static void decomp_00269128(void) {
 }
 DECOMP_PORT(00269128, kDiffNoResult)
 
+// RaceMusicAsk
 static void decomp_00269158(void) {
     const int32_t self = arg(0);
     i32(0x3D72F4) = self;
@@ -197,6 +203,7 @@ static void decomp_00269158(void) {
 }
 DECOMP_PORT(00269158, kDiffNoResult)
 
+// RaceMusicStart
 static void decomp_00269170(void) {
     Frame frame(0x30);
     Num r17;
@@ -225,6 +232,7 @@ static void decomp_00269170(void) {
 }
 DECOMP_PORT(00269170, kDiffNoResult)
 
+// RaceMusicEnd
 static void decomp_00269258(void) {
     f32(0x3D72E4) = f32(0x3D72E0);
     f32(0x3D72EC) = f32(kRaceClock);
@@ -235,6 +243,7 @@ static void decomp_00269258(void) {
 }
 DECOMP_PORT(00269258, kDiffNoResult)
 
+// SwapWords2
 static void decomp_002692A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -246,6 +255,7 @@ static void decomp_002692A0(void) {
 }
 DECOMP_PORT(002692A0, 0)
 
+// RaceMusicAskAgain
 static void decomp_002692B8(void) {
     const int32_t self = arg(0);
     i32(0x3D72F4) = self;
@@ -254,6 +264,7 @@ static void decomp_002692B8(void) {
 }
 DECOMP_PORT(002692B8, 0)
 
+// RaceMusicStop
 static void decomp_002692D0(void) {
     Num r4 = f32(kRaceClock);
     f32(0x3D72E4) = f32(0x3D72E0);
@@ -265,6 +276,7 @@ static void decomp_002692D0(void) {
 }
 DECOMP_PORT(002692D0, kDiffFloatRet)
 
+// RaceMusicNextAgain
 static void decomp_00269318(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_002688F8, 0x269328);
@@ -274,6 +286,7 @@ static void decomp_00269318(void) {
 }
 DECOMP_PORT(00269318, 0)
 
+// RaceMusicFadeTo
 static void decomp_00269348(void) {
     const Num x0 = arg_f(0);
     Num r4 = f32(kRaceClock);
@@ -284,6 +297,7 @@ static void decomp_00269348(void) {
 }
 DECOMP_PORT(00269348, kDiffFloatRet)
 
+// RaceMusicQueue
 static void decomp_00269378(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -298,6 +312,7 @@ static void decomp_00269378(void) {
 }
 DECOMP_PORT(00269378, 0)
 
+// RaceMusicSecondsLeft
 static void decomp_002693D0(void) {
     Frame frame(0x10);
     int32_t v4;
@@ -309,6 +324,7 @@ static void decomp_002693D0(void) {
 }
 DECOMP_PORT(002693D0, kDiffFloatRet)
 
+// RaceMusicSpeechLeft
 static void decomp_002693F0(void) {
     Frame frame(0x10);
     Num r7;
@@ -324,36 +340,42 @@ static void decomp_002693F0(void) {
 }
 DECOMP_PORT(002693F0, kDiffFloatRet)
 
+// RaceMusicNothing1
 static void decomp_00269428(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00269428, kDiffNoResult)
 
+// RaceMusicNothing2
 static void decomp_00269430(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00269430, kDiffNoResult)
 
+// RaceMusicNothing3
 static void decomp_00269438(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00269438, kDiffNoResult)
 
+// RaceMusicNothing4
 static void decomp_00269440(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00269440, kDiffNoResult)
 
+// RaceMusicNothing5
 static void decomp_00269448(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00269448, kDiffNoResult)
 
+// UiClampInt
 static void decomp_00269450(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -367,6 +389,7 @@ static void decomp_00269450(void) {
 }
 DECOMP_PORT(00269450, 0)
 
+// UiStyleByKindJump
 static void decomp_002694B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);

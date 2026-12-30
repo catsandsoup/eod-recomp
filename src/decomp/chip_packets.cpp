@@ -23,6 +23,7 @@ void f_003AFE60(void);
 
 using namespace decomp_lang;
 
+// VertexStride
 static void decomp_003647B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -30,6 +31,7 @@ static void decomp_003647B0(void) {
 }
 DECOMP_PORT(003647B0, 0)
 
+// DrawListAddVertex
 static void decomp_003647C8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -64,6 +66,7 @@ static void decomp_003647C8(void) {
 }
 DECOMP_PORT(003647C8, kDiffNoResult)
 
+// PacketDrawListNew
 static void decomp_00364930(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -81,6 +84,7 @@ static void decomp_00364930(void) {
 }
 DECOMP_PORT(00364930, 0)
 
+// DrawListNextBlock
 static void decomp_003649C0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -95,6 +99,7 @@ static void decomp_003649C0(void) {
 }
 DECOMP_PORT(003649C0, kDiffNoResult)
 
+// VertexWrite
 static void decomp_00364A18(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -133,6 +138,7 @@ L364A40:
 }
 DECOMP_PORT(00364A18, kDiffNoResult)
 
+// DrawListSizeFor
 static void decomp_00364AF8(void) {
     const int32_t b = arg(1);
     int32_t v11 = b * 7 + quotient(b + 0x3B, 0x3C) * 0xF;
@@ -140,6 +146,7 @@ static void decomp_00364AF8(void) {
 }
 DECOMP_PORT(00364AF8, 0)
 
+// DrawListAddLine
 static void decomp_00364B38(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -177,6 +184,7 @@ static void decomp_00364B38(void) {
 }
 DECOMP_PORT(00364B38, kDiffNoResult)
 
+// PacketDrawListInit
 static void decomp_00364CA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -194,6 +202,7 @@ static void decomp_00364CA0(void) {
 }
 DECOMP_PORT(00364CA0, 0)
 
+// DrawListFinish
 static void decomp_003651D8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x30);
@@ -204,6 +213,7 @@ static void decomp_003651D8(void) {
 }
 DECOMP_PORT(003651D8, 0)
 
+// ClearRectColour
 static void decomp_00365208(void) {
     Frame frame(0x20);
     show_return(frame, 0x10);
@@ -220,6 +230,7 @@ static void decomp_00365208(void) {
 }
 DECOMP_PORT(00365208, kDiffNoResult)
 
+// ClearRectPacked
 static void decomp_00365238(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -232,12 +243,14 @@ static void decomp_00365238(void) {
 }
 DECOMP_PORT(00365238, kDiffNoResult)
 
+// DrawStatesAllDirty
 static void decomp_00365270(void) {
     i32(0x4D8B74) = 0x1FFFFF;
     return ret(0x1FFFFF);
 }
 DECOMP_PORT(00365270, 0)
 
+// LightingSwitch
 static void decomp_00365288(void) {
     const int32_t self = arg(0);
     if (self == 0) {
@@ -261,6 +274,7 @@ static void decomp_00365308(void) {
 }
 DECOMP_PORT_INSIDE(00365308, kDiffFloatRet)
 
+// AlphaTestSet
 static void decomp_00365350(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -281,6 +295,7 @@ static void decomp_00365350(void) {
 }
 DECOMP_PORT(00365350, kDiffNoResult)
 
+// TextureClampSet
 static void decomp_003653C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -294,6 +309,7 @@ static void decomp_003653C8(void) {
 }
 DECOMP_PORT(003653C8, kDiffNoResult)
 
+// EnvironmentMapStrength
 static void decomp_00365478(void) {
     Frame frame(0x10);
     int32_t v3 = i32(0x4D8750);
@@ -305,6 +321,7 @@ static void decomp_00365478(void) {
 }
 DECOMP_PORT(00365478, 0)
 
+// DepthWriteSet
 static void decomp_003654B8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x4D8B7C);
@@ -317,6 +334,7 @@ static void decomp_003654B8(void) {
 }
 DECOMP_PORT(003654B8, 0)
 
+// AlphaSet
 static void decomp_00365510(void) {
     Frame frame(0x10);
     const Num x0 = arg_f(0);
@@ -326,6 +344,7 @@ static void decomp_00365510(void) {
 }
 DECOMP_PORT(00365510, 0)
 
+// GeometryStateReset
 static void decomp_00365550(void) {
     Frame frame(0x10);
     call(f_00365270, 0x365560);
@@ -353,11 +372,13 @@ static void decomp_00365578(void) {
 }
 DECOMP_PORT_INSIDE(00365578, kDiffNoResult)
 
+// PacketDebugMissing
 static void decomp_00365608(void) {
     return tail(f_00331DF0, 0x42A220 /* "debug dma doesn't exist" */);
 }
 DECOMP_PORT(00365608, 0)
 
+// DmaListEnd
 static void decomp_00365618(void) {
     const int32_t self = arg(0);
     int32_t v13;
@@ -379,6 +400,7 @@ static void decomp_00365618(void) {
 }
 DECOMP_PORT(00365618, kDiffNoResult)
 
+// PacketBufferEndTag
 static void decomp_00365680(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -399,6 +421,7 @@ static void decomp_00365680(void) {
 }
 DECOMP_PORT(00365680, kDiffNoResult)
 
+// PacketBuffersBegin
 static void decomp_003656E0(void) {
     Frame frame(0xA0);
     int32_t v21 = call(f_0012E870, 0x365734, 0x2C, 0x42A2F8 /* "vif-dma-pair" */);
@@ -443,6 +466,7 @@ static void decomp_003656E0(void) {
 }
 DECOMP_PORT(003656E0, kDiffNoResult)
 
+// PictureBuffersSwap
 static void decomp_00365868(void) {
     return tail(f_00366EB0, i32(0x3E597C));
 }
@@ -474,6 +498,7 @@ static void decomp_00365878(void) {
 }
 DECOMP_PORT_INSIDE(00365878, kDiffNoResult)
 
+// dmaTrace
 static void decomp_00365948(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(0x3E5978);
@@ -490,16 +515,19 @@ static void decomp_00365948(void) {
 }
 DECOMP_PORT(00365948, 0)
 
+// GeometryBuffersSwap
 static void decomp_003659D8(void) {
     return tail(f_00366EB0, i32(0x3E5978));
 }
 DECOMP_PORT(003659D8, 0)
 
+// GeometryBuffersEndTag
 static void decomp_003659E8(void) {
     return tail(f_00365680, i32(0x3E5978), 0x3E5900);
 }
 DECOMP_PORT(003659E8, kDiffNoResult)
 
+// PacketsWaitDone
 static void decomp_00365A00(void) {
     Frame frame(0x50);
     int32_t v59;
@@ -541,6 +569,7 @@ static void decomp_00365A00(void) {
 }
 DECOMP_PORT(00365A00, kDiffNoResult)
 
+// PacketsWaitShort
 static void decomp_00365B70(void) {
     i32(0x4D8C24) = 0x1388;
     if (i32(0x4D8C24) > 0) {
@@ -573,6 +602,7 @@ static void decomp_00365B70(void) {
 }
 DECOMP_PORT(00365B70, kDiffNoResult)
 
+// PacketPrintLine
 static void decomp_00365C98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -581,6 +611,7 @@ static void decomp_00365C98(void) {
 }
 DECOMP_PORT(00365C98, kDiffNoResult)
 
+// PacketPrintUnpack
 static void decomp_00365CC8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -621,6 +652,7 @@ static void decomp_00365CC8(void) {
 }
 DECOMP_PORT(00365CC8, 0)
 
+// PacketPrintCode
 static void decomp_00365E00(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -712,6 +744,7 @@ L366190:
 }
 DECOMP_PORT(00365E00, kDiffNoResult)
 
+// PacketPrintChain
 static void decomp_003661F0(void) {
     Frame frame(0x1A0);
     const int32_t self = arg(0);
@@ -817,6 +850,7 @@ static void decomp_003661F0(void) {
 }
 DECOMP_PORT(003661F0, kDiffNoResult)
 
+// PacketPrintNamedChain
 static void decomp_003664A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -827,6 +861,7 @@ static void decomp_003664A8(void) {
 }
 DECOMP_PORT(003664A8, kDiffNoResult)
 
+// PacketPrintStates
 static void decomp_003664F0(void) {
     Frame frame(0x320);
     int32_t v14;
@@ -1006,6 +1041,7 @@ L366814:
 }
 DECOMP_PORT(003664F0, kDiffNoResult)
 
+// PacketReport
 static void decomp_00366868(void) {
     Frame frame(0x40);
     i32(0x10003000) = 8;
@@ -1028,27 +1064,32 @@ static void decomp_00366868(void) {
 }
 DECOMP_PORT(00366868, kDiffNoResult)
 
+// PacketReportShort
 static void decomp_00366A20(void) {
     return tail(f_00331E48, 0x42AA30 /* "dmaReport" */);
 }
 DECOMP_PORT(00366A20, 0)
 
+// PacketDebugStop1
 static void decomp_00366A30(void) {
     return tail(f_00331DF0, 0x42AA40 /* "did dmaDebugVIF" */);
 }
 DECOMP_PORT(00366A30, 0)
 
+// PacketDebugStop2
 static void decomp_00366A40(void) {
     return tail(f_00331DF0, 0x42AA50 /* "did dmaDebugGIF" */);
 }
 DECOMP_PORT(00366A40, 0)
 
+// ChipPacketsStaticInit
 static void decomp_00366A50(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x366A64, 0x4D8C28));
 }
 DECOMP_PORT(00366A50, 0)
 
+// PacketPrintf
 static void decomp_00366A70(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -1099,6 +1140,7 @@ static void decomp_00366A70(void) {
 }
 DECOMP_PORT(00366A70, kDiffNoResult)
 
+// QuadwordsDiffer
 static void decomp_00366BA8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1109,6 +1151,7 @@ static void decomp_00366BA8(void) {
 }
 DECOMP_PORT(00366BA8, 0)
 
+// QuadwordsSame
 static void decomp_00366BC8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1119,12 +1162,14 @@ static void decomp_00366BC8(void) {
 }
 DECOMP_PORT(00366BC8, 0)
 
+// ChipPacketsUnusedNothing1
 static void decomp_00366BE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00366BE8, 0)
 
+// PacketBuffersFlip
 static void decomp_00366BF0(void) {
     Frame frame(0x50);
     int32_t v5 = i32(0x3E5978);
@@ -1140,12 +1185,14 @@ static void decomp_00366BF0(void) {
 }
 DECOMP_PORT(00366BF0, 0)
 
+// PacketNothing
 static void decomp_00366C80(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00366C80, kDiffNoResult)
 
+// PacketAdvance
 static void decomp_00366CD0(void) {
     const int32_t self = arg(0);
     int32_t v16;
@@ -1165,6 +1212,7 @@ static void decomp_00366CD0(void) {
 }
 DECOMP_PORT(00366CD0, 0)
 
+// PacketBuffersFlipOnly
 static void decomp_00366E20(void) {
     int32_t v2 = i32(0x3E5978);
     int32_t v4 = i32(0x3E597C);
@@ -1175,6 +1223,7 @@ static void decomp_00366E20(void) {
 }
 DECOMP_PORT(00366E20, 0)
 
+// PacketBuffersEnd
 static void decomp_00366E58(void) {
     Frame frame(0x30);
     int32_t v8 = result();
@@ -1192,12 +1241,14 @@ static void decomp_00366E58(void) {
 }
 DECOMP_PORT(00366E58, kDiffNoResult)
 
+// PacketBufferClearOther
 static void decomp_00366EB0(void) {
     const int32_t self = arg(0);
     return tail(f_00366F58, (1 - i32(self + 0x28)) * 0x14 + self);
 }
 DECOMP_PORT(00366EB0, 0)
 
+// PacketBufferPairDestroy
 static void decomp_00366ED0(void) {
     Frame frame(0x40);
     int32_t v14 = result();
@@ -1225,6 +1276,7 @@ L366F20:
 }
 DECOMP_PORT(00366ED0, kDiffNoResult)
 
+// PacketBufferClear
 static void decomp_00366F58(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0xC);
@@ -1234,6 +1286,7 @@ static void decomp_00366F58(void) {
 }
 DECOMP_PORT(00366F58, 0)
 
+// PacketBufferDelete
 static void decomp_00366F68(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1246,6 +1299,7 @@ static void decomp_00366F68(void) {
 }
 DECOMP_PORT(00366F68, kDiffNoResult)
 
+// PacketBufferInit
 static void decomp_00366FC0(void) {
     Frame frame(0x30);
     int32_t v12 = result();

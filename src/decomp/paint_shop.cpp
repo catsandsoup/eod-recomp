@@ -51,6 +51,7 @@ void f_003A7068(void), f_003A70E0(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// VibrationMenuLoop
 static void decomp_002CDD08(void) {
     Frame frame(0x170);
     i32(frame.sp + 0x110) = 0;
@@ -113,11 +114,13 @@ static void decomp_002CDD08(void) {
 }
 DECOMP_PORT(002CDD08, kDiffNoResult)
 
+// VibrationMenuHideGroup
 static void decomp_002CDF80(void) {
     return tail(f_00271420, 1);
 }
 DECOMP_PORT(002CDF80, 0)
 
+// PaintShopStaticInit
 static void decomp_002CDF88(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2CDF9C, 0x4A8B98);
@@ -131,6 +134,7 @@ static void decomp_002CDF88(void) {
 }
 DECOMP_PORT(002CDF88, 0)
 
+// VibrationMenuAccept
 static void decomp_002CDFD8(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2CDFE8);
@@ -138,6 +142,7 @@ static void decomp_002CDFD8(void) {
 }
 DECOMP_PORT(002CDFD8, 0)
 
+// VibrationMenuBack
 static void decomp_002CDFF8(void) {
     Frame frame(0x10);
     call(f_002A0B38, 0x2CE008);
@@ -145,6 +150,7 @@ static void decomp_002CDFF8(void) {
 }
 DECOMP_PORT(002CDFF8, 0)
 
+// VibrationMenuKeepIndex
 static void decomp_002CE018(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x2CE028);
@@ -153,18 +159,21 @@ static void decomp_002CE018(void) {
 }
 DECOMP_PORT(002CE018, 0)
 
+// VibrationChoiceWord
 static void decomp_002CE040(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 4) * 4 + i32(self + 8)));
 }
 DECOMP_PORT(002CE040, 0)
 
+// VibrationChoiceValue
 static void decomp_002CE058(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 4) * 4 + i32(self + 0xC)));
 }
 DECOMP_PORT(002CE058, 0)
 
+// VibrationChoiceNext
 static void decomp_002CE070(void) {
     const int32_t self = arg(0);
     i32(self + 4) = modulo(i32(self + 4) + 1, i32(self + 0x10));
@@ -172,6 +181,7 @@ static void decomp_002CE070(void) {
 }
 DECOMP_PORT(002CE070, 0)
 
+// VibrationChoicePrevious
 static void decomp_002CE090(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0x10);
@@ -180,6 +190,7 @@ static void decomp_002CE090(void) {
 }
 DECOMP_PORT(002CE090, 0)
 
+// WheelChoiceInit
 static void decomp_002CE0B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -188,6 +199,7 @@ static void decomp_002CE0B8(void) {
 }
 DECOMP_PORT(002CE0B8, 0)
 
+// ChoiceInit7
 static void decomp_002CE0D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -197,6 +209,7 @@ static void decomp_002CE0D0(void) {
 }
 DECOMP_PORT(002CE0D0, 0)
 
+// VibrationChoiceStore
 static void decomp_002CE0F8(void) {
     const int32_t self = arg(0);
     int32_t v5 = i32(self + 4) * 4 + i32(self + 8);
@@ -205,234 +218,275 @@ static void decomp_002CE0F8(void) {
 }
 DECOMP_PORT(002CE0F8, 0)
 
+// RemovedPartNothing1
 static void decomp_002CE118(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE118, kDiffNoResult)
 
+// RemovedPartZero1
 static void decomp_002CE120(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE120, 0)
 
+// RemovedPartNothing2
 static void decomp_002CE128(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE128, kDiffNoResult)
 
+// RemovedPartNothing3
 static void decomp_002CE130(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE130, kDiffNoResult)
 
+// RemovedPartZero2
 static void decomp_002CE138(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE138, 0)
 
+// PaintShopUnusedZero1
 static void decomp_002CE140(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE140, 0)
 
+// RemovedPartNothing4
 static void decomp_002CE148(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE148, kDiffNoResult)
 
+// RemovedPartNothing5
 static void decomp_002CE150(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE150, kDiffNoResult)
 
+// RemovedPartNothing6
 static void decomp_002CE158(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE158, kDiffNoResult)
 
+// RemovedPartNothing7
 static void decomp_002CE160(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE160, kDiffNoResult)
 
+// PaintShopUnusedNothing1
 static void decomp_002CE168(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE168, 0)
 
+// PaintShopUnusedNothing2
 static void decomp_002CE170(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE170, 0)
 
+// RemovedPartZero3
 static void decomp_002CE178(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE178, 0)
 
+// RemovedPartZero4
 static void decomp_002CE180(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE180, 0)
 
+// PaintShopUnusedNothing3
 static void decomp_002CE188(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE188, 0)
 
+// RemovedPartNothing8
 static void decomp_002CE190(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE190, kDiffNoResult)
 
+// RemovedPartZero5
 static void decomp_002CE198(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE198, 0)
 
+// RemovedPartZero6
 static void decomp_002CE1A0(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE1A0, 0)
 
+// RemovedPartNothing9
 static void decomp_002CE1A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1A8, kDiffNoResult)
 
+// PaintShopUnusedNothing4
 static void decomp_002CE1B0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1B0, 0)
 
+// PaintShopUnusedNothing5
 static void decomp_002CE1B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1B8, 0)
 
+// RemovedPartOne
 static void decomp_002CE1C0(void) {
     return ret(1);
 }
 DECOMP_PORT(002CE1C0, 0)
 
+// PaintShopUnusedZero2
 static void decomp_002CE1C8(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE1C8, 0)
 
+// RemovedPartNothing10
 static void decomp_002CE1D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1D0, kDiffNoResult)
 
+// RemovedPartNothing11
 static void decomp_002CE1D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1D8, kDiffNoResult)
 
+// RemovedPartNothing12
 static void decomp_002CE1E0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1E0, 0)
 
+// RemovedPartNothing13
 static void decomp_002CE1E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE1E8, 0)
 
+// RemovedPartZero7
 static void decomp_002CE1F0(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE1F0, 0)
 
+// PaintShopUnusedZero3
 static void decomp_002CE1F8(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE1F8, 0)
 
+// RemovedPartNothing14
 static void decomp_002CE200(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE200, 0)
 
+// PaintShopUnusedNothing6
 static void decomp_002CE208(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE208, 0)
 
+// RemovedPartNothing15
 static void decomp_002CE210(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE210, kDiffNoResult)
 
+// RemovedPartNothing16
 static void decomp_002CE218(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE218, kDiffNoResult)
 
+// RemovedPartNothing17
 static void decomp_002CE220(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE220, kDiffNoResult)
 
+// RemovedPartNothing18
 static void decomp_002CE228(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE228, kDiffNoResult)
 
+// RemovedPartNothing19
 static void decomp_002CE230(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE230, kDiffNoResult)
 
+// RemovedPartNothing20
 static void decomp_002CE238(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE238, 0)
 
+// RemovedPartZero8
 static void decomp_002CE240(void) {
     return ret(0);
 }
 DECOMP_PORT(002CE240, 0)
 
+// RemovedPartNothing21
 static void decomp_002CE248(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE248, kDiffNoResult)
 
+// RemovedPartNothing22
 static void decomp_002CE250(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CE250, kDiffNoResult)
 
+// TemplateControlInit
 static void decomp_002CE258(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -471,6 +525,7 @@ static void decomp_002CE258(void) {
 }
 DECOMP_PORT(002CE258, 0)
 
+// TemplateControlDestroy
 static void decomp_002CE378(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -505,6 +560,7 @@ static void decomp_002CE378(void) {
 }
 DECOMP_PORT(002CE378, 0)
 
+// PaintDrawTemplate
 static void decomp_002CE480(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -527,6 +583,7 @@ static void decomp_002CE480(void) {
 }
 DECOMP_PORT(002CE480, 0)
 
+// TemplateControlOpen
 static void decomp_002CE4F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -536,6 +593,7 @@ static void decomp_002CE4F8(void) {
 }
 DECOMP_PORT(002CE4F8, 0)
 
+// PaintSetOutput
 static void decomp_002CE538(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -558,6 +616,7 @@ static void decomp_002CE538(void) {
 }
 DECOMP_PORT(002CE538, kDiffNoResult)
 
+// PaintSetBaseColour
 static void decomp_002CE5B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -573,6 +632,7 @@ static void decomp_002CE5B0(void) {
 }
 DECOMP_PORT(002CE5B0, 0)
 
+// PaintNextTemplate
 static void decomp_002CE5D8(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(self + 0xD8);
@@ -583,6 +643,7 @@ static void decomp_002CE5D8(void) {
 }
 DECOMP_PORT(002CE5D8, 0)
 
+// PaintPreviousTemplate
 static void decomp_002CE608(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(self + 0xD8);
@@ -593,12 +654,14 @@ static void decomp_002CE608(void) {
 }
 DECOMP_PORT(002CE608, 0)
 
+// PaintTemplateChanged
 static void decomp_002CE638(void) {
     const int32_t self = arg(0);
     return tail(f_002CF138, self);
 }
 DECOMP_PORT(002CE638, 0)
 
+// TemplateControlKeyDown
 static void decomp_002CE640(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -648,6 +711,7 @@ static void decomp_002CE640(void) {
 }
 DECOMP_PORT(002CE640, 0)
 
+// TemplateControlDraw
 static void decomp_002CE730(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -672,6 +736,7 @@ static void decomp_002CE730(void) {
 }
 DECOMP_PORT(002CE730, 0)
 
+// PaintGoStep0
 static void decomp_002CE880(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(self + 0xE0);
@@ -681,6 +746,7 @@ static void decomp_002CE880(void) {
 }
 DECOMP_PORT(002CE880, kDiffNoResult)
 
+// PaintGoStep1
 static void decomp_002CE898(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0xE0);
@@ -690,6 +756,7 @@ static void decomp_002CE898(void) {
 }
 DECOMP_PORT(002CE898, kDiffNoResult)
 
+// PaintGoSprayColour
 static void decomp_002CE8B0(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0xE0);
@@ -699,6 +766,7 @@ static void decomp_002CE8B0(void) {
 }
 DECOMP_PORT(002CE8B0, kDiffNoResult)
 
+// PaintGoSpraying
 static void decomp_002CE8C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -712,6 +780,7 @@ static void decomp_002CE8C8(void) {
 }
 DECOMP_PORT(002CE8C8, kDiffNoResult)
 
+// PaintGoStep4
 static void decomp_002CE910(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0xE0);
@@ -721,6 +790,7 @@ static void decomp_002CE910(void) {
 }
 DECOMP_PORT(002CE910, kDiffNoResult)
 
+// PaintGoBackAStep
 static void decomp_002CE928(void) {
     const int32_t self = arg(0);
     i32(self + 0xE0) = i32(self + 0x114);
@@ -728,6 +798,7 @@ static void decomp_002CE928(void) {
 }
 DECOMP_PORT(002CE928, kDiffNoResult)
 
+// PaintLocationRefresh
 static void decomp_002CE938(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -738,6 +809,7 @@ static void decomp_002CE938(void) {
 }
 DECOMP_PORT(002CE938, kDiffNoResult)
 
+// PaintUseOneColour
 static void decomp_002CE988(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -916,6 +988,7 @@ L2CEF28:
 }
 DECOMP_PORT(002CE988, 0)
 
+// PaintLocationNext
 static void decomp_002CEF50(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -926,6 +999,7 @@ static void decomp_002CEF50(void) {
 }
 DECOMP_PORT(002CEF50, kDiffNoResult)
 
+// PaintLocationPrevious
 static void decomp_002CEFA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -936,6 +1010,7 @@ static void decomp_002CEFA0(void) {
 }
 DECOMP_PORT(002CEFA0, kDiffNoResult)
 
+// PaintLocationLeft
 static void decomp_002CEFF0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -946,6 +1021,7 @@ static void decomp_002CEFF0(void) {
 }
 DECOMP_PORT(002CEFF0, kDiffNoResult)
 
+// PaintLocationRight
 static void decomp_002CF040(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -956,6 +1032,7 @@ static void decomp_002CF040(void) {
 }
 DECOMP_PORT(002CF040, kDiffNoResult)
 
+// PaintLocationUp
 static void decomp_002CF090(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -966,6 +1043,7 @@ static void decomp_002CF090(void) {
 }
 DECOMP_PORT(002CF090, kDiffNoResult)
 
+// PaintLocationDown
 static void decomp_002CF0E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -976,12 +1054,14 @@ static void decomp_002CF0E0(void) {
 }
 DECOMP_PORT(002CF0E0, kDiffNoResult)
 
+// PaintHelpUpdateJump
 static void decomp_002CF130(void) {
     const int32_t self = arg(0);
     return tail(f_002CF188, self);
 }
 DECOMP_PORT(002CF130, kDiffNoResult)
 
+// PaintTemplateNameUpdate
 static void decomp_002CF138(void) {
     const int32_t self = arg(0);
     if (i32(self + 0xF0) != 0) return tail(f_003A7068, self + 0x118, 0x41B8F0 /* "Template %d" */, i32(self + 0xD8) + 1);
@@ -992,6 +1072,7 @@ static void decomp_002CF138(void) {
 }
 DECOMP_PORT(002CF138, 0)
 
+// PaintHelpUpdate
 static void decomp_002CF188(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1114,6 +1195,7 @@ static void decomp_002CF188(void) {
 }
 DECOMP_PORT(002CF188, kDiffNoResult)
 
+// SpectrumControlOpen
 static void decomp_002CF5F0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1187,6 +1269,7 @@ static void decomp_002CF5F0(void) {
 }
 DECOMP_PORT(002CF5F0, 0)
 
+// SpectrumGrabPicture
 static void decomp_002CF818(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1215,6 +1298,7 @@ static void decomp_002CF818(void) {
 }
 DECOMP_PORT(002CF818, 0)
 
+// SpectrumControlKeyDown
 static void decomp_002CF980(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1271,6 +1355,7 @@ static void decomp_002CF980(void) {
 }
 DECOMP_PORT(002CF980, 0)
 
+// SpectrumControlUpdate
 static void decomp_002CFB40(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -1326,6 +1411,7 @@ L2CFC5C:
 }
 DECOMP_PORT(002CFB40, 0)
 
+// SpectrumFindColour
 static void decomp_002CFCF8(void) {
     Frame frame(0xB0);
     int32_t v22 = result();
@@ -1399,6 +1485,7 @@ static void decomp_002CFCF8(void) {
 }
 DECOMP_PORT(002CFCF8, kDiffNoResult)
 
+// ColourChooserPick
 static void decomp_002CFED0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1442,6 +1529,7 @@ static void decomp_002CFED0(void) {
 }
 DECOMP_PORT(002CFED0, kDiffNoResult)
 
+// DecalPaletteDraw
 static void decomp_002CFFF0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1460,6 +1548,7 @@ static void decomp_002CFFF0(void) {
 }
 DECOMP_PORT(002CFFF0, kDiffFloatRet)
 
+// DecalPaletteKeyDown
 static void decomp_002D0090(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1517,6 +1606,7 @@ L2D0198:
 }
 DECOMP_PORT(002D0090, 0)
 
+// PaintDetailDelete
 static void decomp_002D01B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1526,6 +1616,7 @@ static void decomp_002D01B8(void) {
 }
 DECOMP_PORT(002D01B8, kDiffNoResult)
 
+// DecalDrawTurned
 static void decomp_002D01D8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1612,6 +1703,7 @@ L2D0268:
 }
 DECOMP_PORT(002D01D8, kDiffNoResult)
 
+// DecalPictureLoad
 static void decomp_002D0448(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1639,6 +1731,7 @@ static void decomp_002D0448(void) {
 }
 DECOMP_PORT(002D0448, kDiffNoResult)
 
+// DecalPreviewOpen
 static void decomp_002D0558(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1648,6 +1741,7 @@ static void decomp_002D0558(void) {
 }
 DECOMP_PORT(002D0558, 0)
 
+// DecalPaletteSelect
 static void decomp_002D05B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1656,6 +1750,7 @@ static void decomp_002D05B8(void) {
 }
 DECOMP_PORT(002D05B8, 0)
 
+// DecalPaletteAdd
 static void decomp_002D05C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1667,6 +1762,7 @@ static void decomp_002D05C0(void) {
 }
 DECOMP_PORT(002D05C0, kDiffNoResult)
 
+// DecalPaletteRemove
 static void decomp_002D05E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1697,6 +1793,7 @@ static void decomp_002D05E8(void) {
 }
 DECOMP_PORT(002D05E8, kDiffNoResult)
 
+// DecalPaletteRedraw
 static void decomp_002D0688(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1715,6 +1812,7 @@ static void decomp_002D0688(void) {
 }
 DECOMP_PORT(002D0688, 0)
 
+// DecalPaletteDropHeld
 static void decomp_002D0740(void) {
     const int32_t self = arg(0);
     i32(0x3D81A8) = 0;
@@ -1722,6 +1820,7 @@ static void decomp_002D0740(void) {
 }
 DECOMP_PORT(002D0740, kDiffNoResult)
 
+// DecalPaletteTake
 static void decomp_002D0750(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1740,6 +1839,7 @@ static void decomp_002D0750(void) {
 }
 DECOMP_PORT(002D0750, 0)
 
+// DecalPutDownHeld
 static void decomp_002D07F8(void) {
     Frame frame(0x20);
     int32_t v5 = i32(0x3D819C);
@@ -1750,6 +1850,7 @@ static void decomp_002D07F8(void) {
 }
 DECOMP_PORT(002D07F8, 0)
 
+// DecalControlInit
 static void decomp_002D0848(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1827,6 +1928,7 @@ static void decomp_002D0848(void) {
 }
 DECOMP_PORT(002D0848, 0)
 
+// DecalControlDestroy
 static void decomp_002D0A10(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1876,6 +1978,7 @@ static void decomp_002D0A10(void) {
 }
 DECOMP_PORT(002D0A10, 0)
 
+// DecalAddPicture
 static void decomp_002D0B20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1888,6 +1991,7 @@ static void decomp_002D0B20(void) {
 }
 DECOMP_PORT(002D0B20, 0)
 
+// DecalOpenPalette
 static void decomp_002D0B98(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1901,6 +2005,7 @@ static void decomp_002D0B98(void) {
 }
 DECOMP_PORT(002D0B98, 0)
 
+// DecalFillPalette
 static void decomp_002D0BE0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1936,6 +2041,7 @@ static void decomp_002D0BE0(void) {
 }
 DECOMP_PORT(002D0BE0, 0)
 
+// DecalClosePalette
 static void decomp_002D0C98(void) {
     const int32_t self = arg(0);
     i32(self + 0x318) = 0;
@@ -1945,6 +2051,7 @@ static void decomp_002D0C98(void) {
 }
 DECOMP_PORT(002D0C98, 0)
 
+// DecalRedraw
 static void decomp_002D0CB0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1990,6 +2097,7 @@ static void decomp_002D0CB0(void) {
 }
 DECOMP_PORT(002D0CB0, 0)
 
+// DecalGoToPlace
 static void decomp_002D0DB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2011,6 +2119,7 @@ static void decomp_002D0DB0(void) {
 }
 DECOMP_PORT(002D0DB0, 0)
 
+// DecalPreviousPlace
 static void decomp_002D0E48(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2041,6 +2150,7 @@ static void decomp_002D0E48(void) {
 }
 DECOMP_PORT(002D0E48, 0)
 
+// DecalNextPlace
 static void decomp_002D0EF8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2074,6 +2184,7 @@ static void decomp_002D0EF8(void) {
 }
 DECOMP_PORT(002D0EF8, 0)
 
+// DecalHoldHere
 static void decomp_002D0FA8(void) {
     const int32_t self = arg(0);
     i32(i32(0x3D81A8)) = i32(self + 0x34C);
@@ -2081,6 +2192,7 @@ static void decomp_002D0FA8(void) {
 }
 DECOMP_PORT(002D0FA8, kDiffNoResult)
 
+// DecalDrawAll
 static void decomp_002D0FC0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2091,6 +2203,7 @@ static void decomp_002D0FC0(void) {
 }
 DECOMP_PORT(002D0FC0, 0)
 
+// DecalDrawPart
 static void decomp_002D1010(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2107,6 +2220,7 @@ static void decomp_002D1010(void) {
 }
 DECOMP_PORT(002D1010, 0)
 
+// DecalPickUpHere
 static void decomp_002D10B0(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0x34C);
@@ -2117,6 +2231,7 @@ static void decomp_002D10B0(void) {
 }
 DECOMP_PORT(002D10B0, kDiffNoResult)
 
+// DecalPutDownHere
 static void decomp_002D10E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2134,6 +2249,7 @@ static void decomp_002D10E0(void) {
 }
 DECOMP_PORT(002D10E0, kDiffNoResult)
 
+// DecalReturnToPalette
 static void decomp_002D1168(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2146,6 +2262,7 @@ static void decomp_002D1168(void) {
 }
 DECOMP_PORT(002D1168, kDiffNoResult)
 
+// DecalFindHere
 static void decomp_002D11C8(void) {
     const int32_t self = arg(0);
     int32_t v12;
@@ -2170,6 +2287,7 @@ static void decomp_002D11C8(void) {
 }
 DECOMP_PORT(002D11C8, kDiffNoResult)
 
+// DecalSetCarNumber
 static void decomp_002D1220(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2179,6 +2297,7 @@ static void decomp_002D1220(void) {
 }
 DECOMP_PORT(002D1220, 0)
 
+// DecalDrawSpray
 static void decomp_002D1250(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2220,6 +2339,7 @@ static void decomp_002D1250(void) {
 }
 DECOMP_PORT(002D1250, 0)
 
+// CarNumberDecalDestroy
 static void decomp_002D13B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2231,6 +2351,7 @@ static void decomp_002D13B8(void) {
 }
 DECOMP_PORT(002D13B8, kDiffNoResult)
 
+// CarNumberDecalSetText
 static void decomp_002D1410(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2238,6 +2359,7 @@ static void decomp_002D1410(void) {
 }
 DECOMP_PORT(002D1410, kDiffNoResult)
 
+// CarNumberDecalDraw
 static void decomp_002D1420(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -2311,6 +2433,7 @@ static void decomp_002D1420(void) {
 }
 DECOMP_PORT(002D1420, kDiffNoResult)
 
+// CarNumberDecalDrawWhole
 static void decomp_002D1728(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2318,6 +2441,7 @@ static void decomp_002D1728(void) {
 }
 DECOMP_PORT(002D1728, kDiffNoResult)
 
+// PaintDetailDestroy
 static void decomp_002D1740(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2339,6 +2463,7 @@ static void decomp_002D1740(void) {
 }
 DECOMP_PORT(002D1740, kDiffNoResult)
 
+// PaintDetailDraw
 static void decomp_002D17B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2350,6 +2475,7 @@ static void decomp_002D17B8(void) {
 }
 DECOMP_PORT(002D17B8, kDiffNoResult)
 
+// PaintDetailDrawPart
 static void decomp_002D1808(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2367,6 +2493,7 @@ static void decomp_002D1808(void) {
 }
 DECOMP_PORT(002D1808, kDiffNoResult)
 
+// PaintDetailDrawSecond
 static void decomp_002D18C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2378,6 +2505,7 @@ static void decomp_002D18C8(void) {
 }
 DECOMP_PORT(002D18C8, kDiffNoResult)
 
+// PaintDetailMask
 static void decomp_002D1918(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2389,6 +2517,7 @@ static void decomp_002D1918(void) {
 }
 DECOMP_PORT(002D1918, 0)
 
+// SprayControlInit
 static void decomp_002D1960(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2428,6 +2557,7 @@ static void decomp_002D1960(void) {
 }
 DECOMP_PORT(002D1960, 0)
 
+// SprayControlDestroy
 static void decomp_002D1AA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2447,6 +2577,7 @@ static void decomp_002D1AA0(void) {
 }
 DECOMP_PORT(002D1AA0, 0)
 
+// SprayControlSetSize
 static void decomp_002D1B28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2455,12 +2586,14 @@ static void decomp_002D1B28(void) {
 }
 DECOMP_PORT(002D1B28, 0)
 
+// SprayControlSpray
 static void decomp_002D1B30(void) {
     const int32_t self = arg(0);
     return tail(f_002D2650, self, 0);
 }
 DECOMP_PORT(002D1B30, 0)
 
+// SprayControlDrawOnCanvas
 static void decomp_002D1B38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2470,6 +2603,7 @@ static void decomp_002D1B38(void) {
 }
 DECOMP_PORT(002D1B38, 0)
 
+// SprayControlDraw
 static void decomp_002D1B70(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -2517,6 +2651,7 @@ static void decomp_002D1B70(void) {
 }
 DECOMP_PORT(002D1B70, 0)
 
+// SprayControlKeyDown
 static void decomp_002D1E00(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2592,6 +2727,7 @@ static void decomp_002D1E00(void) {
 }
 DECOMP_PORT(002D1E00, 0)
 
+// SprayControlUpdate
 static void decomp_002D1FE0(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -2725,12 +2861,14 @@ L2D2348:
 }
 DECOMP_PORT(002D1FE0, 0)
 
+// SprayControlSetColour
 static void decomp_002D23B8(void) {
     const int32_t self = arg(0);
     return tail(f_002D6AF8, self, i32(i32(0x3D8198) + 0xF4));
 }
 DECOMP_PORT(002D23B8, 0)
 
+// SprayControlClear
 static void decomp_002D23C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2739,6 +2877,7 @@ static void decomp_002D23C8(void) {
 }
 DECOMP_PORT(002D23C8, 0)
 
+// SprayControlColourAt
 static void decomp_002D23E8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -2777,6 +2916,7 @@ static void decomp_002D23E8(void) {
 }
 DECOMP_PORT(002D23E8, 0)
 
+// SprayControlCentre
 static void decomp_002D2570(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2807,6 +2947,7 @@ L2D25E8:
 }
 DECOMP_PORT(002D2570, 0)
 
+// SprayControlSprayAt
 static void decomp_002D2650(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2886,6 +3027,7 @@ static void decomp_002D2650(void) {
 }
 DECOMP_PORT(002D2650, 0)
 
+// SprayControlMoveTurned
 static void decomp_002D29A0(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -2920,6 +3062,7 @@ static void decomp_002D29A0(void) {
 }
 DECOMP_PORT(002D29A0, kDiffNoResult)
 
+// SprayControlToCar
 static void decomp_002D2B10(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2986,6 +3129,7 @@ L2D2D54:
 }
 DECOMP_PORT(002D2B10, kDiffNoResult)
 
+// CarLocationControlDestroy
 static void decomp_002D2D98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2995,6 +3139,7 @@ static void decomp_002D2D98(void) {
 }
 DECOMP_PORT(002D2D98, 0)
 
+// CarLocationNext
 static void decomp_002D2DC0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x16C);
@@ -3004,6 +3149,7 @@ static void decomp_002D2DC0(void) {
 }
 DECOMP_PORT(002D2DC0, 0)
 
+// CarLocationPrevious
 static void decomp_002D2DE0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x16C);
@@ -3013,36 +3159,42 @@ static void decomp_002D2DE0(void) {
 }
 DECOMP_PORT(002D2DE0, 0)
 
+// CarLocationRefresh
 static void decomp_002D2E00(void) {
     const int32_t self = arg(0);
     return tail(f_002D2E28, self);
 }
 DECOMP_PORT(002D2E00, 0)
 
+// CarLocationLeft
 static void decomp_002D2E08(void) {
     const int32_t self = arg(0);
     return tail(f_002D31B8, self, 0);
 }
 DECOMP_PORT(002D2E08, 0)
 
+// CarLocationRight
 static void decomp_002D2E10(void) {
     const int32_t self = arg(0);
     return tail(f_002D31B8, self, 1);
 }
 DECOMP_PORT(002D2E10, 0)
 
+// CarLocationUp
 static void decomp_002D2E18(void) {
     const int32_t self = arg(0);
     return tail(f_002D31B8, self, 2);
 }
 DECOMP_PORT(002D2E18, 0)
 
+// CarLocationDown
 static void decomp_002D2E20(void) {
     const int32_t self = arg(0);
     return tail(f_002D31B8, self, 3);
 }
 DECOMP_PORT(002D2E20, 0)
 
+// CarLocationTurnCamera
 static void decomp_002D2E28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3053,6 +3205,7 @@ static void decomp_002D2E28(void) {
 }
 DECOMP_PORT(002D2E28, 0)
 
+// CarLocationCheckAll
 static void decomp_002D2E80(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -3148,6 +3301,7 @@ L2D3008:
 }
 DECOMP_PORT(002D2E80, 0)
 
+// CarLocationClearNeighbours
 static void decomp_002D3048(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3179,6 +3333,7 @@ static void decomp_002D3048(void) {
 }
 DECOMP_PORT(002D3048, kDiffNoResult)
 
+// CarLocationGo
 static void decomp_002D31B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3189,6 +3344,7 @@ static void decomp_002D31B8(void) {
 }
 DECOMP_PORT(002D31B8, 0)
 
+// CarLocationLoadRegions
 static void decomp_002D31F0(void) {
     Frame frame(0x310);
     const int32_t self = arg(0);
@@ -3357,6 +3513,7 @@ L2D33D8:
 }
 DECOMP_PORT(002D31F0, kDiffNoResult)
 
+// BaseColourFill
 static void decomp_002D3668(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3366,6 +3523,7 @@ static void decomp_002D3668(void) {
 }
 DECOMP_PORT(002D3668, 0)
 
+// ColorChooserDestroy
 static void decomp_002D3698(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3374,6 +3532,7 @@ static void decomp_002D3698(void) {
 }
 DECOMP_PORT(002D3698, 0)
 
+// ColorChooserDraw
 static void decomp_002D36B0(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -3429,6 +3588,7 @@ static void decomp_002D36B0(void) {
 }
 DECOMP_PORT(002D36B0, 0)
 
+// ColorChooserKeyDown
 static void decomp_002D3918(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3468,6 +3628,7 @@ static void decomp_002D3918(void) {
 }
 DECOMP_PORT(002D3918, 0)
 
+// DrawFrameRound
 static void decomp_002D3A38(void) {
     Frame frame(0x50);
     const Num x0 = arg_f(0);
@@ -3483,6 +3644,7 @@ static void decomp_002D3A38(void) {
 }
 DECOMP_PORT(002D3A38, kDiffNoResult)
 
+// CanvasTurnQuarters
 static void decomp_002D3B30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3497,6 +3659,7 @@ static void decomp_002D3B30(void) {
 }
 DECOMP_PORT(002D3B30, kDiffNoResult)
 
+// PaintKitLoad
 static void decomp_002D3B98(void) {
     Frame frame(0x130);
     int32_t v299;
@@ -3648,6 +3811,7 @@ static void decomp_002D3B98(void) {
 }
 DECOMP_PORT(002D3B98, kDiffNoResult)
 
+// PaintKitFree
 static void decomp_002D4170(void) {
     Frame frame(0x40);
     call(f_00354EE0, 0x2D4198, i32(0x3D81AC));
@@ -3677,6 +3841,7 @@ static void decomp_002D4170(void) {
 }
 DECOMP_PORT(002D4170, kDiffNoResult)
 
+// PaintKitBegin
 static void decomp_002D4278(void) {
     Frame frame(0x10);
     call(f_00132890, 0x2D428C, 0x41C090 /* "paintkit.res" */);
@@ -3684,6 +3849,7 @@ static void decomp_002D4278(void) {
 }
 DECOMP_PORT(002D4278, kDiffNoResult)
 
+// PaintSaveLoaded
 static void decomp_002D4298(void) {
     const int32_t self = arg(0);
     ret(2);  // printing leaves it alone
@@ -3692,6 +3858,7 @@ static void decomp_002D4298(void) {
 }
 DECOMP_PORT(002D4298, 0)
 
+// PaintLoadDesign
 static void decomp_002D42B8(void) {
     Frame frame(0xF0);
     int32_t v132;
@@ -3742,6 +3909,7 @@ static void decomp_002D42B8(void) {
 }
 DECOMP_PORT(002D42B8, kDiffNoResult)
 
+// PaintSaveDesign
 static void decomp_002D44E8(void) {
     Frame frame(0xA0);
     int32_t v16;
@@ -3793,6 +3961,7 @@ static void decomp_002D44E8(void) {
 }
 DECOMP_PORT(002D44E8, 0)
 
+// PaintSprayMenuLoop
 static void decomp_002D47C8(void) {
     Frame frame(0xD0);
     int32_t v2 = i32(0x3D81BC);
@@ -3838,6 +4007,7 @@ static void decomp_002D47C8(void) {
 }
 DECOMP_PORT(002D47C8, kDiffNoResult)
 
+// PaintBrushMenuLoop
 static void decomp_002D4930(void) {
     Frame frame(0x110);
     int32_t v62;
@@ -3890,6 +4060,7 @@ static void decomp_002D4930(void) {
 }
 DECOMP_PORT(002D4930, 0)
 
+// PaintSpectrumMenuLoop
 static void decomp_002D4AF8(void) {
     Frame frame(0x110);
     int32_t v5 = i32(0x3D81BC);
@@ -3941,6 +4112,7 @@ static void decomp_002D4AF8(void) {
 }
 DECOMP_PORT(002D4AF8, 0)
 
+// PaintApplyDesign
 static void decomp_002D4CC0(void) {
     Frame frame(0x110);
     int32_t v257;
@@ -4098,6 +4270,7 @@ L2D4DC8:
 }
 DECOMP_PORT(002D4CC0, 0)
 
+// PaintShopOpenOn
 static void decomp_002D5390(void) {
     Frame frame(0x10);
     call(f_002CE538, 0x2D53B8, i32(0x3D8198), i32(0x3D81A0), i32(0x3D81A4));
@@ -4105,6 +4278,7 @@ static void decomp_002D5390(void) {
 }
 DECOMP_PORT(002D5390, kDiffNoResult)
 
+// TextureShrinkLevels
 static void decomp_002D53C8(void) {
     Frame frame(0x250);
     const int32_t self = arg(0);
@@ -4155,6 +4329,7 @@ static void decomp_002D53C8(void) {
 }
 DECOMP_PORT(002D53C8, 0)
 
+// PaintStandardColours
 static void decomp_002D5538(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -4181,6 +4356,7 @@ static void decomp_002D5538(void) {
 }
 DECOMP_PORT(002D5538, 0)
 
+// DrawTextureBox
 static void decomp_002D5608(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -4244,6 +4420,7 @@ static void decomp_002D5760(void) {
 }
 DECOMP_PORT_INSIDE(002D5760, kDiffNoResult)
 
+// PaintSaveRegister
 static void decomp_002D58A8(void) {
     Frame frame(0x10);
     call(f_002DA430, 0x2D58B8);
@@ -4315,11 +4492,13 @@ static void decomp_002D58E8(void) {
 }
 DECOMP_PORT_INSIDE(002D58E8, kDiffNoResult)
 
+// PaintOnlyInCareer
 static void decomp_002D5B50(void) {
     return tail(f_00331DF0, 0x41C210 /* "Paintkit only supported in career mode now." */);
 }
 DECOMP_PORT(002D5B50, kDiffNoResult)
 
+// PaintDeleteDesign
 static void decomp_002D5B60(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -4392,6 +4571,7 @@ static void decomp_002D5B60(void) {
 }
 DECOMP_PORT(002D5B60, kDiffNoResult)
 
+// PaintDropCarTexture
 static void decomp_002D5CF0(void) {
     Frame frame(0x70);
     int32_t v44;
@@ -4430,6 +4610,7 @@ static void decomp_002D5CF0(void) {
 }
 DECOMP_PORT(002D5CF0, kDiffNoResult)
 
+// PaintShopStaticInit2
 static void decomp_002D5E50(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2D5E64, 0x4A8BC0);
@@ -4444,6 +4625,7 @@ static void decomp_002D5E50(void) {
 }
 DECOMP_PORT(002D5E50, 0)
 
+// PaintTextureOfCar
 static void decomp_002D5EB0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -4468,6 +4650,7 @@ static void decomp_002D5EB0(void) {
 }
 DECOMP_PORT(002D5EB0, 0)
 
+// PaintCarHasDesign
 static void decomp_002D5FC8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -4496,17 +4679,20 @@ static void decomp_002D5FC8(void) {
 }
 DECOMP_PORT(002D5FC8, 0)
 
+// PaintForgetDesigns
 static void decomp_002D6088(void) {
     i32(i32(0x3D81B4)) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002D6088, kDiffNoResult)
 
+// PaintHasCar
 static void decomp_002D6098(void) {
     return ret(~i32(0x3D81C4) != 0);
 }
 DECOMP_PORT(002D6098, 0)
 
+// PaintSetCar
 static void decomp_002D60B0(void) {
     const int32_t self = arg(0);
     i32(0x3D81C4) = self;
@@ -4514,6 +4700,7 @@ static void decomp_002D60B0(void) {
 }
 DECOMP_PORT(002D60B0, kDiffNoResult)
 
+// PaintFreeCarTextures
 static void decomp_002D60C0(void) {
     Frame frame(0x50);
     int32_t v6 = i32(0x3D81D0);
@@ -4536,6 +4723,7 @@ static void decomp_002D60C0(void) {
 }
 DECOMP_PORT(002D60C0, kDiffNoResult)
 
+// PaintDesignsEnd
 static void decomp_002D6160(void) {
     Frame frame(0x20);
     call(f_002DA7E0, 0x2D6174);
@@ -4545,6 +4733,7 @@ static void decomp_002D6160(void) {
 }
 DECOMP_PORT(002D6160, kDiffNoResult)
 
+// PaintDesignsBegin
 static void decomp_002D6190(void) {
     Frame frame(0x20);
     call(f_002DA810, 0x2D61A4);
@@ -4557,6 +4746,7 @@ static void decomp_002D6190(void) {
 }
 DECOMP_PORT(002D6190, kDiffNoResult)
 
+// ColourSwapBytes
 static void decomp_002D61F0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4565,6 +4755,7 @@ static void decomp_002D61F0(void) {
 }
 DECOMP_PORT(002D61F0, 0)
 
+// PaintFindDesign
 static void decomp_002D6240(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4586,6 +4777,7 @@ static void decomp_002D6240(void) {
 }
 DECOMP_PORT(002D6240, 0)
 
+// BoxesOverlap
 static void decomp_002D62A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4617,6 +4809,7 @@ static void decomp_002D62A0(void) {
 }
 DECOMP_PORT(002D62A0, 0)
 
+// PaintToCarTexture
 static void decomp_002D6348(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4634,6 +4827,7 @@ static void decomp_002D6348(void) {
 }
 DECOMP_PORT(002D6348, kDiffNoResult)
 
+// SpectrumWidth
 static void decomp_002D63D8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -4658,6 +4852,7 @@ static void decomp_002D63D8(void) {
 }
 DECOMP_PORT(002D63D8, 0)
 
+// SpectrumHeight
 static void decomp_002D64A8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4678,6 +4873,7 @@ static void decomp_002D64A8(void) {
 }
 DECOMP_PORT(002D64A8, 0)
 
+// PaintCurrentColour
 static void decomp_002D6538(void) {
     Frame frame(0x10);
     int32_t v5 = i32(i32(0x3D8198) + 0xFC);
@@ -4686,6 +4882,7 @@ static void decomp_002D6538(void) {
 }
 DECOMP_PORT(002D6538, 0)
 
+// ColourChooserKeepInRange
 static void decomp_002D6570(void) {
     const int32_t self = arg(0);
     int32_t v8;
@@ -4724,6 +4921,7 @@ L2D65A0:
 }
 DECOMP_PORT(002D6570, kDiffNoResult)
 
+// ColorChooserInit
 static void decomp_002D65D8(void) {
     const int32_t self = arg(0);
     i32(self + 0x10) = 0;
@@ -4735,12 +4933,14 @@ static void decomp_002D65D8(void) {
 }
 DECOMP_PORT(002D65D8, 0)
 
+// BaseColourGet
 static void decomp_002D6600(void) {
     const int32_t self = arg(0);
     return ret(i32(self));
 }
 DECOMP_PORT(002D6600, 0)
 
+// BaseColourOfCar
 static void decomp_002D6608(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4751,6 +4951,7 @@ static void decomp_002D6608(void) {
 }
 DECOMP_PORT(002D6608, 0)
 
+// CarLocationSetNeighbour
 static void decomp_002D6650(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4789,12 +4990,14 @@ L2D66FC:
 }
 DECOMP_PORT(002D6650, kDiffNoResult)
 
+// CarLocationCurrent
 static void decomp_002D6730(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x16C) * 0x34 + self);
 }
 DECOMP_PORT(002D6730, 0)
 
+// CarLocationGetBox
 static void decomp_002D6748(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4816,6 +5019,7 @@ static void decomp_002D6748(void) {
 }
 DECOMP_PORT(002D6748, 0)
 
+// CarLocationGetTurn
 static void decomp_002D6788(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4827,6 +5031,7 @@ static void decomp_002D6788(void) {
 }
 DECOMP_PORT(002D6788, 0)
 
+// CarLocationGetRect
 static void decomp_002D67B8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4843,6 +5048,7 @@ static void decomp_002D67B8(void) {
 }
 DECOMP_PORT(002D67B8, 0)
 
+// CarLocationName
 static void decomp_002D6820(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4856,6 +5062,7 @@ static void decomp_002D6820(void) {
 }
 DECOMP_PORT(002D6820, 0)
 
+// CarLocationSetModel
 static void decomp_002D6880(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4865,6 +5072,7 @@ static void decomp_002D6880(void) {
 }
 DECOMP_PORT(002D6880, 0)
 
+// CarLocationControlInit
 static void decomp_002D6890(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4878,6 +5086,7 @@ static void decomp_002D6890(void) {
 }
 DECOMP_PORT(002D6890, 0)
 
+// SprayControlRecentre
 static void decomp_002D68D8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4890,6 +5099,7 @@ static void decomp_002D68D8(void) {
 }
 DECOMP_PORT(002D68D8, 0)
 
+// SprayControlKeepInside
 static void decomp_002D6960(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -4920,6 +5130,7 @@ static void decomp_002D6960(void) {
 }
 DECOMP_PORT(002D6960, 0)
 
+// SprayControlStepColour
 static void decomp_002D6A50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4936,6 +5147,7 @@ static void decomp_002D6A50(void) {
 }
 DECOMP_PORT(002D6A50, 0)
 
+// SprayControlColour
 static void decomp_002D6A88(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -4943,6 +5155,7 @@ static void decomp_002D6A88(void) {
 }
 DECOMP_PORT(002D6A88, 0)
 
+// SprayControlColourOrBase
 static void decomp_002D6AB0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -4956,6 +5169,7 @@ static void decomp_002D6AB0(void) {
 }
 DECOMP_PORT(002D6AB0, 0)
 
+// SprayControlFindColour
 static void decomp_002D6AF8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5014,6 +5228,7 @@ static void decomp_002D6AF8(void) {
 }
 DECOMP_PORT(002D6AF8, 0)
 
+// SprayControlStepSize
 static void decomp_002D6C78(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5024,18 +5239,21 @@ static void decomp_002D6C78(void) {
 }
 DECOMP_PORT(002D6C78, kDiffNoResult)
 
+// SprayControlIsPickingSize
 static void decomp_002D6CA8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x104));
 }
 DECOMP_PORT(002D6CA8, 0)
 
+// SprayControlHasPainted
 static void decomp_002D6CB0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x100));
 }
 DECOMP_PORT(002D6CB0, 0)
 
+// SprayControlCopyFromDesign
 static void decomp_002D6CB8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -5068,6 +5286,7 @@ static void decomp_002D6CB8(void) {
 }
 DECOMP_PORT(002D6CB8, 0)
 
+// SprayControlCopyToDesign
 static void decomp_002D6E60(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -5100,6 +5319,7 @@ static void decomp_002D6E60(void) {
 }
 DECOMP_PORT(002D6E60, 0)
 
+// PaintDetailInit
 static void decomp_002D7008(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -5111,12 +5331,14 @@ static void decomp_002D7008(void) {
 }
 DECOMP_PORT(002D7008, 0)
 
+// CarNumberIsValid
 static void decomp_002D7068(void) {
     const int32_t b = arg(1);
     return ret((uint32_t)b < (uint32_t)0x3E8);
 }
 DECOMP_PORT(002D7068, 0)
 
+// CarNumberDecalInit
 static void decomp_002D7070(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5128,6 +5350,7 @@ static void decomp_002D7070(void) {
 }
 DECOMP_PORT(002D7070, 0)
 
+// DecalSetLoaded
 static void decomp_002D70D8(void) {
     const int32_t self = arg(0);
     i32(self + 0x370) = 1;
@@ -5135,6 +5358,7 @@ static void decomp_002D70D8(void) {
 }
 DECOMP_PORT(002D70D8, 0)
 
+// DecalPlaceIsTaken
 static void decomp_002D70E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5142,6 +5366,7 @@ static void decomp_002D70E8(void) {
 }
 DECOMP_PORT(002D70E8, 0)
 
+// DecalPlaceSetTaken
 static void decomp_002D7100(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5150,6 +5375,7 @@ static void decomp_002D7100(void) {
 }
 DECOMP_PORT(002D7100, 0)
 
+// DecalHasPicture
 static void decomp_002D7118(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5212,6 +5438,7 @@ L2D7194:
 }
 DECOMP_PORT(002D7118, 0)
 
+// DecalPlaceHasSize
 static void decomp_002D71D8(void) {
     const int32_t b = arg(1);
     int32_t v7 = i32(0x3D81B0) + b * 0x34;
@@ -5221,6 +5448,7 @@ static void decomp_002D71D8(void) {
 }
 DECOMP_PORT(002D71D8, 0)
 
+// DecalSetChanged
 static void decomp_002D7208(void) {
     const int32_t self = arg(0);
     if (i32(self + 0x350) == 0) i32(self + 0x350) = 1;
@@ -5228,6 +5456,7 @@ static void decomp_002D7208(void) {
 }
 DECOMP_PORT(002D7208, 0)
 
+// DecalPaletteHasSelection
 static void decomp_002D7220(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x5C);
@@ -5240,6 +5469,7 @@ static void decomp_002D7220(void) {
 }
 DECOMP_PORT(002D7220, 0)
 
+// DecalPaletteLoseFocus
 static void decomp_002D7240(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -5248,6 +5478,7 @@ static void decomp_002D7240(void) {
 }
 DECOMP_PORT(002D7240, 0)
 
+// DecalPaletteTakeFocus
 static void decomp_002D7248(void) {
     const int32_t self = arg(0);
     i32(self + 0x64) = 1;
@@ -5255,6 +5486,7 @@ static void decomp_002D7248(void) {
 }
 DECOMP_PORT(002D7248, kDiffNoResult)
 
+// DecalPaletteClear
 static void decomp_002D7258(void) {
     int32_t v5 = result();
     const int32_t self = arg(0);
@@ -5273,12 +5505,14 @@ static void decomp_002D7258(void) {
 }
 DECOMP_PORT(002D7258, 0)
 
+// DecalPreviewDraw
 static void decomp_002D7290(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D7290, 0)
 
+// DecalPictureSetKind
 static void decomp_002D7298(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5288,6 +5522,7 @@ static void decomp_002D7298(void) {
 }
 DECOMP_PORT(002D7298, kDiffNoResult)
 
+// DecalPictureFree
 static void decomp_002D72A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5304,6 +5539,7 @@ static void decomp_002D72A0(void) {
 }
 DECOMP_PORT(002D72A0, 0)
 
+// DecalPictureInit
 static void decomp_002D72F0(void) {
     const int32_t self = arg(0);
     i32(self + 0x2C) = 0;
@@ -5313,6 +5549,7 @@ static void decomp_002D72F0(void) {
 }
 DECOMP_PORT(002D72F0, 0)
 
+// ColourChooserClose
 static void decomp_002D7308(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5330,6 +5567,7 @@ static void decomp_002D7308(void) {
 }
 DECOMP_PORT(002D7308, 0)
 
+// SpectrumDrawCursor
 static void decomp_002D7360(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5349,6 +5587,7 @@ static void decomp_002D7360(void) {
 }
 DECOMP_PORT(002D7360, 0)
 
+// SpectrumControlDraw
 static void decomp_002D73F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5358,6 +5597,7 @@ static void decomp_002D73F0(void) {
 }
 DECOMP_PORT(002D73F0, 0)
 
+// SpectrumControlClose
 static void decomp_002D7478(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5370,6 +5610,7 @@ static void decomp_002D7478(void) {
 }
 DECOMP_PORT(002D7478, 0)
 
+// ColourBoxInit
 static void decomp_002D74C0(void) {
     const int32_t self = arg(0);
     i32(self + 0x14) = 0x41C5A0;
@@ -5388,6 +5629,7 @@ static void decomp_002D74C0(void) {
 }
 DECOMP_PORT(002D74C0, kDiffNoResult)
 
+// PaintAskApply
 static void decomp_002D7528(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5407,6 +5649,7 @@ static void decomp_002D7528(void) {
 }
 DECOMP_PORT(002D7528, kDiffNoResult)
 
+// PaintSprayColour
 static void decomp_002D75B0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5415,6 +5658,7 @@ static void decomp_002D75B0(void) {
 }
 DECOMP_PORT(002D75B0, 0)
 
+// PaintClearSpray
 static void decomp_002D75D8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5423,6 +5667,7 @@ static void decomp_002D75D8(void) {
 }
 DECOMP_PORT(002D75D8, 0)
 
+// PaintLoadDesignPixels
 static void decomp_002D7600(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -5435,6 +5680,7 @@ static void decomp_002D7600(void) {
 }
 DECOMP_PORT(002D7600, 0)
 
+// PaintSaveDesignPixels
 static void decomp_002D7678(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -5448,6 +5694,7 @@ static void decomp_002D7678(void) {
 }
 DECOMP_PORT(002D7678, 0)
 
+// PaintDecalSlot60
 static void decomp_002D76F8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -5461,6 +5708,7 @@ static void decomp_002D76F8(void) {
 }
 DECOMP_PORT(002D76F8, 0)
 
+// PaintLocationTurn
 static void decomp_002D7768(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5469,6 +5717,7 @@ static void decomp_002D7768(void) {
 }
 DECOMP_PORT(002D7768, 0)
 
+// PaintLocationBox
 static void decomp_002D7790(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5477,6 +5726,7 @@ static void decomp_002D7790(void) {
 }
 DECOMP_PORT(002D7790, kDiffNoResult)
 
+// PaintStepChanged
 static void decomp_002D77B8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -5551,6 +5801,7 @@ static void decomp_002D77B8(void) {
 }
 DECOMP_PORT(002D77B8, kDiffNoResult)
 
+// PaintLocationMirrors
 static void decomp_002D7AA8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5559,24 +5810,28 @@ static void decomp_002D7AA8(void) {
 }
 DECOMP_PORT(002D7AA8, kDiffNoResult)
 
+// PaintWasApplied
 static void decomp_002D7AD0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xEC));
 }
 DECOMP_PORT(002D7AD0, 0)
 
+// SprayBrushNothing
 static void decomp_002D7AD8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D7AD8, 0)
 
+// PaintShopUnusedNothing7
 static void decomp_002D7AE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D7AE0, 0)
 
+// PaintForgetOutput
 static void decomp_002D7AE8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -5585,6 +5840,7 @@ static void decomp_002D7AE8(void) {
 }
 DECOMP_PORT(002D7AE8, 0)
 
+// TemplateControlDrawOnCanvas
 static void decomp_002D7AF0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5596,6 +5852,7 @@ static void decomp_002D7AF0(void) {
 }
 DECOMP_PORT(002D7AF0, 0)
 
+// BaseColourDelete
 static void decomp_002D7B40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5605,6 +5862,7 @@ static void decomp_002D7B40(void) {
 }
 DECOMP_PORT(002D7B40, kDiffNoResult)
 
+// SprayControlFindColourJump
 static void decomp_002D7B60(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5612,18 +5870,21 @@ static void decomp_002D7B60(void) {
 }
 DECOMP_PORT(002D7B60, 0)
 
+// DecalGetPalette
 static void decomp_002D7B68(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x31C));
 }
 DECOMP_PORT(002D7B68, 0)
 
+// DecalIsChanged
 static void decomp_002D7B70(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x350));
 }
 DECOMP_PORT(002D7B70, 0)
 
+// DecalStopHolding
 static void decomp_002D7B78(void) {
     const int32_t self = arg(0);
     i32(self + 0x348) = 0;
@@ -5631,12 +5892,14 @@ static void decomp_002D7B78(void) {
 }
 DECOMP_PORT(002D7B78, kDiffNoResult)
 
+// DecalPaletteLoseFocusJump
 static void decomp_002D7B88(void) {
     const int32_t self = arg(0);
     return tail(f_002D7240, i32(self + 0x31C));
 }
 DECOMP_PORT(002D7B88, 0)
 
+// DecalPaletteHasNoFocus
 static void decomp_002D7B90(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x31C);
@@ -5646,12 +5909,14 @@ static void decomp_002D7B90(void) {
 }
 DECOMP_PORT(002D7B90, 0)
 
+// DecalGetPlace
 static void decomp_002D7BB8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x34C));
 }
 DECOMP_PORT(002D7BB8, 0)
 
+// DecalSetHeld
 static void decomp_002D7BC0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5661,6 +5926,7 @@ static void decomp_002D7BC0(void) {
 }
 DECOMP_PORT(002D7BC0, 0)
 
+// DecalPaletteFirst
 static void decomp_002D7BC8(void) {
     const int32_t self = arg(0);
     i32(self + 0x60) = 0;
@@ -5668,12 +5934,14 @@ static void decomp_002D7BC8(void) {
 }
 DECOMP_PORT(002D7BC8, 0)
 
+// DecalPaletteHasFocus
 static void decomp_002D7BD8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x64));
 }
 DECOMP_PORT(002D7BD8, 0)
 
+// DecalPreviewClose
 static void decomp_002D7BE0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5684,6 +5952,7 @@ static void decomp_002D7BE0(void) {
 }
 DECOMP_PORT(002D7BE0, 0)
 
+// DecalPreviewInit
 static void decomp_002D7C18(void) {
     const int32_t self = arg(0);
     i32(self + 0x58) = -1;
@@ -5696,6 +5965,7 @@ static void decomp_002D7C18(void) {
 }
 DECOMP_PORT(002D7C18, 0)
 
+// DecalPreviewDestroy
 static void decomp_002D7C48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5703,6 +5973,7 @@ static void decomp_002D7C48(void) {
 }
 DECOMP_PORT(002D7C48, 0)
 
+// ColourChooserColour
 static void decomp_002D7C50(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5710,6 +5981,7 @@ static void decomp_002D7C50(void) {
 }
 DECOMP_PORT(002D7C50, 0)
 
+// DecalPaletteInit
 static void decomp_002D7C80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5721,17 +5993,20 @@ static void decomp_002D7C80(void) {
 }
 DECOMP_PORT(002D7C80, 0)
 
+// PaintIsStep1
 static void decomp_002D7CA0(void) {
     return ret(i32(i32(0x3D8198) + 0xE0) == 1);
 }
 DECOMP_PORT(002D7CA0, 0)
 
+// ColourChooserCloseJump
 static void decomp_002D7CB8(void) {
     const int32_t self = arg(0);
     return tail(f_002D7308, i32(self + 0x18));
 }
 DECOMP_PORT(002D7CB8, 0)
 
+// DecalPaletteDestroy
 static void decomp_002D7CC0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5739,6 +6014,7 @@ static void decomp_002D7CC0(void) {
 }
 DECOMP_PORT(002D7CC0, 0)
 
+// SprayBrushDrawWhole
 static void decomp_002D7CC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5746,6 +6022,7 @@ static void decomp_002D7CC8(void) {
 }
 DECOMP_PORT(002D7CC8, kDiffNoResult)
 
+// SprayBrushClose
 static void decomp_002D7CE8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -5787,12 +6064,14 @@ static void decomp_002D7CE8(void) {
 }
 DECOMP_PORT(002D7CE8, 0)
 
+// SprayBrushDraw
 static void decomp_002D7EC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D7EC0, 0)
 
+// SprayBrushKeyDown
 static void decomp_002D7EC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5826,6 +6105,7 @@ static void decomp_002D7EC8(void) {
 }
 DECOMP_PORT(002D7EC8, 0)
 
+// SprayBrushUpdate
 static void decomp_002D7F88(void) {
     Frame frame(0x2E0);
     const int32_t self = arg(0);
@@ -6313,6 +6593,7 @@ L2D8570:
 }
 DECOMP_PORT(002D7F88, 0)
 
+// SprayBrushOpen
 static void decomp_002D8E40(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -6386,6 +6667,7 @@ static void decomp_002D8E40(void) {
 }
 DECOMP_PORT(002D8E40, kDiffFloatRet)
 
+// SprayBrushDestroy
 static void decomp_002D9168(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6401,6 +6683,7 @@ static void decomp_002D9168(void) {
 }
 DECOMP_PORT(002D9168, 0)
 
+// ColourPulsingGrey
 static void decomp_002D91E8(void) {
     Frame frame(0x10);
     Num r13 = 1.0f;
@@ -6424,6 +6707,7 @@ static void decomp_002D91E8(void) {
 }
 DECOMP_PORT(002D91E8, 0)
 
+// SprayBrushSetSize
 static void decomp_002D9350(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6452,6 +6736,7 @@ static void decomp_002D9350(void) {
 }
 DECOMP_PORT(002D9350, kDiffNoResult)
 
+// SprayBrushToCar
 static void decomp_002D9460(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6512,6 +6797,7 @@ L2D968C:
 }
 DECOMP_PORT(002D9460, kDiffNoResult)
 
+// SprayBrushMarkChanged
 static void decomp_002D96D0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6541,6 +6827,7 @@ static void decomp_002D96D0(void) {
 }
 DECOMP_PORT(002D96D0, kDiffNoResult)
 
+// SprayBrushDrawPart
 static void decomp_002D97B8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -6567,6 +6854,7 @@ static void decomp_002D97B8(void) {
 }
 DECOMP_PORT(002D97B8, kDiffNoResult)
 
+// BrushSizeDraw
 static void decomp_002D98A8(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -6609,6 +6897,7 @@ static void decomp_002D98A8(void) {
 }
 DECOMP_PORT(002D98A8, 0)
 
+// BrushSizeKeyDown
 static void decomp_002D9B28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6628,6 +6917,7 @@ static void decomp_002D9B28(void) {
 }
 DECOMP_PORT(002D9B28, 0)
 
+// BrushSizeOpen
 static void decomp_002D9B90(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x28);
@@ -6636,6 +6926,7 @@ static void decomp_002D9B90(void) {
 }
 DECOMP_PORT(002D9B90, 0)
 
+// BrushSizeDestroy
 static void decomp_002D9BA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6654,12 +6945,14 @@ static void decomp_002D9BA0(void) {
 }
 DECOMP_PORT(002D9BA0, 0)
 
+// ColourSwatchesClose
 static void decomp_002D9C28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D9C28, 0)
 
+// ColourSwatchesDraw
 static void decomp_002D9C30(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -6699,6 +6992,7 @@ static void decomp_002D9C30(void) {
 }
 DECOMP_PORT(002D9C30, kDiffFloatRet)
 
+// ColourSwatchesKeyDown
 static void decomp_002D9DE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6728,6 +7022,7 @@ static void decomp_002D9DE0(void) {
 }
 DECOMP_PORT(002D9DE0, 0)
 
+// ColourSwatchesUpdate
 static void decomp_002D9E88(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -6737,12 +7032,14 @@ static void decomp_002D9E88(void) {
 }
 DECOMP_PORT(002D9E88, 0)
 
+// ColourSwatchesOpen
 static void decomp_002D9EB0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002D9EB0, 0)
 
+// ColourSwatchesDestroy
 static void decomp_002D9EB8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6754,17 +7051,20 @@ static void decomp_002D9EB8(void) {
 }
 DECOMP_PORT(002D9EB8, 0)
 
+// PaintTemplates
 static void decomp_002D9F10(void) {
     const int32_t self = arg(0);
     return ret(self + 0x34);
 }
 DECOMP_PORT(002D9F10, 0)
 
+// PaintIsStep2
 static void decomp_002D9F18(void) {
     return ret(i32(i32(0x3D8198) + 0xE0) == 2);
 }
 DECOMP_PORT(002D9F18, 0)
 
+// SpectrumFindColourAgain
 static void decomp_002D9F30(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -6833,6 +7133,7 @@ static void decomp_002D9F30(void) {
 }
 DECOMP_PORT(002D9F30, kDiffFloatRet)
 
+// SpectrumAddPoint
 static void decomp_002DA100(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -6845,6 +7146,7 @@ static void decomp_002DA100(void) {
 }
 DECOMP_PORT(002DA100, 0)
 
+// SpectrumControlDestroy
 static void decomp_002DA160(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6854,6 +7156,7 @@ static void decomp_002DA160(void) {
 }
 DECOMP_PORT(002DA160, 0)
 
+// ColourBoxDraw
 static void decomp_002DA1A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -6869,6 +7172,7 @@ static void decomp_002DA1A0(void) {
 }
 DECOMP_PORT(002DA1A0, kDiffFloatRet)
 
+// ColourBoxDestroy
 static void decomp_002DA200(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6877,6 +7181,7 @@ static void decomp_002DA200(void) {
 }
 DECOMP_PORT(002DA200, 0)
 
+// PaintOutputStatus
 static void decomp_002DA218(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -6884,60 +7189,70 @@ static void decomp_002DA218(void) {
 }
 DECOMP_PORT(002DA218, 0)
 
+// PaintGet104
 static void decomp_002DA238(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x104));
 }
 DECOMP_PORT(002DA238, 0)
 
+// PaintGetSprayControl
 static void decomp_002DA240(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xFC));
 }
 DECOMP_PORT(002DA240, 0)
 
+// PaintUsesTemplates
 static void decomp_002DA248(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xF0) ^ 1);
 }
 DECOMP_PORT(002DA248, 0)
 
+// PaintUsesOneColour
 static void decomp_002DA258(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xF0));
 }
 DECOMP_PORT(002DA258, 0)
 
+// PaintGetE4
 static void decomp_002DA260(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE4));
 }
 DECOMP_PORT(002DA260, 0)
 
+// PaintIsStep4Now
 static void decomp_002DA268(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE0) == 4);
 }
 DECOMP_PORT(002DA268, 0)
 
+// PaintIsSpraying
 static void decomp_002DA278(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE0) == 3);
 }
 DECOMP_PORT(002DA278, 0)
 
+// PaintIsStep1Now
 static void decomp_002DA288(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE0) == 1);
 }
 DECOMP_PORT(002DA288, 0)
 
+// PaintIsPickingSprayColour
 static void decomp_002DA298(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE0) == 2);
 }
 DECOMP_PORT(002DA298, 0)
 
+// PaintTemplateColourCount
 static void decomp_002DA2A8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -6945,24 +7260,28 @@ static void decomp_002DA2A8(void) {
 }
 DECOMP_PORT(002DA2A8, 0)
 
+// PaintTemplateNumber
 static void decomp_002DA2D8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xD8));
 }
 DECOMP_PORT(002DA2D8, 0)
 
+// PaintIsChanged
 static void decomp_002DA2E0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xDC));
 }
 DECOMP_PORT(002DA2E0, 0)
 
+// PaintBaseColourWord
 static void decomp_002DA2E8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xF4));
 }
 DECOMP_PORT(002DA2E8, 0)
 
+// PaintTemplateColour
 static void decomp_002DA2F0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -6971,6 +7290,7 @@ static void decomp_002DA2F0(void) {
 }
 DECOMP_PORT(002DA2F0, 0)
 
+// PaintTemplateColourWord
 static void decomp_002DA318(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -6978,135 +7298,158 @@ static void decomp_002DA318(void) {
 }
 DECOMP_PORT(002DA318, 0)
 
+// PaintIsStep0Now
 static void decomp_002DA328(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xE0) == 0);
 }
 DECOMP_PORT(002DA328, 0)
 
+// CanvasSetTargetJump
 static void decomp_002DA338(void) {
     const int32_t self = arg(0);
     return tail(f_00348C40, self);
 }
 DECOMP_PORT(002DA338, kDiffNoResult)
 
+// PaintShopUnusedZero4
 static void decomp_002DA340(void) {
     return ret(0);
 }
 DECOMP_PORT(002DA340, 0)
 
+// PaintShopUnusedZero5
 static void decomp_002DA348(void) {
     return ret(0);
 }
 DECOMP_PORT(002DA348, 0)
 
+// PaintShopUnusedZero6
 static void decomp_002DA350(void) {
     return ret(0);
 }
 DECOMP_PORT(002DA350, 0)
 
+// PaintShopUnusedNothing8
 static void decomp_002DA358(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA358, 0)
 
+// PaintShopUnusedNothing9
 static void decomp_002DA360(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA360, 0)
 
+// PaintShopUnusedNothing10
 static void decomp_002DA368(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA368, 0)
 
+// PaintShopUnusedNothing11
 static void decomp_002DA370(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA370, 0)
 
+// PaintShopUnusedNothing12
 static void decomp_002DA378(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA378, 0)
 
+// PaintShopUnusedNothing13
 static void decomp_002DA380(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA380, 0)
 
+// PaintShopUnusedNothing14
 static void decomp_002DA388(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA388, 0)
 
+// PaintShopUnusedNothing15
 static void decomp_002DA390(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA390, 0)
 
+// PaintShopUnusedNothing16
 static void decomp_002DA398(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA398, 0)
 
+// PaintShopUnusedNothing17
 static void decomp_002DA3A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3A0, 0)
 
+// PaintShopUnusedNothing18
 static void decomp_002DA3A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3A8, 0)
 
+// PaintShopUnusedNothing19
 static void decomp_002DA3B0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3B0, 0)
 
+// PaintShopUnusedNothing20
 static void decomp_002DA3B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3B8, 0)
 
+// PaintShopUnusedRedraw1
 static void decomp_002DA3C0(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002DA3C0, 0)
 
+// PaintShopUnusedNothing21
 static void decomp_002DA3C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3C8, 0)
 
+// PaintShopUnusedNothing22
 static void decomp_002DA3D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3D0, 0)
 
+// PaintShopUnusedNothing23
 static void decomp_002DA3D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA3D8, 0)
 
+// PageInit22
 static void decomp_002DA3E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -7116,6 +7459,7 @@ static void decomp_002DA3E0(void) {
 }
 DECOMP_PORT(002DA3E0, 0)
 
+// ColourSwatchesColour
 static void decomp_002DA408(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -7123,17 +7467,20 @@ static void decomp_002DA408(void) {
 }
 DECOMP_PORT(002DA408, 0)
 
+// CustomCarSaveRegister
 static void decomp_002DA430(void) {
     return tail(f_00338398, 0x43436172, 1, i32(0x3D81F4), 0x10, 0x2DA478);
 }
 DECOMP_PORT(002DA430, kDiffNoResult)
 
+// PaintShopStaticInit3
 static void decomp_002DA458(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DA46C, 0x4A8BF0));
 }
 DECOMP_PORT(002DA458, 0)
 
+// CustomCarSaveLoaded
 static void decomp_002DA478(void) {
     // reads register 2 on entry: v0
     return;

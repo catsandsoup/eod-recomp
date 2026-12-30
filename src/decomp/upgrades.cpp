@@ -21,6 +21,7 @@ void f_00380978(void), f_00383A98(void), f_00385C40(void), f_003A5FD0(void), f_0
 
 using namespace decomp_lang;
 
+// UpgraderEnter
 static void decomp_0037ECB8(void) {
     Frame frame(0xA0);
     int32_t v64;
@@ -75,6 +76,7 @@ L37EDF4:
 }
 DECOMP_PORT(0037ECB8, 0)
 
+// UpgraderPickCar
 static void decomp_0037EE28(void) {
     Frame frame(0x2C0);
     int32_t v27;
@@ -167,6 +169,7 @@ static void decomp_0037EE28(void) {
 }
 DECOMP_PORT(0037EE28, 0)
 
+// UpgraderPickPart
 static void decomp_0037F0B0(void) {
     Frame frame(0x1750);
     const int32_t self = arg(0);
@@ -769,6 +772,7 @@ L37FD30:
 }
 DECOMP_PORT(0037F0B0, 0)
 
+// UpgraderSayGains
 static void decomp_0037FE28(void) {
     Frame frame(0xA0);
     int32_t v133;
@@ -851,6 +855,7 @@ static void decomp_0037FE28(void) {
 }
 DECOMP_PORT(0037FE28, 0)
 
+// UpgraderFillList
 static void decomp_003801F8(void) {
     Frame frame(0x60);
     int32_t v3;

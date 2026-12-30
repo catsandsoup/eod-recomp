@@ -18,6 +18,7 @@ void f_003A7068(void), f_003A72D8(void), f_003A738C(void), f_003A778C(void), f_0
 
 using namespace decomp_lang;
 
+// StringListInit
 static void decomp_00273790(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -40,6 +41,7 @@ static void decomp_00273790(void) {
 }
 DECOMP_PORT(00273790, 0)
 
+// StringListDestroy
 static void decomp_00273890(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -59,6 +61,7 @@ static void decomp_00273890(void) {
 }
 DECOMP_PORT(00273890, 0)
 
+// StringListAdd
 static void decomp_00273988(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -78,6 +81,7 @@ static void decomp_00273988(void) {
 }
 DECOMP_PORT(00273988, kDiffNoResult)
 
+// StringListAt
 static void decomp_00273A88(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -97,6 +101,7 @@ static void decomp_00273A88(void) {
 }
 DECOMP_PORT(00273A88, 0)
 
+// StringListRemove
 static void decomp_00273B50(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -121,6 +126,7 @@ static void decomp_00273B50(void) {
 }
 DECOMP_PORT(00273B50, 0)
 
+// StringListCompare
 static void decomp_00273C58(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -141,6 +147,7 @@ static void decomp_00273C58(void) {
 }
 DECOMP_PORT(00273C58, 0)
 
+// StringListSort
 static void decomp_00273D20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -149,6 +156,7 @@ static void decomp_00273D20(void) {
 }
 DECOMP_PORT(00273D20, kDiffNoResult)
 
+// FormatAndCall
 static void decomp_00273D80(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -185,6 +193,7 @@ static void decomp_00273D80(void) {
 }
 DECOMP_PORT(00273D80, kDiffNoResult)
 
+// UITableInit
 static void decomp_00273E88(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -219,6 +228,7 @@ static void decomp_00273E88(void) {
 }
 DECOMP_PORT(00273E88, 0)
 
+// UITableClear
 static void decomp_00274048(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -231,6 +241,7 @@ static void decomp_00274048(void) {
 }
 DECOMP_PORT(00274048, kDiffNoResult)
 
+// UITableDestroy
 static void decomp_002740B0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -245,6 +256,7 @@ static void decomp_002740B0(void) {
 }
 DECOMP_PORT(002740B0, kDiffNoResult)
 
+// UITableCell
 static void decomp_00274170(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -257,6 +269,7 @@ static void decomp_00274170(void) {
 }
 DECOMP_PORT(00274170, 0)
 
+// UITableGet
 static void decomp_002741E0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -272,6 +285,7 @@ static void decomp_002741E0(void) {
 }
 DECOMP_PORT(002741E0, 0)
 
+// UITableSet
 static void decomp_00274268(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -295,6 +309,7 @@ static void decomp_00274268(void) {
 }
 DECOMP_PORT(00274268, kDiffNoResult)
 
+// UITableSetRowsShown
 static void decomp_00274348(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -308,6 +323,7 @@ static void decomp_00274348(void) {
 }
 DECOMP_PORT(00274348, kDiffNoResult)
 
+// UITableSetFirstRow
 static void decomp_002743B0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -319,6 +335,7 @@ static void decomp_002743B0(void) {
 }
 DECOMP_PORT(002743B0, kDiffNoResult)
 
+// UITableShowRow
 static void decomp_002743F0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -330,6 +347,7 @@ static void decomp_002743F0(void) {
 }
 DECOMP_PORT(002743F0, kDiffNoResult)
 
+// UITableRowUp
 static void decomp_00274460(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -340,6 +358,7 @@ static void decomp_00274460(void) {
 }
 DECOMP_PORT(00274460, 0)
 
+// UITablePageDown
 static void decomp_002744D0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -353,6 +372,7 @@ static void decomp_002744D0(void) {
 }
 DECOMP_PORT(002744D0, 0)
 
+// FileNameFromPath
 static void decomp_00274598(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -379,6 +399,7 @@ static void decomp_00274598(void) {
 }
 DECOMP_PORT(00274598, kDiffNoResult)
 
+// TextNextWord
 static void decomp_00274668(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -400,6 +421,7 @@ static void decomp_00274668(void) {
 }
 DECOMP_PORT(00274668, 0)
 
+// NamedCountsAdd
 static void decomp_00274708(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -415,6 +437,7 @@ static void decomp_00274708(void) {
 }
 DECOMP_PORT(00274708, 0)
 
+// SubmenuItemsInit
 static void decomp_002747A8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -427,6 +450,7 @@ static void decomp_002747A8(void) {
 }
 DECOMP_PORT(002747A8, 0)
 
+// SubmenuItemsDestroy
 static void decomp_00274828(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -439,6 +463,7 @@ static void decomp_00274828(void) {
 }
 DECOMP_PORT(00274828, 0)
 
+// SubmenuItemsAdd
 static void decomp_002748A8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -459,6 +484,7 @@ static void decomp_002748A8(void) {
 }
 DECOMP_PORT(002748A8, 0)
 
+// SubmenuItemsAt
 static void decomp_00274938(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -468,6 +494,7 @@ static void decomp_00274938(void) {
 }
 DECOMP_PORT(00274938, 0)
 
+// DecimalNumberSourceInit
 static void decomp_00274980(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -503,6 +530,7 @@ static void decomp_00274980(void) {
 }
 DECOMP_PORT(00274980, kDiffNoResult)
 
+// DecimalNumberSourceGetText
 static void decomp_00274AD0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -515,12 +543,14 @@ static void decomp_00274AD0(void) {
 }
 DECOMP_PORT(00274AD0, 0)
 
+// DecimalNumberSourceGetFraction
 static void decomp_00274B68(void) {
     const int32_t self = arg(0);
     return ret_f((f32(i32(self + 0x18)) - f32(self + 0xC)) / (f32(self + 0x10) - f32(self + 0xC)), self);
 }
 DECOMP_PORT(00274B68, kDiffFloatRet)
 
+// DecimalNumberSourceSetFraction
 static void decomp_00274BB8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -533,6 +563,7 @@ static void decomp_00274BB8(void) {
 }
 DECOMP_PORT(00274BB8, kDiffFloatRet)
 
+// WholeNumberSourceGetText
 static void decomp_00274C28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -544,6 +575,7 @@ static void decomp_00274C28(void) {
 }
 DECOMP_PORT(00274C28, 0)
 
+// UiStyleByKind
 static void decomp_00274C80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -555,6 +587,7 @@ static void decomp_00274C80(void) {
 }
 DECOMP_PORT(00274C80, 0)
 
+// LayoutItemFill
 static void decomp_00274CF8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -581,6 +614,7 @@ static void decomp_00274CF8(void) {
 }
 DECOMP_PORT(00274CF8, kDiffNoResult)
 
+// UiServiceRace
 static void decomp_00274E00(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_0011F9A0, 0x274E18);
@@ -589,6 +623,7 @@ static void decomp_00274E00(void) {
 }
 DECOMP_PORT(00274E00, kDiffNoResult)
 
+// UiServiceRaceStep
 static void decomp_00274E40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -598,6 +633,7 @@ static void decomp_00274E40(void) {
 }
 DECOMP_PORT(00274E40, 0)
 
+// LabelListInit
 static void decomp_00274E80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -625,6 +661,7 @@ static void decomp_00274E80(void) {
 }
 DECOMP_PORT(00274E80, 0)
 
+// LabelListDestroy
 static void decomp_00274F20(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -636,18 +673,21 @@ static void decomp_00274F20(void) {
 }
 DECOMP_PORT(00274F20, 0)
 
+// LabelListValue
 static void decomp_00274F80(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 0xC) * 4 + i32(self)));
 }
 DECOMP_PORT(00274F80, 0)
 
+// LabelListLabel
 static void decomp_00274FC8(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 0xC) * 4 + i32(self + 4)));
 }
 DECOMP_PORT(00274FC8, 0)
 
+// LabelListNext
 static void decomp_00275010(void) {
     const int32_t self = arg(0);
     i32(self + 0xC) = i32(self + 0xC) + 1;
@@ -656,6 +696,7 @@ static void decomp_00275010(void) {
 }
 DECOMP_PORT(00275010, kDiffNoResult)
 
+// LabelListPrevious
 static void decomp_00275058(void) {
     const int32_t self = arg(0);
     i32(self + 0xC) = i32(self + 0xC) - 1;
@@ -664,6 +705,7 @@ static void decomp_00275058(void) {
 }
 DECOMP_PORT(00275058, kDiffNoResult)
 
+// LabelListSetIndex
 static void decomp_002750A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -677,6 +719,7 @@ static void decomp_002750A0(void) {
 }
 DECOMP_PORT(002750A0, kDiffNoResult)
 
+// LabelListIndexAfter
 static void decomp_00275108(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -687,6 +730,7 @@ static void decomp_00275108(void) {
 }
 DECOMP_PORT(00275108, 0)
 
+// LabelListWrap
 static void decomp_00275170(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -706,6 +750,7 @@ static void decomp_00275170(void) {
 }
 DECOMP_PORT(00275170, 0)
 
+// LabelListValueAt
 static void decomp_00275218(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -719,6 +764,7 @@ static void decomp_00275218(void) {
 }
 DECOMP_PORT(00275218, 0)
 
+// LabelListLabelAt
 static void decomp_00275298(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -732,6 +778,7 @@ static void decomp_00275298(void) {
 }
 DECOMP_PORT(00275298, 0)
 
+// LabelListValueAfter
 static void decomp_00275318(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -742,6 +789,7 @@ static void decomp_00275318(void) {
 }
 DECOMP_PORT(00275318, 0)
 
+// LabelListLabelAfter
 static void decomp_00275388(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -752,6 +800,7 @@ static void decomp_00275388(void) {
 }
 DECOMP_PORT(00275388, 0)
 
+// LabelListReset
 static void decomp_002753F8(void) {
     const int32_t self = arg(0);
     i32(self + 0xC) = 0;
@@ -759,6 +808,7 @@ static void decomp_002753F8(void) {
 }
 DECOMP_PORT(002753F8, 0)
 
+// ItemRowsInit
 static void decomp_00275420(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -781,6 +831,7 @@ static void decomp_00275420(void) {
 }
 DECOMP_PORT(00275420, 0)
 
+// ItemRowsDestroy
 static void decomp_002754E8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -793,18 +844,21 @@ static void decomp_002754E8(void) {
 }
 DECOMP_PORT(002754E8, kDiffNoResult)
 
+// ItemRowsCount
 static void decomp_00275548(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x40));
 }
 DECOMP_PORT(00275548, 0)
 
+// ItemRowsExtra
 static void decomp_00275580(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x44));
 }
 DECOMP_PORT(00275580, 0)
 
+// ItemRowsAt
 static void decomp_002755B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -814,6 +868,7 @@ static void decomp_002755B8(void) {
 }
 DECOMP_PORT(002755B8, 0)
 
+// UiStyleOfFile
 static void decomp_00275600(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -838,6 +893,7 @@ static void decomp_00275600(void) {
 }
 DECOMP_PORT(00275600, 0)
 
+// UiStylesMake
 static void decomp_002756D0(void) {
     Frame frame(0xF20);
     const int32_t self = arg(0);
@@ -1689,6 +1745,7 @@ static void decomp_002756D0(void) {
 }
 DECOMP_PORT(002756D0, kDiffNoResult)
 
+// TestPageDestroy
 static void decomp_002783C8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1697,6 +1754,7 @@ static void decomp_002783C8(void) {
 }
 DECOMP_PORT(002783C8, 0)
 
+// DecimalNumberSourceDestroy
 static void decomp_00278418(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1705,6 +1763,7 @@ static void decomp_00278418(void) {
 }
 DECOMP_PORT(00278418, 0)
 
+// UiListsStaticEnd
 static void decomp_00278468(void) {
     Frame frame(0x30);
     int32_t v9 = 0x4A1780;
@@ -1719,6 +1778,7 @@ static void decomp_00278468(void) {
 }
 DECOMP_PORT(00278468, 0)
 
+// TestPageInit
 static void decomp_00278558(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);

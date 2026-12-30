@@ -20,6 +20,7 @@ void f_003A7C70(void), f_003AB680(void);
 
 using namespace decomp_lang;
 
+// FontRelease
 static void decomp_00298580(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -61,6 +62,7 @@ static void decomp_00298580(void) {
 }
 DECOMP_PORT(00298580, 0)
 
+// FontReadWidths
 static void decomp_00298688(void) {
     Frame frame(0x4B0);
     const int32_t self = arg(0);
@@ -116,6 +118,7 @@ static void decomp_00298688(void) {
 }
 DECOMP_PORT(00298688, 0)
 
+// ColourHalve
 static void decomp_00298848(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self);
@@ -128,6 +131,7 @@ static void decomp_00298848(void) {
 }
 DECOMP_PORT(00298848, kDiffNoResult)
 
+// TextBegin
 static void decomp_002988A8(void) {
     Frame frame(0x20);
     if (i32(0x3D743C) != 0) call(f_00331DF0, 0x2988CC, 0x413870 /* "Font system already loaded! (gTextBegin() called twice)" */);
@@ -137,6 +141,7 @@ static void decomp_002988A8(void) {
 }
 DECOMP_PORT(002988A8, kDiffNoResult)
 
+// FontLoad
 static void decomp_00298900(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -213,12 +218,14 @@ static void decomp_00298900(void) {
 }
 DECOMP_PORT(00298900, 0)
 
+// FontFree
 static void decomp_00298B00(void) {
     const int32_t self = arg(0);
     return tail(f_00298580, self);
 }
 DECOMP_PORT(00298B00, 0)
 
+// TextBoundsOf
 static void decomp_00298B08(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -306,6 +313,7 @@ static void decomp_00298B08(void) {
 }
 DECOMP_PORT(00298B08, kDiffNoResult)
 
+// TextDrawWrapped
 static void decomp_00298DF8(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -455,6 +463,7 @@ L299098:
 }
 DECOMP_PORT(00298DF8, kDiffNoResult)
 
+// TextDrawPlain
 static void decomp_00299198(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -464,6 +473,7 @@ static void decomp_00299198(void) {
 }
 DECOMP_PORT(00299198, kDiffNoResult)
 
+// TextPrintAt
 static void decomp_002991B0(void) {
     Frame frame(0x190);
     const int32_t self = arg(0);
@@ -516,6 +526,7 @@ static void decomp_002991B0(void) {
 }
 DECOMP_PORT(002991B0, kDiffNoResult)
 
+// TextPrintCentred
 static void decomp_00299380(void) {
     Frame frame(0x190);
     const int32_t self = arg(0);
@@ -569,6 +580,7 @@ static void decomp_00299380(void) {
 }
 DECOMP_PORT(00299380, 0)
 
+// TextPrintScaled
 static void decomp_00299548(void) {
     Frame frame(0x190);
     const int32_t self = arg(0);
@@ -623,6 +635,7 @@ static void decomp_00299548(void) {
 }
 DECOMP_PORT(00299548, 0)
 
+// TextPrintFlags
 static void decomp_00299758(void) {
     Frame frame(0x180);
     const int32_t self = arg(0);
@@ -676,6 +689,7 @@ static void decomp_00299758(void) {
 }
 DECOMP_PORT(00299758, 0)
 
+// FontShowSheet
 static void decomp_00299970(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -685,6 +699,7 @@ static void decomp_00299970(void) {
 }
 DECOMP_PORT(00299970, 0)
 
+// TextAlign
 static void decomp_002999C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -835,6 +850,7 @@ L299BD8:
 }
 DECOMP_PORT(002999C0, kDiffNoResult)
 
+// FontBeginContext
 static void decomp_00299C60(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -845,6 +861,7 @@ static void decomp_00299C60(void) {
 }
 DECOMP_PORT(00299C60, kDiffNoResult)
 
+// FontBeginLayer
 static void decomp_00299CB8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -855,11 +872,13 @@ static void decomp_00299CB8(void) {
 }
 DECOMP_PORT(00299CB8, kDiffNoResult)
 
+// FontEnd
 static void decomp_00299D00(void) {
     return tail(f_0034F888);
 }
 DECOMP_PORT(00299D00, 0)
 
+// GlyphDraw
 static void decomp_00299D08(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -892,6 +911,7 @@ static void decomp_00299D08(void) {
 }
 DECOMP_PORT(00299D08, 0)
 
+// GlyphDrawScaled
 static void decomp_00299EA8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -923,6 +943,7 @@ static void decomp_00299EA8(void) {
 }
 DECOMP_PORT(00299EA8, kDiffNoResult)
 
+// QueuedTextWidth
 static void decomp_0029A020(void) {
     const int32_t self = arg(0);
     Num r9 = 0.0f;
@@ -958,6 +979,7 @@ static void decomp_0029A020(void) {
 }
 DECOMP_PORT(0029A020, kDiffFloatRet | kDiffNoResult)
 
+// QueuedTextAlign
 static void decomp_0029A118(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1018,6 +1040,7 @@ L29A1EC:
 }
 DECOMP_PORT(0029A118, kDiffNoResult)
 
+// QueuedTextDrawAll
 static void decomp_0029A2B8(void) {
     Frame frame(0x100);
     int32_t v39;
@@ -1118,6 +1141,7 @@ static void decomp_0029A2B8(void) {
 }
 DECOMP_PORT(0029A2B8, kDiffNoResult)
 
+// TextPrintBox
 static void decomp_0029A698(void) {
     Frame frame(0x180);
     const int32_t self = arg(0);
@@ -1165,6 +1189,7 @@ static void decomp_0029A698(void) {
 }
 DECOMP_PORT(0029A698, kDiffNoResult)
 
+// FontsStaticInit
 static void decomp_0029A8B0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x29A8C4, 0x4A7E28);
@@ -1173,6 +1198,7 @@ static void decomp_0029A8B0(void) {
 }
 DECOMP_PORT(0029A8B0, 0)
 
+// TextHasControlCodes
 static void decomp_0029A8E0(void) {
     Frame frame(0x10);
     int32_t self = arg(0);
@@ -1207,6 +1233,7 @@ static void decomp_0029A8E0(void) {
 }
 DECOMP_PORT(0029A8E0, 0)
 
+// CharIsControlCode
 static void decomp_0029A980(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1229,12 +1256,14 @@ static void decomp_0029A980(void) {
 }
 DECOMP_PORT(0029A980, 0)
 
+// QueuedTextClear
 static void decomp_0029A9D8(void) {
     i32(0x4A7E3C) = 0;
     return ret(0x4A0000);
 }
 DECOMP_PORT(0029A9D8, 0)
 
+// QueuedTextAdd
 static void decomp_0029A9E8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1267,6 +1296,7 @@ static void decomp_0029A9E8(void) {
 }
 DECOMP_PORT(0029A9E8, 0)
 
+// TextSetScreen
 static void decomp_0029AB38(void) {
     const int32_t self = arg(0);
     i32(0x3D7438) = self;
@@ -1274,11 +1304,13 @@ static void decomp_0029AB38(void) {
 }
 DECOMP_PORT(0029AB38, 0)
 
+// QueuedTextIsOn
 static void decomp_0029AB48(void) {
     return ret(i32(0x3D7440) != 0);
 }
 DECOMP_PORT(0029AB48, 0)
 
+// QueuedTextEnd
 static void decomp_0029AB58(void) {
     Frame frame(0x30);
     int32_t v8 = call(f_00298B00, 0x29AB78, i32(0x4A7E38));
@@ -1290,6 +1322,7 @@ static void decomp_0029AB58(void) {
 }
 DECOMP_PORT(0029AB58, kDiffNoResult)
 
+// QueuedTextBegin
 static void decomp_0029ABA8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1301,6 +1334,7 @@ static void decomp_0029ABA8(void) {
 }
 DECOMP_PORT(0029ABA8, 0)
 
+// GlyphDrawTurned
 static void decomp_0029ABF8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -1331,6 +1365,7 @@ static void decomp_0029ABF8(void) {
 }
 DECOMP_PORT(0029ABF8, kDiffNoResult)
 
+// TextDraw
 static void decomp_0029AD68(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1374,6 +1409,7 @@ static void decomp_0029AD68(void) {
 }
 DECOMP_PORT(0029AD68, 0)
 
+// TextDrawFixedWidth
 static void decomp_0029AF08(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1420,6 +1456,7 @@ static void decomp_0029AF08(void) {
 }
 DECOMP_PORT(0029AF08, 0)
 
+// TextDrawScaled
 static void decomp_0029B0E8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1465,18 +1502,21 @@ static void decomp_0029B0E8(void) {
 }
 DECOMP_PORT(0029B0E8, 0)
 
+// FontAscent
 static void decomp_0029B2C0(void) {
     const int32_t self = arg(0);
     return ret(i8(self + 0x305));
 }
 DECOMP_PORT(0029B2C0, 0)
 
+// FontHeight
 static void decomp_0029B2C8(void) {
     const int32_t self = arg(0);
     return ret(i8(self + 0x304));
 }
 DECOMP_PORT(0029B2C8, 0)
 
+// TextWidth
 static void decomp_0029B2D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1515,6 +1555,7 @@ static void decomp_0029B2D0(void) {
 }
 DECOMP_PORT(0029B2D0, kDiffFloatRet | kDiffNoResult)
 
+// TextEnd
 static void decomp_0029B390(void) {
     Frame frame(0x60);
     int32_t i = 0;
@@ -1540,6 +1581,7 @@ static void decomp_0029B390(void) {
 }
 DECOMP_PORT(0029B390, kDiffNoResult)
 
+// TextDrawBlurred
 static void decomp_0029B458(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1571,6 +1613,7 @@ static void decomp_0029B458(void) {
 }
 DECOMP_PORT(0029B458, kDiffNoResult)
 
+// TextDrawGlowing
 static void decomp_0029B610(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1614,6 +1657,7 @@ static void decomp_0029B610(void) {
 }
 DECOMP_PORT(0029B610, 0)
 
+// TextDrawFlying
 static void decomp_0029B8E8(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -1694,6 +1738,7 @@ static void decomp_0029B8E8(void) {
 }
 DECOMP_PORT(0029B8E8, 0)
 
+// TextDrawSwinging
 static void decomp_0029C010(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1725,6 +1770,7 @@ static void decomp_0029C010(void) {
 }
 DECOMP_PORT(0029C010, 0)
 
+// TextDrawSliding
 static void decomp_0029C1E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1740,6 +1786,7 @@ static void decomp_0029C1E0(void) {
 }
 DECOMP_PORT(0029C1E0, 0)
 
+// TextDrawGrowing
 static void decomp_0029C210(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1753,6 +1800,7 @@ static void decomp_0029C210(void) {
 }
 DECOMP_PORT(0029C210, 0)
 
+// FontsStaticInit2
 static void decomp_0029C238(void) {
     Frame frame(0x10);
     call(f_00119290, 0x29C24C, 0x4A7E48);
@@ -1761,6 +1809,7 @@ static void decomp_0029C238(void) {
 }
 DECOMP_PORT(0029C238, 0)
 
+// TextDrawColourFade
 static void decomp_0029C268(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1786,6 +1835,7 @@ static void decomp_0029C268(void) {
 }
 DECOMP_PORT(0029C268, 0)
 
+// TextDrawWithShadow
 static void decomp_0029C448(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);

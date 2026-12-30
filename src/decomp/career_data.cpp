@@ -30,6 +30,7 @@ void f_003A6130(void), f_003A7068(void), f_003A72D8(void);
 
 using namespace decomp_lang;
 
+// CareerInfoNew
 static void decomp_002E00C8(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E870, 0x2E00E4, 0xE7C, 0x41EC80 /* "CareerSaveInfo" */);
@@ -39,11 +40,13 @@ static void decomp_002E00C8(void) {
 }
 DECOMP_PORT(002E00C8, kDiffNoResult)
 
+// CareerSaveRegister
 static void decomp_002E0110(void) {
     return tail(f_00338398, 0x43726572, 2, i32(0x3D9384), 0xE7C, 0x2E02F0);
 }
 DECOMP_PORT(002E0110, kDiffNoResult)
 
+// CareerSaveStore
 static void decomp_002E0138(void) {
     Frame frame(0x20);
     const int32_t d = arg(3);
@@ -53,6 +56,7 @@ static void decomp_002E0138(void) {
 }
 DECOMP_PORT(002E0138, kDiffNoResult)
 
+// CareerPrintAll
 static void decomp_002E0168(void) {
     Frame frame(0x20);
     call(f_00331E48, 0x2E0184, 0x41ECC0 /* "CDBase: Dumping career info" */);
@@ -65,12 +69,14 @@ static void decomp_002E0168(void) {
 }
 DECOMP_PORT(002E0168, kDiffNoResult)
 
+// CareerDataStaticInit
 static void decomp_002E01E0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E01F4, 0x4AAF98));
 }
 DECOMP_PORT(002E01E0, 0)
 
+// CareerCountPlayTime
 static void decomp_002E0200(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_00337718, 0x2E0214);
@@ -81,6 +87,7 @@ static void decomp_002E0200(void) {
 }
 DECOMP_PORT(002E0200, kDiffNoResult)
 
+// CareerInfoDefaults
 static void decomp_002E0250(void) {
     Frame frame(0x30);
     int32_t v5 = i32(0x3D9384);
@@ -103,6 +110,7 @@ static void decomp_002E0250(void) {
 }
 DECOMP_PORT(002E0250, kDiffNoResult)
 
+// CareerSaveLoaded
 static void decomp_002E02F0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -123,6 +131,7 @@ static void decomp_002E02F0(void) {
 }
 DECOMP_PORT(002E02F0, 0)
 
+// CareerCheatMoney
 static void decomp_002E0348(void) {
     Frame frame(0x10);
     call(f_00331E48, 0x2E035C, 0x41ED38 /* "CDBase: HACK, player gets an extra $10,000" */);
@@ -133,6 +142,7 @@ static void decomp_002E0348(void) {
 }
 DECOMP_PORT(002E0348, 0)
 
+// CareerMinutesPlayed
 static void decomp_002E0380(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_00337718, 0x2E0394);
@@ -141,11 +151,13 @@ static void decomp_002E0380(void) {
 }
 DECOMP_PORT(002E0380, 0)
 
+// CareerPlayerNumber
 static void decomp_002E03C8(void) {
     return ret(0);
 }
 DECOMP_PORT(002E03C8, 0)
 
+// CareerSetDifficulty
 static void decomp_002E03D0(void) {
     const Num x0 = arg_f(0);
     f32(i32(0x3D9384) + 0x74) = x0;
@@ -153,11 +165,13 @@ static void decomp_002E03D0(void) {
 }
 DECOMP_PORT(002E03D0, kDiffNoResult)
 
+// CareerSettingZero33
 static void decomp_002E03E0(void) {
     return ret(0x21);
 }
 DECOMP_PORT(002E03E0, 0)
 
+// CareerSettingsFrom
 static void decomp_002E03E8(void) {
     int32_t self = arg(0);
     int32_t v2 = i32(0x3D9384) + 0x3C;
@@ -195,6 +209,7 @@ static void decomp_002E03E8(void) {
 }
 DECOMP_PORT(002E03E8, 0)
 
+// CareerSettingsTo
 static void decomp_002E04A0(void) {
     const int32_t self = arg(0);
     int32_t v12;
@@ -239,11 +254,13 @@ static void decomp_002E04A0(void) {
 }
 DECOMP_PORT(002E04A0, 0)
 
+// CareerGetDriver
 static void decomp_002E0568(void) {
     return ret(i32(0x3D9384) + 4);
 }
 DECOMP_PORT(002E0568, 0)
 
+// CareerStartNew
 static void decomp_002E0578(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -268,17 +285,20 @@ static void decomp_002E0578(void) {
 }
 DECOMP_PORT(002E0578, kDiffNoResult)
 
+// CareerForget
 static void decomp_002E0650(void) {
     i32(i32(0x3D9384)) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E0650, kDiffNoResult)
 
+// CareerIsValid
 static void decomp_002E0660(void) {
     return ret(i32(i32(0x3D9384)));
 }
 DECOMP_PORT(002E0660, 0)
 
+// CareerInfoDelete
 static void decomp_002E0670(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_0012DC30, 0x2E0688, i32(0x3D9384));
@@ -287,6 +307,7 @@ static void decomp_002E0670(void) {
 }
 DECOMP_PORT(002E0670, kDiffNoResult)
 
+// CareerBegin
 static void decomp_002E06A0(void) {
     Frame frame(0x10);
     call(f_002E2000, 0x2E06B0);
@@ -299,6 +320,7 @@ static void decomp_002E06A0(void) {
 }
 DECOMP_PORT(002E06A0, kDiffNoResult)
 
+// CareerRestoreOrReset
 static void decomp_002E06E8(void) {
     Frame frame(0x40);
     int32_t v16;
@@ -318,11 +340,13 @@ static void decomp_002E06E8(void) {
 }
 DECOMP_PORT(002E06E8, kDiffNoResult)
 
+// CareerResultsResetJump
 static void decomp_002E0780(void) {
     return tail(f_002E0A10);
 }
 DECOMP_PORT(002E0780, kDiffNoResult)
 
+// CareerResultsKeepEve
 static void decomp_002E0788(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -397,6 +421,7 @@ static void decomp_002E0788(void) {
 }
 DECOMP_PORT(002E0788, kDiffNoResult)
 
+// CareerCheatRank
 static void decomp_002E0970(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -409,35 +434,41 @@ static void decomp_002E0970(void) {
 }
 DECOMP_PORT(002E0970, kDiffNoResult)
 
+// CareerMarkBeaten
 static void decomp_002E09C8(void) {
     return tail(f_00205230, 7);
 }
 DECOMP_PORT(002E09C8, kDiffNoResult)
 
+// CareerDataStaticInit2
 static void decomp_002E09D0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E09E4, 0x4AAFA8));
 }
 DECOMP_PORT(002E09D0, 0)
 
+// ToYesNo
 static void decomp_002E09F0(void) {
     const int32_t self = arg(0);
     return ret(self != 0);
 }
 DECOMP_PORT(002E09F0, 0)
 
+// ToShort
 static void decomp_002E09F8(void) {
     const int32_t self = arg(0);
     return ret((int16_t)self);
 }
 DECOMP_PORT(002E09F8, 0)
 
+// ToByte
 static void decomp_002E0A08(void) {
     const int32_t self = arg(0);
     return ret(self & 0xFF);
 }
 DECOMP_PORT(002E0A08, 0)
 
+// CareerResultsReset
 static void decomp_002E0A10(void) {
     Frame frame(0x20);
     int32_t v41;
@@ -467,12 +498,14 @@ static void decomp_002E0A10(void) {
 }
 DECOMP_PORT(002E0A10, kDiffNoResult)
 
+// CareerIsBeaten
 static void decomp_002E0AF8(void) {
     Frame frame(0x10);
     return ret(call(f_00205368, 0x2E0B08, 7));
 }
 DECOMP_PORT(002E0AF8, 0)
 
+// CareerBestFinishOfEve
 static void decomp_002E0B18(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -483,6 +516,7 @@ static void decomp_002E0B18(void) {
 }
 DECOMP_PORT(002E0B18, 0)
 
+// CareerHomesAreOpen
 static void decomp_002E0B50(void) {
     Frame frame(0x50);
     int32_t v9 = i32(i32(0x3D9394) + 0x17C);
@@ -495,11 +529,13 @@ static void decomp_002E0B50(void) {
 }
 DECOMP_PORT(002E0B50, 0)
 
+// CareerMinutesStored
 static void decomp_002E0BC8(void) {
     return ret(i32(i32(0x3D9394) + 0x170));
 }
 DECOMP_PORT(002E0BC8, 0)
 
+// CareerAddMinutes
 static void decomp_002E0BD8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x3D9394);
@@ -508,12 +544,14 @@ static void decomp_002E0BD8(void) {
 }
 DECOMP_PORT(002E0BD8, kDiffNoResult)
 
+// CareerGateLevel
 static void decomp_002E0BF0(void) {
     const int32_t self = arg(0);
     return ret(i32(self * 4 + i32(0x3D9394) + 0x18C));
 }
 DECOMP_PORT(002E0BF0, 0)
 
+// CareerGateLevelUp
 static void decomp_002E0C08(void) {
     const int32_t self = arg(0);
     int32_t v5 = i32(0x3D9394) + self * 4 + 0x18C;
@@ -523,12 +561,14 @@ static void decomp_002E0C08(void) {
 }
 DECOMP_PORT(002E0C08, kDiffNoResult)
 
+// CareerTextWasShown
 static void decomp_002E0C30(void) {
     const int32_t self = arg(0);
     return ret(((1 << (self & 0x1F)) & i32(i32(0x3D9394) + 0x184)) != 0);
 }
 DECOMP_PORT(002E0C30, 0)
 
+// CareerTextMarkShown
 static void decomp_002E0C50(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(0x3D9394);
@@ -538,27 +578,32 @@ static void decomp_002E0C50(void) {
 }
 DECOMP_PORT(002E0C50, kDiffNoResult)
 
+// CareerPoints180
 static void decomp_002E0C70(void) {
     return ret(i16(i32(0x3D9394) + 0x180));
 }
 DECOMP_PORT(002E0C70, 0)
 
+// CareerPoints17C
 static void decomp_002E0C80(void) {
     return ret(i32(i32(0x3D9394) + 0x17C));
 }
 DECOMP_PORT(002E0C80, 0)
 
+// CareerPoints178
 static void decomp_002E0C90(void) {
     return ret(i32(i32(0x3D9394) + 0x178));
 }
 DECOMP_PORT(002E0C90, 0)
 
+// CareerHomeWasBeaten
 static void decomp_002E0CA0(void) {
     const int32_t self = arg(0);
     return ret(((1 << (self & 0x1F)) & i32(i32(0x3D9394) + 0x174)) != 0);
 }
 DECOMP_PORT(002E0CA0, 0)
 
+// CareerHomeMarkBeaten
 static void decomp_002E0CC0(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(0x3D9394);
@@ -568,6 +613,7 @@ static void decomp_002E0CC0(void) {
 }
 DECOMP_PORT(002E0CC0, kDiffNoResult)
 
+// CareerChallengeState
 static void decomp_002E0CE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -594,6 +640,7 @@ static void decomp_002E0CE0(void) {
 }
 DECOMP_PORT(002E0CE0, kDiffNoResult)
 
+// CareerChallengesReopen
 static void decomp_002E0D50(void) {
     int32_t v0 = 0;
     int32_t v4 = i32(0x3D9394);
@@ -617,6 +664,7 @@ static void decomp_002E0D50(void) {
 }
 DECOMP_PORT(002E0D50, kDiffNoResult)
 
+// CareerChallengeLost
 static void decomp_002E0E10(void) {
     const int32_t self = arg(0);
     int32_t v4 = i32(0x3D9394) + self + 0x140;
@@ -626,6 +674,7 @@ static void decomp_002E0E10(void) {
 }
 DECOMP_PORT(002E0E10, kDiffNoResult)
 
+// CareerChallengeWon
 static void decomp_002E0E40(void) {
     const int32_t self = arg(0);
     i8(i32(0x3D9394) + self + 0x140) = 0xFE;
@@ -633,23 +682,27 @@ static void decomp_002E0E40(void) {
 }
 DECOMP_PORT(002E0E40, kDiffNoResult)
 
+// CareerPrintNothing
 static void decomp_002E0E58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002E0E58, kDiffNoResult)
 
+// CareerRankListAt
 static void decomp_002E0E60(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(0x3D9394) + self * 4 + 8));
 }
 DECOMP_PORT(002E0E60, 0)
 
+// CareerRankListCount
 static void decomp_002E0E78(void) {
     return ret(i32(i32(0x3D9394) + 4));
 }
 DECOMP_PORT(002E0E78, 0)
 
+// CareerRankListRemove
 static void decomp_002E0E88(void) {
     const int32_t self = arg(0);
     int32_t v2 = self + 1;
@@ -674,6 +727,7 @@ static void decomp_002E0E88(void) {
 }
 DECOMP_PORT(002E0E88, kDiffNoResult)
 
+// CareerRankListAdd
 static void decomp_002E0EE8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x3D9394);
@@ -691,6 +745,7 @@ static void decomp_002E0F10(void) {
 }
 DECOMP_PORT_INSIDE(002E0F10, 0)
 
+// CareerSetRank
 static void decomp_002E0F20(void) {
     const int32_t self = arg(0);
     i32(i32(0x3D9394)) = self;
@@ -698,6 +753,7 @@ static void decomp_002E0F20(void) {
 }
 DECOMP_PORT(002E0F20, kDiffNoResult)
 
+// CareerLastEveResults
 static void decomp_002E0F30(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -739,6 +795,7 @@ static void decomp_002E0F30(void) {
 }
 DECOMP_PORT(002E0F30, 0)
 
+// CareerResultsTo
 static void decomp_002E1008(void) {
     const int32_t self = arg(0);
     int32_t v2 = self + 0xCE8;
@@ -781,6 +838,7 @@ static void decomp_002E1008(void) {
 }
 DECOMP_PORT(002E1008, kDiffNoResult)
 
+// CareerResultsFrom
 static void decomp_002E10E0(void) {
     const int32_t self = arg(0);
     int32_t v2 = self + 0xCE8;
@@ -822,6 +880,7 @@ static void decomp_002E10E0(void) {
 }
 DECOMP_PORT(002E10E0, kDiffNoResult)
 
+// CareerResultsDelete
 static void decomp_002E11B8(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_0012DC30, 0x2E11D0, i32(0x3D9394));
@@ -830,6 +889,7 @@ static void decomp_002E11B8(void) {
 }
 DECOMP_PORT(002E11B8, 0)
 
+// CareerResultsNew
 static void decomp_002E11E8(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E870, 0x2E1204, 0x194, 0x41ED88 /* "CDBResSaveInfo" */);
@@ -838,17 +898,20 @@ static void decomp_002E11E8(void) {
 }
 DECOMP_PORT(002E11E8, kDiffNoResult)
 
+// ToYesNoOfByte
 static void decomp_002E1220(void) {
     const int32_t self = arg(0);
     return ret((self & 0xFF) != 0);
 }
 DECOMP_PORT(002E1220, 0)
 
+// CareerGarageResetJump
 static void decomp_002E1230(void) {
     return tail(f_002E14A0);
 }
 DECOMP_PORT(002E1230, kDiffNoResult)
 
+// CareerRemoveCar
 static void decomp_002E1238(void) {
     const int32_t self = arg(0);
     int32_t v35;
@@ -922,6 +985,7 @@ static void decomp_002E1238(void) {
 }
 DECOMP_PORT(002E1238, kDiffNoResult)
 
+// CareerGarageReset
 static void decomp_002E14A0(void) {
     Frame frame(0x30);
     call(f_00331E48, 0x2E14C4, 0x41EEE0 /* "CDBUpgrades: resetting to defaults" */);
@@ -946,12 +1010,14 @@ static void decomp_002E14A0(void) {
 }
 DECOMP_PORT(002E14A0, kDiffNoResult)
 
+// CareerDataStaticInit3
 static void decomp_002E1540(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E1554, 0x4AAFB0));
 }
 DECOMP_PORT(002E1540, 0)
 
+// CareerGetCarDamage
 static void decomp_002E1560(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -992,6 +1058,7 @@ static void decomp_002E1560(void) {
 }
 DECOMP_PORT(002E1560, kDiffNoResult)
 
+// CareerSetCarDamage
 static void decomp_002E1638(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -1032,11 +1099,13 @@ static void decomp_002E1638(void) {
 }
 DECOMP_PORT(002E1638, kDiffNoResult)
 
+// CareerDriverId
 static void decomp_002E1710(void) {
     return ret(i32(i32(0x3D9398)));
 }
 DECOMP_PORT(002E1710, 0)
 
+// CareerSetDriverId
 static void decomp_002E1720(void) {
     const int32_t self = arg(0);
     i32(i32(0x3D9398)) = self;
@@ -1044,6 +1113,7 @@ static void decomp_002E1720(void) {
 }
 DECOMP_PORT(002E1720, 0)
 
+// CareerCarCounterAdd
 static void decomp_002E1730(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1056,6 +1126,7 @@ static void decomp_002E1730(void) {
 }
 DECOMP_PORT(002E1730, 0)
 
+// CareerHasSparePart
 static void decomp_002E1778(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1210,6 +1281,7 @@ static void decomp_002E1960(void) {
 }
 DECOMP_PORT(002E1960, kDiffNoResult)
 
+// CareerSetCarTuning
 static void decomp_002E1A08(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1269,6 +1341,7 @@ static void decomp_002E1A08(void) {
 }
 DECOMP_PORT(002E1A08, kDiffNoResult)
 
+// CareerSetFirstBuy
 static void decomp_002E1B90(void) {
     const int32_t self = arg(0);
     i32(i32(0x3D9398) + 0x14) = self;
@@ -1276,11 +1349,13 @@ static void decomp_002E1B90(void) {
 }
 DECOMP_PORT(002E1B90, kDiffNoResult)
 
+// CareerIsFirstBuy
 static void decomp_002E1BA0(void) {
     return ret(i32(i32(0x3D9398) + 0x14));
 }
 DECOMP_PORT(002E1BA0, 0)
 
+// CareerOwnsCar
 static void decomp_002E1C50(void) {
     const int32_t self = arg(0);
     int32_t v1;
@@ -1344,11 +1419,13 @@ L2E1CD4:
 }
 DECOMP_PORT(002E1C50, 0)
 
+// CareerMoneyEarned
 static void decomp_002E1D38(void) {
     return ret(i32(i32(0x3D9398) + 8));
 }
 DECOMP_PORT(002E1D38, 0)
 
+// CareerSpendMoney
 static void decomp_002E1D48(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x3D9398);
@@ -1357,6 +1434,7 @@ static void decomp_002E1D48(void) {
 }
 DECOMP_PORT(002E1D48, kDiffNoResult)
 
+// CareerAddMoney
 static void decomp_002E1D60(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(0x3D9398);
@@ -1371,11 +1449,13 @@ static void decomp_002E1D60(void) {
 }
 DECOMP_PORT(002E1D60, kDiffNoResult)
 
+// CareerMoney
 static void decomp_002E1D98(void) {
     return ret(i32(i32(0x3D9398) + 4));
 }
 DECOMP_PORT(002E1D98, 0)
 
+// CareerGaragePrint
 static void decomp_002E1DA8(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -1397,6 +1477,7 @@ static void decomp_002E1DA8(void) {
 }
 DECOMP_PORT(002E1DA8, kDiffNoResult)
 
+// CareerGarageTo
 static void decomp_002E1E50(void) {
     const int32_t self = arg(0);
     int32_t v2 = self + 0x80;
@@ -1435,6 +1516,7 @@ static void decomp_002E1E50(void) {
 }
 DECOMP_PORT(002E1E50, kDiffNoResult)
 
+// CareerGarageFrom
 static void decomp_002E1F10(void) {
     const int32_t self = arg(0);
     int32_t v2 = self + 0x80;
@@ -1472,6 +1554,7 @@ static void decomp_002E1F10(void) {
 }
 DECOMP_PORT(002E1F10, kDiffNoResult)
 
+// CareerGarageDelete
 static void decomp_002E1FD0(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_0012DC30, 0x2E1FE8, i32(0x3D9398));
@@ -1480,6 +1563,7 @@ static void decomp_002E1FD0(void) {
 }
 DECOMP_PORT(002E1FD0, kDiffNoResult)
 
+// CareerGarageNew
 static void decomp_002E2000(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E870, 0x2E201C, 0xC68, 0x41EE08 /* "CDBupgr Info" */);
@@ -1488,12 +1572,14 @@ static void decomp_002E2000(void) {
 }
 DECOMP_PORT(002E2000, kDiffNoResult)
 
+// PartKeyByte
 static void decomp_002E2038(void) {
     const int32_t self = arg(0);
     return ret(self & 0xFF);
 }
 DECOMP_PORT(002E2038, 0)
 
+// CareerFindSparePart
 static void decomp_002E2040(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1664,6 +1750,7 @@ L2E21BC:
 }
 DECOMP_PORT(002E2040, 0)
 
+// CareerCarSlotOf
 static void decomp_002E2238(void) {
     const int32_t self = arg(0);
     int32_t v1;
@@ -1736,6 +1823,7 @@ L2E22CC:
 }
 DECOMP_PORT(002E2238, 0)
 
+// CareerUseCar
 static void decomp_002E2318(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1751,6 +1839,7 @@ static void decomp_002E2318(void) {
 }
 DECOMP_PORT(002E2318, kDiffNoResult)
 
+// CareerUseTuning
 static void decomp_002E23A8(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_002E03C8, 0x2E23BC);
@@ -1759,6 +1848,7 @@ static void decomp_002E23A8(void) {
 }
 DECOMP_PORT(002E23A8, kDiffNoResult)
 
+// CareerTryTuning
 static void decomp_002E23E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1768,6 +1858,7 @@ static void decomp_002E23E0(void) {
 }
 DECOMP_PORT(002E23E0, kDiffNoResult)
 
+// CareerCarMenuStep
 static void decomp_002E2420(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1811,6 +1902,7 @@ static void decomp_002E2420(void) {
 }
 DECOMP_PORT(002E2420, kDiffNoResult)
 
+// CareerRepairCost
 static void decomp_002E25A0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1836,18 +1928,21 @@ static void decomp_002E25A0(void) {
 }
 DECOMP_PORT(002E25A0, kDiffNoResult)
 
+// CareerForgetTuning
 static void decomp_002E26A8(void) {
     const int32_t self = arg(0);
     return tail(f_00129E48, self);
 }
 DECOMP_PORT(002E26A8, kDiffNoResult)
 
+// CareerDataStaticInit4
 static void decomp_002E26B0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E26C4, 0x4AAFB8));
 }
 DECOMP_PORT(002E26B0, 0)
 
+// CareerPutTuning
 static void decomp_002E26D0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1896,16 +1991,19 @@ static void decomp_002E2708(void) {
 }
 DECOMP_PORT(002E2708, kDiffNoResult)
 
+// CareerPointsFor178
 static void decomp_002E27E8(void) {
     return ret(0x64);
 }
 DECOMP_PORT(002E27E8, 0)
 
+// CareerPointsFor17C
 static void decomp_002E27F0(void) {
     return ret(0x32);
 }
 DECOMP_PORT(002E27F0, 0)
 
+// CareerRankReached
 static void decomp_002E27F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1914,12 +2012,14 @@ static void decomp_002E27F8(void) {
 }
 DECOMP_PORT(002E27F8, 0)
 
+// CareerRankNeeded
 static void decomp_002E2838(void) {
     const int32_t self = arg(0);
     return ret(i32(self * 4 + 0x41EFF8));
 }
 DECOMP_PORT(002E2838, 0)
 
+// MoneyToText
 static void decomp_002E2850(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1942,12 +2042,14 @@ static void decomp_002E2850(void) {
 }
 DECOMP_PORT(002E2850, 0)
 
+// CareerLastCarSlot
 static void decomp_002E2920(void) {
     Frame frame(0x10);
     return ret(call(f_002E1BB0, 0x2E2930) - 1);
 }
 DECOMP_PORT(002E2920, 0)
 
+// EveSumOfContests
 static void decomp_002E2940(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2016,6 +2118,7 @@ L2E2A34:
 }
 DECOMP_PORT(002E2940, kDiffFloatRet)
 
+// NumberEnding
 static void decomp_002E2A70(void) {
     Frame frame(0x10);
     int32_t self = arg(0);
@@ -2038,17 +2141,20 @@ static void decomp_002E2A70(void) {
 }
 DECOMP_PORT(002E2A70, 0)
 
+// CareerNextResetJump
 static void decomp_002E2AE8(void) {
     return tail(f_002E2B10);
 }
 DECOMP_PORT(002E2AE8, kDiffNoResult)
 
+// CareerDataStaticInit5
 static void decomp_002E2AF0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E2B04, 0x4AAFC0));
 }
 DECOMP_PORT(002E2AF0, 0)
 
+// CareerNextReset
 static void decomp_002E2B10(void) {
     i32(0x3D93A4) = 0;
     i32(0x3D93A8) = 0;
@@ -2061,18 +2167,21 @@ static void decomp_002E2B10(void) {
 }
 DECOMP_PORT(002E2B10, kDiffNoResult)
 
+// CareerNextTaken
 static void decomp_002E2B50(void) {
     i32(0x4AAFCC) = 0;
     return ret(0x4B0000);
 }
 DECOMP_PORT(002E2B50, kDiffNoResult)
 
+// CareerNextIsWaiting
 static void decomp_002E2B60(void) {
     if (i32(0x3D93A0) == 0) return ret(0);
     return ret(i32(0x4AAFCC));
 }
 DECOMP_PORT(002E2B60, 0)
 
+// CareerNextIsAny
 static void decomp_002E2B80(void) {
     int32_t v2 = 0;
     if (i32(0x3D93AC) == 0) {
@@ -2087,17 +2196,20 @@ static void decomp_002E2B80(void) {
 }
 DECOMP_PORT(002E2B80, 0)
 
+// CareerNextFlagGet
 static void decomp_002E2BC0(void) {
     return ret(i32(0x3D93AC));
 }
 DECOMP_PORT(002E2BC0, 0)
 
+// CareerNextFlagClear
 static void decomp_002E2BD0(void) {
     i32(0x3D93AC) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E2BD0, kDiffNoResult)
 
+// CareerNextFlagSet
 static void decomp_002E2BE0(void) {
     i32(0x3D93AC) = 1;
     i32(0x4AAFCC) = 1;
@@ -2105,6 +2217,7 @@ static void decomp_002E2BE0(void) {
 }
 DECOMP_PORT(002E2BE0, kDiffNoResult)
 
+// CareerIsChallengeRace2
 static void decomp_002E2BF8(void) {
     int32_t v2 = 0;
     if (i32(0x3D93A0) != 0) v2 = i32(0x4AAFD8) != 0;
@@ -2112,6 +2225,7 @@ static void decomp_002E2BF8(void) {
 }
 DECOMP_PORT(002E2BF8, 0)
 
+// CareerIsChallengeRace
 static void decomp_002E2D28(void) {
     int32_t v2 = 0;
     if (i32(0x3D93A0) != 0) v2 = i32(0x4AAFD8) != 0;
@@ -2119,6 +2233,7 @@ static void decomp_002E2D28(void) {
 }
 DECOMP_PORT(002E2D28, 0)
 
+// CareerSetChallengeRace
 static void decomp_002E2D50(void) {
     int32_t self = arg(0);
     int32_t v3 = 0x4AAFDC;
@@ -2162,6 +2277,7 @@ static void decomp_002E2D50(void) {
 }
 DECOMP_PORT(002E2D50, kDiffNoResult)
 
+// CareerEveWasLeft
 static void decomp_002E2E40(void) {
     if (i32(0x3D93A0) == 0) return ret(i32(0x3D93B0) != 0);
     if (i32(0x3D93B0) == 0) return ret(0);
@@ -2169,6 +2285,7 @@ static void decomp_002E2E40(void) {
 }
 DECOMP_PORT(002E2E40, 0)
 
+// CareerEveLeaveAnswer
 static void decomp_002E2E80(void) {
     const int32_t self = arg(0);
     if (self == 0) {
@@ -2180,6 +2297,7 @@ static void decomp_002E2E80(void) {
 }
 DECOMP_PORT(002E2E80, kDiffNoResult)
 
+// CareerEveLeaveReset
 static void decomp_002E2EA0(void) {
     i32(0x3D93B0) = 1;
     i32(0x3D93B4) = 0;
@@ -2187,17 +2305,20 @@ static void decomp_002E2EA0(void) {
 }
 DECOMP_PORT(002E2EA0, kDiffNoResult)
 
+// CareerForgetCarSlot
 static void decomp_002E2EB8(void) {
     i32(0x4AAFD0) = 0;
     return ret(0x4B0000);
 }
 DECOMP_PORT(002E2EB8, kDiffNoResult)
 
+// CareerCarSlot
 static void decomp_002E2EC8(void) {
     return ret(i32(0x4AAFD4));
 }
 DECOMP_PORT(002E2EC8, 0)
 
+// CareerSetCarSlot
 static void decomp_002E2ED8(void) {
     const int32_t self = arg(0);
     i32(0x4AAFD0) = 1;
@@ -2206,11 +2327,13 @@ static void decomp_002E2ED8(void) {
 }
 DECOMP_PORT(002E2ED8, kDiffNoResult)
 
+// CareerNextPlace
 static void decomp_002E2EF0(void) {
     return ret(i32(0x3D93A8));
 }
 DECOMP_PORT(002E2EF0, 0)
 
+// CareerSetNextPlace
 static void decomp_002E2F00(void) {
     const int32_t self = arg(0);
     i32(0x3D93A8) = self;
@@ -2219,16 +2342,19 @@ static void decomp_002E2F00(void) {
 }
 DECOMP_PORT(002E2F00, kDiffNoResult)
 
+// CareerNextIsEve
 static void decomp_002E2F18(void) {
     return ret(i32(0x3D93A4));
 }
 DECOMP_PORT(002E2F18, 0)
 
+// CareerNextEve
 static void decomp_002E2F28(void) {
     return ret(i32(0x4AAFC8));
 }
 DECOMP_PORT(002E2F28, 0)
 
+// CareerSetNextEve
 static void decomp_002E2F38(void) {
     const int32_t self = arg(0);
     i32(0x4AAFC8) = self;
@@ -2238,12 +2364,14 @@ static void decomp_002E2F38(void) {
 }
 DECOMP_PORT(002E2F38, kDiffNoResult)
 
+// CareerNextEnd
 static void decomp_002E2F58(void) {
     i32(0x3D93A0) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E2F58, kDiffNoResult)
 
+// CareerNextBegin
 static void decomp_002E2F68(void) {
     Frame frame(0x10);
     call(f_002E2B10, 0x2E2F78);
@@ -2253,6 +2381,7 @@ static void decomp_002E2F68(void) {
 }
 DECOMP_PORT(002E2F68, kDiffNoResult)
 
+// AutoShopLoad
 static void decomp_002E2F98(void) {
     Frame frame(0x10);
     i32(0x3D93D4) = 1;
@@ -2261,6 +2390,7 @@ static void decomp_002E2F98(void) {
 }
 DECOMP_PORT(002E2F98, kDiffNoResult)
 
+// AutoShopLoadPrices
 static void decomp_002E2FC0(void) {
     Frame frame(0xB0);
     int32_t v134;
@@ -2438,6 +2568,7 @@ L2E3454:
 }
 DECOMP_PORT(002E2FC0, kDiffNoResult)
 
+// AutoShopDrivenCar
 static void decomp_002E34B0(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -2476,6 +2607,7 @@ static void decomp_002E34B0(void) {
 }
 DECOMP_PORT(002E34B0, 0)
 
+// AutoShopPickCarOfChassis
 static void decomp_002E3A90(void) {
     Frame frame(0x270);
     const int32_t self = arg(0);
@@ -2526,12 +2658,14 @@ L2E3B80:
 }
 DECOMP_PORT(002E3A90, 0)
 
+// CareerDataStaticInit6
 static void decomp_002E3D00(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2E3D14, 0x4AB0D8));
 }
 DECOMP_PORT(002E3D00, 0)
 
+// AutoShopUpgradesValue
 static void decomp_002E3D20(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2556,6 +2690,7 @@ static void decomp_002E3D20(void) {
 }
 DECOMP_PORT(002E3D20, 0)
 
+// AutoShopPriceLevel
 static void decomp_002E3EB0(void) {
     const int32_t self = arg(0);
     int32_t i = 1;
@@ -2574,6 +2709,7 @@ static void decomp_002E3EB0(void) {
 }
 DECOMP_PORT(002E3EB0, 0)
 
+// AutoShopSellValue
 static void decomp_002E3F20(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2584,6 +2720,7 @@ static void decomp_002E3F20(void) {
 }
 DECOMP_PORT(002E3F20, 0)
 
+// AutoShopOrder
 static void decomp_002E3F88(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2591,6 +2728,7 @@ static void decomp_002E3F88(void) {
 }
 DECOMP_PORT(002E3F88, 0)
 
+// AutoShopRefreshGarage
 static void decomp_002E3F98(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -2616,6 +2754,7 @@ static void decomp_002E3F98(void) {
 }
 DECOMP_PORT(002E3F98, kDiffNoResult)
 
+// AutoShopRepairCost
 static void decomp_002E4048(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2628,6 +2767,7 @@ static void decomp_002E4048(void) {
 }
 DECOMP_PORT(002E4048, 0)
 
+// AutoShopDrivenDamageLoss
 static void decomp_002E40F0(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_002E34B0, 0x2E4100, frame.sp);
@@ -2637,6 +2777,7 @@ static void decomp_002E40F0(void) {
 }
 DECOMP_PORT(002E40F0, 0)
 
+// AutoShopDrivenUpgrades
 static void decomp_002E4128(void) {
     Frame frame(0x20);
     call(f_002E34B0, 0x2E4138, frame.sp);
@@ -2644,6 +2785,7 @@ static void decomp_002E4128(void) {
 }
 DECOMP_PORT(002E4128, 0)
 
+// AutoShopDrivenResale
 static void decomp_002E4150(void) {
     Frame frame(0x20);
     call(f_002E34B0, 0x2E4160, frame.sp);
@@ -2651,6 +2793,7 @@ static void decomp_002E4150(void) {
 }
 DECOMP_PORT(002E4150, 0)
 
+// AutoShopDrivenValue
 static void decomp_002E4178(void) {
     Frame frame(0x30);
     int32_t v5 = call(f_002E34B0, 0x2E418C, frame.sp);
@@ -2661,29 +2804,34 @@ static void decomp_002E4178(void) {
 }
 DECOMP_PORT(002E4178, 0)
 
+// AutoShopFillDriven
 static void decomp_002E41C0(void) {
     Frame frame(0x20);
     return ret(call(f_002E34B0, 0x2E41D0, frame.sp));
 }
 DECOMP_PORT(002E41C0, 0)
 
+// AutoShopForSaleCount
 static void decomp_002E41E0(void) {
     return ret(i32(0x3D93D0));
 }
 DECOMP_PORT(002E41E0, 0)
 
+// AutoShopForSaleAt
 static void decomp_002E41F0(void) {
     const int32_t self = arg(0);
     return ret(i32(0x3D93C0) + i32(self * 4 + 0x4AB130) * 0x14);
 }
 DECOMP_PORT(002E41F0, 0)
 
+// AutoShopForgetChoice
 static void decomp_002E4220(void) {
     i32(0x3D93CC) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E4220, kDiffNoResult)
 
+// AutoShopChooseCars
 static void decomp_002E4230(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2694,12 +2842,14 @@ static void decomp_002E4230(void) {
 }
 DECOMP_PORT(002E4230, kDiffNoResult)
 
+// CareerGarageCar
 static void decomp_002E4280(void) {
     const int32_t self = arg(0);
     return ret(self * 0x14 + 0x4AB0E0);
 }
 DECOMP_PORT(002E4280, 0)
 
+// CareerSellCar
 static void decomp_002E4298(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2714,6 +2864,7 @@ static void decomp_002E4298(void) {
 }
 DECOMP_PORT(002E4298, kDiffNoResult)
 
+// CareerBuyCar
 static void decomp_002E4370(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2751,17 +2902,20 @@ static void decomp_002E4370(void) {
 }
 DECOMP_PORT(002E4370, kDiffNoResult)
 
+// AutoShopCarAt
 static void decomp_002E4440(void) {
     const int32_t self = arg(0);
     return ret(i32(0x3D93C0) + self * 0x14);
 }
 DECOMP_PORT(002E4440, 0)
 
+// AutoShopCarCount
 static void decomp_002E4458(void) {
     return ret(i32(0x3D93C4));
 }
 DECOMP_PORT(002E4458, 0)
 
+// AutoShopReload
 static void decomp_002E4468(void) {
     Frame frame(0x30);
     call(f_002E2F98, 0x2E4480);
@@ -2782,6 +2936,7 @@ static void decomp_002E4468(void) {
 }
 DECOMP_PORT(002E4468, kDiffNoResult)
 
+// AutoShopEnd
 static void decomp_002E44D8(void) {
     Frame frame(0x30);
     int32_t v4 = 2;
@@ -2800,6 +2955,7 @@ static void decomp_002E44D8(void) {
 }
 DECOMP_PORT(002E44D8, kDiffNoResult)
 
+// CareerSetHasWon
 static void decomp_002E4540(void) {
     const int32_t self = arg(0);
     i32(0x3D93E0) = self;

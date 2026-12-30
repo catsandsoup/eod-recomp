@@ -20,6 +20,7 @@ void f_002DE250(void), f_0034FCA8(void), f_0035E1C8(void), f_0035E1E8(void), f_0
 
 using namespace decomp_lang;
 
+// ScreenAdjustMove
 static void decomp_002A3A20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -78,6 +79,7 @@ L2A3AB4:
 }
 DECOMP_PORT(002A3A20, 0)
 
+// MenuDoScreenAdjust
 static void decomp_002A3B40(void) {
     Frame frame(0x100);
     i32(frame.sp + 0x10) = 0x1B;
@@ -131,6 +133,7 @@ static void decomp_002A3B40(void) {
 }
 DECOMP_PORT(002A3B40, kDiffNoResult)
 
+// MenuDoDisplay
 static void decomp_002A3CF0(void) {
     Frame frame(0x150);
     int32_t v91;
@@ -202,6 +205,7 @@ static void decomp_002A3CF0(void) {
 }
 DECOMP_PORT(002A3CF0, kDiffNoResult)
 
+// MenuSettingsStaticInit
 static void decomp_002A3F98(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2A3FAC, 0x4A8070);
@@ -215,6 +219,7 @@ static void decomp_002A3F98(void) {
 }
 DECOMP_PORT(002A3F98, 0)
 
+// ListChoiceDestroy
 static void decomp_002A3FE8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -226,6 +231,7 @@ static void decomp_002A3FE8(void) {
 }
 DECOMP_PORT(002A3FE8, 0)
 
+// ListChoiceInit
 static void decomp_002A4038(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -270,6 +276,7 @@ static void decomp_002A4038(void) {
 }
 DECOMP_PORT(002A4038, kDiffNoResult)
 
+// AdjustDone
 static void decomp_002A4110(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2A4120);
@@ -277,12 +284,15 @@ static void decomp_002A4110(void) {
 }
 DECOMP_PORT(002A4110, 0)
 
+// MenuSettingsUnusedNothing1
+// AdjustNothing
 static void decomp_002A4130(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4130, 0)
 
+// ChoiceInit2
 static void decomp_002A4138(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -292,12 +302,14 @@ static void decomp_002A4138(void) {
 }
 DECOMP_PORT(002A4138, 0)
 
+// ListChoiceGetText
 static void decomp_002A4160(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(i32(self + 0xC)) * 4 + i32(self + 4)));
 }
 DECOMP_PORT(002A4160, 0)
 
+// ListChoiceNext
 static void decomp_002A4180(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0xC);
@@ -307,6 +319,7 @@ static void decomp_002A4180(void) {
 }
 DECOMP_PORT(002A4180, 0)
 
+// ListChoicePrevious
 static void decomp_002A41A0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0xC);
@@ -317,6 +330,7 @@ static void decomp_002A41A0(void) {
 }
 DECOMP_PORT(002A41A0, 0)
 
+// SoundMenuEveryFrame
 static void decomp_002A41C8(void) {
     Frame frame(0x10);
     if (i32(0x3D74B4) == 0) call(f_00271420, 0x2A41E4, 0x1F);
@@ -324,6 +338,7 @@ static void decomp_002A41C8(void) {
 }
 DECOMP_PORT(002A41C8, 0)
 
+// SoundSettingsRead
 static void decomp_002A41F8(void) {
     Frame frame(0x50);
     i32(0x4A80B0) = 0;
@@ -349,6 +364,7 @@ static void decomp_002A41F8(void) {
 }
 DECOMP_PORT(002A41F8, kDiffNoResult)
 
+// MenuDoSound
 static void decomp_002A4340(void) {
     Frame frame(0x490);
     const int32_t self = arg(0);
@@ -554,6 +570,7 @@ static void decomp_002A4340(void) {
 }
 DECOMP_PORT(002A4340, kDiffNoResult)
 
+// MenuSettingsStaticInit2
 static void decomp_002A4AB0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2A4AC4, 0x4A80A8);
@@ -566,6 +583,7 @@ static void decomp_002A4AB0(void) {
 }
 DECOMP_PORT(002A4AB0, 0)
 
+// MenuDoSoundInOptions
 static void decomp_002A4AF0(void) {
     Frame frame(0x20);
     i32(0x3D74B4) = 1;
@@ -575,6 +593,7 @@ static void decomp_002A4AF0(void) {
 }
 DECOMP_PORT(002A4AF0, 0)
 
+// MenuDoSoundInRace
 static void decomp_002A4B30(void) {
     Frame frame(0x20);
     i32(0x3D74B4) = 0;
@@ -584,6 +603,7 @@ static void decomp_002A4B30(void) {
 }
 DECOMP_PORT(002A4B30, kDiffNoResult)
 
+// SoundMenuFadeIn
 static void decomp_002A4B68(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2A4B78);
@@ -591,6 +611,7 @@ static void decomp_002A4B68(void) {
 }
 DECOMP_PORT(002A4B68, 0)
 
+// SoundSettingsDefaults
 static void decomp_002A4B88(void) {
     Frame frame(0x10);
     call(f_00136218, 0x2A4B98, 4);
@@ -599,6 +620,7 @@ static void decomp_002A4B88(void) {
 }
 DECOMP_PORT(002A4B88, 0)
 
+// SoundSettingsPageWatchedChanged
 static void decomp_002A4BB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -645,6 +667,7 @@ static void decomp_002A4BB0(void) {
 }
 DECOMP_PORT(002A4BB0, 0)
 
+// SoundMenuPlaySample
 static void decomp_002A4CE8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -666,6 +689,7 @@ static void decomp_002A4CE8(void) {
 }
 DECOMP_PORT(002A4CE8, 0)
 
+// SoundSettingsPageOpen
 static void decomp_002A4D90(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -680,12 +704,14 @@ static void decomp_002A4D90(void) {
 }
 DECOMP_PORT(002A4D90, 0)
 
+// SoundSettingsPageDrawOnCanvas
 static void decomp_002A4E40(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4E40, 0)
 
+// SoundSettingsPageDestroy
 static void decomp_002A4E48(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -700,111 +726,130 @@ static void decomp_002A4E48(void) {
 }
 DECOMP_PORT(002A4E48, 0)
 
+// SettingsMenuNothing
 static void decomp_002A4EA8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EA8, 0)
 
+// MenuSettingsUnusedZero1
 static void decomp_002A4EB0(void) {
     return ret(0);
 }
 DECOMP_PORT(002A4EB0, 0)
 
+// MenuSettingsUnusedZero2
 static void decomp_002A4EB8(void) {
     return ret(0);
 }
 DECOMP_PORT(002A4EB8, 0)
 
+// MenuSettingsUnusedZero3
 static void decomp_002A4EC0(void) {
     return ret(0);
 }
 DECOMP_PORT(002A4EC0, 0)
 
+// MenuSettingsUnusedNothing2
 static void decomp_002A4EC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EC8, 0)
 
+// MenuSettingsUnusedNothing3
 static void decomp_002A4ED0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4ED0, 0)
 
+// MenuSettingsUnusedNothing4
 static void decomp_002A4ED8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4ED8, 0)
 
+// MenuSettingsUnusedNothing5
 static void decomp_002A4EE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EE0, 0)
 
+// MenuSettingsUnusedNothing6
 static void decomp_002A4EE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EE8, 0)
 
+// MenuSettingsUnusedNothing7
 static void decomp_002A4EF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EF0, 0)
 
+// MenuSettingsUnusedNothing8
 static void decomp_002A4EF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4EF8, 0)
 
+// MenuSettingsUnusedNothing9
 static void decomp_002A4F00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F00, 0)
 
+// MenuSettingsUnusedNothing10
 static void decomp_002A4F08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F08, 0)
 
+// MenuSettingsUnusedNothing11
 static void decomp_002A4F10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F10, 0)
 
+// MenuSettingsUnusedNothing12
 static void decomp_002A4F18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F18, 0)
 
+// MenuSettingsUnusedNothing13
 static void decomp_002A4F20(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F20, 0)
 
+// MenuSettingsUnusedNothing14
 static void decomp_002A4F28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F28, 0)
 
+// MenuSettingsUnusedNothing15
 static void decomp_002A4F30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F30, 0)
 
+// PageInit5
 static void decomp_002A4F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -814,30 +859,38 @@ static void decomp_002A4F38(void) {
 }
 DECOMP_PORT(002A4F38, 0)
 
+// MenuSettingsUnusedNothing16
+// SoundMenuNothing
 static void decomp_002A4F60(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F60, 0)
 
+// MenuSettingsUnusedRedraw1
+// SoundPageRedraw
 static void decomp_002A4F68(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002A4F68, 0)
 
+// MenuSettingsUnusedNothing17
+// SoundPageNothing1
 static void decomp_002A4F70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F70, 0)
 
+// SoundPageNothing2
 static void decomp_002A4F78(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002A4F78, kDiffNoResult)
 
+// MenuDoCarForPlayer
 static void decomp_002A4F80(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -846,6 +899,7 @@ static void decomp_002A4F80(void) {
 }
 DECOMP_PORT(002A4F80, 0)
 
+// CarMenuRestoreIndex
 static void decomp_002A4FB8(void) {
     return tail(f_00271808, i32(0x3D74D8));
 }

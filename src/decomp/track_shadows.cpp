@@ -17,6 +17,7 @@ void f_0039BB28(void), f_0039BD68(void), f_003A3CC8(void), f_003A5FD0(void), f_0
 
 using namespace decomp_lang;
 
+// GroundLightBegin
 static void decomp_0032A978(void) {
     Frame frame(0x30);
     int32_t v5 = call(f_00211150, 0x32A98C);
@@ -42,12 +43,14 @@ static void decomp_0032A978(void) {
 }
 DECOMP_PORT(0032A978, kDiffNoResult)
 
+// GroundLightNothing
 static void decomp_0032AA90(void) {
     // reads register 2 on entry: v3
     return;
 }
 DECOMP_PORT(0032AA90, kDiffNoResult)
 
+// GroundLightMake
 static void decomp_0032AAA0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -106,6 +109,7 @@ L32AB24:
 }
 DECOMP_PORT(0032AAA0, 0)
 
+// GroundLightRead
 static void decomp_0032AC00(void) {
     Frame frame(0x80);
     if (call(f_001326F8, 0x32AC30, i32(0x3DC178)) == 0) return tail(frame, f_00331E48, 0x423D70 /* "trkshad: could not find '%s'" */, i32(0x3DC178));
@@ -136,6 +140,7 @@ static void decomp_0032AC00(void) {
 }
 DECOMP_PORT(0032AC00, kDiffNoResult)
 
+// ShadowEllipseInit
 static void decomp_0032AD98(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -190,6 +195,7 @@ static void decomp_0032AD98(void) {
 }
 DECOMP_PORT(0032AD98, 0)
 
+// ShadowEllipseDestroy
 static void decomp_0032B018(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -198,6 +204,7 @@ static void decomp_0032B018(void) {
 }
 DECOMP_PORT(0032B018, 0)
 
+// ShadowArcInit
 static void decomp_0032B030(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -256,6 +263,7 @@ static void decomp_0032B030(void) {
 }
 DECOMP_PORT(0032B030, 0)
 
+// ShadowArcDestroy
 static void decomp_0032B320(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -264,6 +272,7 @@ static void decomp_0032B320(void) {
 }
 DECOMP_PORT(0032B320, 0)
 
+// ShadowArcContains
 static void decomp_0032B338(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -306,6 +315,7 @@ static void decomp_0032B338(void) {
 }
 DECOMP_PORT(0032B338, kDiffFloatRet)
 
+// ShadowArcDrawLabel
 static void decomp_0032B450(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -336,6 +346,7 @@ static void decomp_0032B450(void) {
 }
 DECOMP_PORT(0032B450, 0)
 
+// ShadowPgramInit
 static void decomp_0032B5F0(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -373,6 +384,7 @@ static void decomp_0032B5F0(void) {
 }
 DECOMP_PORT(0032B5F0, 0)
 
+// ShadowPgramDestroy
 static void decomp_0032B810(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -381,6 +393,7 @@ static void decomp_0032B810(void) {
 }
 DECOMP_PORT(0032B810, 0)
 
+// TrackShadowsStaticInit
 static void decomp_0032B828(void) {
     Frame frame(0x10);
     call(f_00119290, 0x32B83C, 0x4AF050);
@@ -389,6 +402,7 @@ static void decomp_0032B828(void) {
 }
 DECOMP_PORT(0032B828, 0)
 
+// LineThroughPoints
 static void decomp_0032B858(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
@@ -408,6 +422,7 @@ static void decomp_0032B858(void) {
 }
 DECOMP_PORT(0032B858, kDiffNoResult)
 
+// ShadowPgramDrawLabel
 static void decomp_0032B8B0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -427,6 +442,7 @@ static void decomp_0032B8B0(void) {
 }
 DECOMP_PORT(0032B8B0, 0)
 
+// ShadowPgramContains
 static void decomp_0032B9F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -454,6 +470,7 @@ static void decomp_0032B9F8(void) {
 }
 DECOMP_PORT(0032B9F8, kDiffFloatRet)
 
+// ShadowEllipseDrawLabel
 static void decomp_0032BA90(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -479,6 +496,7 @@ static void decomp_0032BA90(void) {
 }
 DECOMP_PORT(0032BA90, 0)
 
+// ShadowEllipseContains
 static void decomp_0032BBA8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -508,6 +526,7 @@ static void decomp_0032BBA8(void) {
 }
 DECOMP_PORT(0032BBA8, kDiffFloatRet)
 
+// GroundLightAt
 static void decomp_0032BC50(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -568,11 +587,13 @@ L32BD0C:
 }
 DECOMP_PORT(0032BC50, kDiffFloatRet)
 
+// GroundLightEverywhere
 static void decomp_0032BD98(void) {
     return ret_f(f32(0x3DC190), 0x3E0000);
 }
 DECOMP_PORT(0032BD98, kDiffFloatRet)
 
+// GroundLightEnd
 static void decomp_0032BDA8(void) {
     Frame frame(0x70);
     int32_t v28;
@@ -606,21 +627,25 @@ static void decomp_0032BDA8(void) {
 }
 DECOMP_PORT(0032BDA8, kDiffNoResult)
 
+// ShadowPgramGetKind
 static void decomp_0032BE80(void) {
     return ret(3);
 }
 DECOMP_PORT(0032BE80, 0)
 
+// ShadowArcGetKind
 static void decomp_0032BE88(void) {
     return ret(2);
 }
 DECOMP_PORT(0032BE88, 0)
 
+// ShadowEllipseGetKind
 static void decomp_0032BE90(void) {
     return ret(1);
 }
 DECOMP_PORT(0032BE90, 0)
 
+// StaticShadowDestroy
 static void decomp_0032BE98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

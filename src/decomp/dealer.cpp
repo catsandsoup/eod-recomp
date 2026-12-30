@@ -25,6 +25,7 @@ void f_00383A98(void), f_003A5FD0(void), f_003A7068(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// DealerRun
 static void decomp_0036E8A8(void) {
     Frame frame(0x90);
     int32_t v36;
@@ -773,6 +774,7 @@ L36F954:
 }
 DECOMP_PORT_INSIDE(0036E9C0, 0)
 
+// DealerSellScreen
 static void decomp_0036FA10(void) {
     Frame frame(0x650);
     const int32_t self = arg(0);
@@ -1164,6 +1166,7 @@ static void decomp_003702F0(void) {
 }
 DECOMP_PORT_INSIDE(003702F0, 0)
 
+// DealerHideRows
 static void decomp_00370488(void) {
     Frame frame(0x70);
     int32_t v9;
@@ -1226,6 +1229,7 @@ L370530:
 }
 DECOMP_PORT(00370488, 0)
 
+// DealerSellCheck
 static void decomp_003705C8(void) {
     Frame frame(0x10);
     int32_t v6 = call(f_002E1BB0, 0x3705D8) < 2;
@@ -1408,6 +1412,7 @@ static void decomp_00370608(void) {
 }
 DECOMP_PORT_INSIDE(00370608, 0)
 
+// DealerDriveScreen
 static void decomp_00370BB8(void) {
     Frame frame(0x180);
     int32_t v5 = call(f_002E1D98, 0x370BD0);
@@ -1455,6 +1460,7 @@ static void decomp_00370BB8(void) {
 }
 DECOMP_PORT(00370BB8, 0)
 
+// DealerCarMenuStep
 static void decomp_00370D68(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1462,6 +1468,7 @@ static void decomp_00370D68(void) {
 }
 DECOMP_PORT(00370D68, kDiffNoResult)
 
+// DealerStaticInit
 static void decomp_00370D88(void) {
     Frame frame(0x10);
     call(f_00119290, 0x370D9C, 0x4DD380);
@@ -1498,6 +1505,7 @@ static void decomp_00370DD8(void) {
 }
 DECOMP_PORT(00370DD8, 0)
 
+// DealerSellMoney
 static void decomp_00370E58(void) {
     Frame frame(0x30);
     int32_t v4 = 0;
@@ -1508,6 +1516,7 @@ static void decomp_00370E58(void) {
 }
 DECOMP_PORT(00370E58, 0)
 
+// DealerBuyStep
 static void decomp_00370EC0(void) {
     Frame frame(0x10);
     call(f_003702F0, 0x370ED0);
@@ -1515,6 +1524,7 @@ static void decomp_00370EC0(void) {
 }
 DECOMP_PORT(00370EC0, 0)
 
+// StatNumberDrawBox
 static void decomp_00370EE0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1535,6 +1545,7 @@ static void decomp_00370EE0(void) {
 }
 DECOMP_PORT(00370EE0, kDiffFloatRet)
 
+// StatNumberStep
 static void decomp_00370FF0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1556,12 +1567,14 @@ static void decomp_00370FF0(void) {
 }
 DECOMP_PORT(00370FF0, kDiffFloatRet)
 
+// StatNumberClear
 static void decomp_00371108(void) {
     const int32_t self = arg(0);
     return tail(f_003A5FD0, self + 0x30, 0, 3);
 }
 DECOMP_PORT(00371108, 0)
 
+// DealerChoiceDestroy
 static void decomp_00371118(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1569,105 +1582,123 @@ static void decomp_00371118(void) {
 }
 DECOMP_PORT(00371118, 0)
 
+// DealerUnusedZero1
 static void decomp_00371120(void) {
     return ret(0);
 }
 DECOMP_PORT(00371120, 0)
 
+// DealerUnusedZero2
 static void decomp_00371128(void) {
     return ret(0);
 }
 DECOMP_PORT(00371128, 0)
 
+// DealerUnusedZero3
 static void decomp_00371130(void) {
     return ret(0);
 }
 DECOMP_PORT(00371130, 0)
 
+// DealerUnusedNothing1
 static void decomp_00371138(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371138, 0)
 
+// DealerUnusedNothing2
 static void decomp_00371140(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371140, 0)
 
+// DealerUnusedNothing3
 static void decomp_00371148(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371148, 0)
 
+// DealerUnusedNothing4
 static void decomp_00371150(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371150, 0)
 
+// DealerUnusedNothing5
 static void decomp_00371158(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371158, 0)
 
+// DealerUnusedNothing6
 static void decomp_00371160(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371160, 0)
 
+// DealerUnusedNothing7
 static void decomp_00371168(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371168, 0)
 
+// DealerUnusedNothing8
 static void decomp_00371170(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371170, 0)
 
+// DealerUnusedNothing9
 static void decomp_00371178(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371178, 0)
 
+// DealerUnusedNothing10
 static void decomp_00371180(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371180, 0)
 
+// DealerUnusedNothing11
 static void decomp_00371188(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371188, 0)
 
+// DealerUnusedRedraw1
 static void decomp_00371190(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(00371190, 0)
 
+// DealerUnusedNothing12
 static void decomp_00371198(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00371198, 0)
 
+// DealerUnusedNothing13
 static void decomp_003711A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003711A0, 0)
 
+// PageInit24
 static void decomp_003711A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1677,18 +1708,21 @@ static void decomp_003711A8(void) {
 }
 DECOMP_PORT(003711A8, 0)
 
+// DealerUnusedNothing14
 static void decomp_003711D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003711D0, 0)
 
+// DealerUnusedNothing15
 static void decomp_003711D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003711D8, 0)
 
+// DealerUnusedNothing16
 static void decomp_003711E0(void) {
     // reads register 2 on entry: v0
     return;

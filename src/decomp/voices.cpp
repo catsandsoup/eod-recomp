@@ -19,6 +19,7 @@ void f_0033BD78(void), f_0033BD98(void), f_0033BDF0(void), f_0033BE70(void), f_0
 
 using namespace decomp_lang;
 
+// VoiceMixerAdd
 static void decomp_0023D1C0(void) {
     Frame frame(0x10);
     int32_t v6 = call(f_0012E870, 0x23D1D8, 0xC, 0x40A870 /* "Voicemixer" */);
@@ -27,6 +28,7 @@ static void decomp_0023D1C0(void) {
 }
 DECOMP_PORT(0023D1C0, kDiffNoResult)
 
+// VoiceMixerFreeAll
 static void decomp_0023D1F8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -79,12 +81,14 @@ static void decomp_0023D1F8(void) {
 }
 DECOMP_PORT(0023D1F8, 0)
 
+// VoiceMixerHasFile
 static void decomp_0023D380(void) {
     const int32_t b = arg(1);
     return tail(f_0033AC38, b);
 }
 DECOMP_PORT(0023D380, 0)
 
+// VoiceMixerLoadFile
 static void decomp_0023D388(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
@@ -92,17 +96,20 @@ static void decomp_0023D388(void) {
 }
 DECOMP_PORT(0023D388, 0)
 
+// VoiceMixerUnloadFile
 static void decomp_0023D398(void) {
     const int32_t b = arg(1);
     return tail(f_0033AC78, b);
 }
 DECOMP_PORT(0023D398, 0)
 
+// VoiceMixerFreeMemory
 static void decomp_0023D3A0(void) {
     return tail(f_0033BDF0);
 }
 DECOMP_PORT(0023D3A0, 0)
 
+// VoiceMixerUpdate
 static void decomp_0023D3A8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -210,6 +217,7 @@ L23D584:
 }
 DECOMP_PORT(0023D3A8, 0)
 
+// VoiceMixerCreateSound
 static void decomp_0023D5B8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -268,6 +276,7 @@ static void decomp_0023D5B8(void) {
 }
 DECOMP_PORT(0023D5B8, 0)
 
+// VoicesStaticInit
 static void decomp_0023D770(void) {
     Frame frame(0x10);
     call(f_00119290, 0x23D784, 0x496720);
@@ -276,18 +285,21 @@ static void decomp_0023D770(void) {
 }
 DECOMP_PORT(0023D770, 0)
 
+// VoicesUnusedNothing1
 static void decomp_0023D7A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023D7A0, 0)
 
+// VoiceMixerNothing
 static void decomp_0023D7A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023D7A8, 0)
 
+// VoiceMixerForget
 static void decomp_0023D7B0(void) {
     const int32_t self = arg(0);
     const int32_t c = arg(2);
@@ -297,6 +309,7 @@ static void decomp_0023D7B0(void) {
 }
 DECOMP_PORT(0023D7B0, kDiffNoResult)
 
+// VoiceSoundMixer_End
 static void decomp_0023D7C8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -349,6 +362,7 @@ static void decomp_0023D7C8(void) {
 }
 DECOMP_PORT(0023D7C8, 0)
 
+// VoiceMixerBegin
 static void decomp_0023D8C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -361,6 +375,7 @@ static void decomp_0023D8C8(void) {
 }
 DECOMP_PORT(0023D8C8, 0)
 
+// VoiceMixerInit
 static void decomp_0023D920(void) {
     const int32_t self = arg(0);
     i32(self + 4) = 0;
@@ -369,18 +384,21 @@ static void decomp_0023D920(void) {
 }
 DECOMP_PORT(0023D920, 0)
 
+// VoiceSoundNothing1
 static void decomp_0023D938(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023D938, 0)
 
+// VoiceSoundNothing2
 static void decomp_0023D940(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023D940, 0)
 
+// VoiceSoundLength
 static void decomp_0023D948(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -388,11 +406,13 @@ static void decomp_0023D948(void) {
 }
 DECOMP_PORT(0023D948, kDiffFloatRet)
 
+// VoiceSoundNo3D
 static void decomp_0023D950(void) {
     return tail(f_00331DF0, 0x40A8C8 /* "SndVoice::Set3D" */);
 }
 DECOMP_PORT(0023D950, 0)
 
+// VoiceSoundSetReverb
 static void decomp_0023D960(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -402,6 +422,7 @@ static void decomp_0023D960(void) {
 }
 DECOMP_PORT(0023D960, 0)
 
+// VoiceSoundSetBalance
 static void decomp_0023D968(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -411,6 +432,7 @@ static void decomp_0023D968(void) {
 }
 DECOMP_PORT(0023D968, 0)
 
+// VoiceSoundSetFrontBack
 static void decomp_0023D970(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -420,6 +442,7 @@ static void decomp_0023D970(void) {
 }
 DECOMP_PORT(0023D970, 0)
 
+// VoiceSoundSetPriority
 static void decomp_0023D978(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -429,6 +452,7 @@ static void decomp_0023D978(void) {
 }
 DECOMP_PORT(0023D978, 0)
 
+// VoiceSoundSetPitch
 static void decomp_0023D980(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -438,11 +462,13 @@ static void decomp_0023D980(void) {
 }
 DECOMP_PORT(0023D980, 0)
 
+// VoiceSoundZero
 static void decomp_0023D988(void) {
     return ret(0);
 }
 DECOMP_PORT(0023D988, 0)
 
+// VoiceSoundSetVolume
 static void decomp_0023D990(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -452,6 +478,7 @@ static void decomp_0023D990(void) {
 }
 DECOMP_PORT(0023D990, 0)
 
+// VoiceSoundSetLoudest
 static void decomp_0023D998(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -461,6 +488,7 @@ static void decomp_0023D998(void) {
 }
 DECOMP_PORT(0023D998, 0)
 
+// VoiceSoundContinue
 static void decomp_0023D9A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -488,6 +516,7 @@ static void decomp_0023D9A0(void) {
 }
 DECOMP_PORT(0023D9A0, 0)
 
+// VoiceSoundPause
 static void decomp_0023DA38(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -513,6 +542,7 @@ static void decomp_0023DA38(void) {
 }
 DECOMP_PORT(0023DA38, 0)
 
+// VoiceSoundState
 static void decomp_0023DAB0(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 4);
@@ -521,6 +551,7 @@ static void decomp_0023DAB0(void) {
 }
 DECOMP_PORT(0023DAB0, 0)
 
+// VoiceSoundChangeFile
 static void decomp_0023DAE0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -538,6 +569,7 @@ static void decomp_0023DAE0(void) {
 }
 DECOMP_PORT(0023DAE0, 0)
 
+// VoiceSoundStop
 static void decomp_0023DB58(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -556,6 +588,7 @@ static void decomp_0023DB58(void) {
 }
 DECOMP_PORT(0023DB58, 0)
 
+// VoiceSoundPlayLoop
 static void decomp_0023DBB0(void) {
     const int32_t self = arg(0);
     i32(self + 0x30) = 1;
@@ -563,6 +596,7 @@ static void decomp_0023DBB0(void) {
 }
 DECOMP_PORT(0023DBB0, 0)
 
+// VoiceSoundPlayOnce
 static void decomp_0023DBC0(void) {
     const int32_t self = arg(0);
     i32(self + 0x30) = 0;
@@ -570,12 +604,14 @@ static void decomp_0023DBC0(void) {
 }
 DECOMP_PORT(0023DBC0, 0)
 
+// VoiceSoundHasFile
 static void decomp_0023DBD0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC) != 0);
 }
 DECOMP_PORT(0023DBD0, 0)
 
+// VoiceSoundDestroy
 static void decomp_0023DBE0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -609,6 +645,7 @@ L23DC30:
 }
 DECOMP_PORT(0023DBE0, 0)
 
+// VoiceSoundLoudness
 static void decomp_0023DC70(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -627,6 +664,7 @@ static void decomp_0023DC70(void) {
 }
 DECOMP_PORT(0023DC70, kDiffNoResult)
 
+// VoiceMixerCaps
 static void decomp_0023DD08(void) {
     i32(0x496710) = 0;
     i32(0x496718) = 0x30;
@@ -635,11 +673,13 @@ static void decomp_0023DD08(void) {
 }
 DECOMP_PORT(0023DD08, 0)
 
+// VoiceMixerGetName
 static void decomp_0023DD28(void) {
     return ret(0x40A860 /* "Voice Mixer" */);
 }
 DECOMP_PORT(0023DD28, 0)
 
+// VoiceMixerDestroy
 static void decomp_0023DD38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -647,6 +687,7 @@ static void decomp_0023DD38(void) {
 }
 DECOMP_PORT(0023DD38, 0)
 
+// MixerSoundInit
 static void decomp_0023DD40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -656,11 +697,13 @@ static void decomp_0023DD40(void) {
 }
 DECOMP_PORT(0023DD40, 0)
 
+// VoicesUnusedZero1
 static void decomp_0023DD68(void) {
     return ret(0);
 }
 DECOMP_PORT(0023DD68, 0)
 
+// MixerInit
 static void decomp_0023DD70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -670,6 +713,7 @@ static void decomp_0023DD70(void) {
 }
 DECOMP_PORT(0023DD70, 0)
 
+// VoiceSoundPlay
 static void decomp_0023DD98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -695,71 +739,83 @@ static void decomp_0023DD98(void) {
 }
 DECOMP_PORT(0023DD98, 0)
 
+// VoicesZeroVolume
 static void decomp_0023DE20(void) {
     // reads register 2 on entry: v1
     return ret_f(0.0f);
 }
 DECOMP_PORT(0023DE20, kDiffFloatRet)
 
+// VoicesUnusedNothing2
 static void decomp_0023DE30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE30, 0)
 
+// VoicesUnusedNothing3
 static void decomp_0023DE38(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE38, 0)
 
+// VoicesUnusedNothing4
 static void decomp_0023DE40(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE40, 0)
 
+// VoicesUnusedZero2
 static void decomp_0023DE48(void) {
     return ret(0);
 }
 DECOMP_PORT(0023DE48, 0)
 
+// VoicesUnusedNothing5
 static void decomp_0023DE50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE50, 0)
 
+// VoicesUnusedNothing6
 static void decomp_0023DE58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE58, 0)
 
+// VoicesUnusedNothing7
 static void decomp_0023DE60(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE60, 0)
 
+// VoicesUnusedNothing8
 static void decomp_0023DE68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE68, 0)
 
+// VoicesUnusedNothing9
 static void decomp_0023DE70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE70, 0)
 
+// VoicesUnusedNothing10
 static void decomp_0023DE78(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023DE78, 0)
 
+// SoundDashDraw
 static void decomp_0023DE80(void) {
     Frame frame(0x1B0);
     int32_t v8 = 0;
@@ -792,6 +848,7 @@ static void decomp_0023DE80(void) {
 }
 DECOMP_PORT(0023DE80, 0)
 
+// VoicesStaticInit2
 static void decomp_0023E0A0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x23E0B4, 0x496748);
@@ -800,11 +857,13 @@ static void decomp_0023E0A0(void) {
 }
 DECOMP_PORT(0023E0A0, 0)
 
+// AnnouncerZero
 static void decomp_0023E0D0(void) {
     return ret(0);
 }
 DECOMP_PORT(0023E0D0, 0)
 
+// AnnouncerSayPieces
 static void decomp_0023E0D8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -870,6 +929,7 @@ L23E204:
 }
 DECOMP_PORT(0023E0D8, 0)
 
+// AnnouncerStartNodeOfEve
 static void decomp_0023E228(void) {
     const int32_t self = arg(0);
     int32_t v0;
@@ -905,6 +965,7 @@ L23E278:
 }
 DECOMP_PORT(0023E228, kDiffNoResult)
 
+// AnnouncerStopSentence
 static void decomp_0023E2C8(void) {
     i32(0x3D22B0) = -1;
     f32(0x3D22D4) = -999.0f;
@@ -913,6 +974,7 @@ static void decomp_0023E2C8(void) {
 }
 DECOMP_PORT(0023E2C8, 0)
 
+// AnnouncerUpdate
 static void decomp_0023E2F8(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);

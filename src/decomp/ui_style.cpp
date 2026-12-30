@@ -17,6 +17,7 @@ void f_003A5FD0(void), f_003A74B8(void), f_003A778C(void), f_003A78A0(void), f_0
 
 using namespace decomp_lang;
 
+// StyleDrawOnCanvas
 static void decomp_00293218(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -191,6 +192,7 @@ L2933D4:
 }
 DECOMP_PORT(00293218, 0)
 
+// StyleDrawText
 static void decomp_002934F0(void) {
     Frame frame(0x510);
     const int32_t self = arg(0);
@@ -499,6 +501,7 @@ L293C40:
 }
 DECOMP_PORT(002934F0, 0)
 
+// StyleStaticInit
 static void decomp_00293CC8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x293CDC, 0x4A1CA8);
@@ -512,6 +515,7 @@ static void decomp_00293CC8(void) {
 }
 DECOMP_PORT(00293CC8, 0)
 
+// TextWrapFixedWidth
 static void decomp_00293D18(void) {
     Frame frame(0x430);
     const int32_t b = arg(1);
@@ -578,6 +582,7 @@ L293DCC:
 }
 DECOMP_PORT(00293D18, 0)
 
+// StyleTextSize
 static void decomp_00293E08(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -659,6 +664,7 @@ L293F38:
 }
 DECOMP_PORT(00293E08, kDiffNoResult)
 
+// StyleBestSize
 static void decomp_00293F68(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -694,6 +700,7 @@ static void decomp_00293F68(void) {
 }
 DECOMP_PORT(00293F68, 0)
 
+// StyleGet
 static void decomp_00294058(void) {
     const int32_t self = arg(0);
     if ((uint32_t)self >= (uint32_t)0x100) return ret(0);
@@ -701,6 +708,7 @@ static void decomp_00294058(void) {
 }
 DECOMP_PORT(00294058, 0)
 
+// StyleFree
 static void decomp_00294088(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -777,6 +785,7 @@ static void decomp_00294088(void) {
 }
 DECOMP_PORT(00294088, kDiffNoResult)
 
+// StyleAdd
 static void decomp_002941D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -825,6 +834,7 @@ static void decomp_002941D0(void) {
 }
 DECOMP_PORT(002941D0, 0)
 
+// StylesEnd
 static void decomp_002942A8(void) {
     Frame frame(0x40);
     int32_t v58;
@@ -854,6 +864,7 @@ static void decomp_002942A8(void) {
 }
 DECOMP_PORT(002942A8, kDiffNoResult)
 
+// StylesBegin
 static void decomp_00294398(void) {
     Frame frame(0x20);
     int32_t v37;
@@ -907,6 +918,7 @@ static void decomp_00294398(void) {
 }
 DECOMP_PORT(00294398, kDiffNoResult)
 
+// ContextNodePush
 static void decomp_002944B0(void) {
     Frame frame(0x40);
     if (i32(0x3D7420) == 0) {
@@ -920,6 +932,7 @@ static void decomp_002944B0(void) {
 }
 DECOMP_PORT(002944B0, 0)
 
+// UiContextPush
 static void decomp_00294540(void) {
     Frame frame(0x40);
     if (i32(0x3D7428) == 0) {
@@ -933,6 +946,7 @@ static void decomp_00294540(void) {
 }
 DECOMP_PORT(00294540, 0)
 
+// UiContextEnd
 static void decomp_002945D0(void) {
     Frame frame(0x40);
     int32_t v19;
@@ -976,6 +990,7 @@ static void decomp_002945D0(void) {
 }
 DECOMP_PORT(002945D0, kDiffNoResult)
 
+// ContextNodeRemove
 static void decomp_002946B0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1036,11 +1051,13 @@ L294748:
 }
 DECOMP_PORT(002946B0, 0)
 
+// UiContextPop
 static void decomp_00294798(void) {
     return tail(f_002946B0, i32(i32(0x3D7418) + 4));
 }
 DECOMP_PORT(00294798, 0)
 
+// UiContextPushPlain
 static void decomp_002947A8(void) {
     Frame frame(0x80);
     i32(frame.sp + 4) = 0;
@@ -1079,6 +1096,7 @@ static void decomp_002947A8(void) {
 }
 DECOMP_PORT(002947A8, 0)
 
+// UiContextMultiply
 static void decomp_002948E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1131,6 +1149,7 @@ static void decomp_002948E8(void) {
 }
 DECOMP_PORT(002948E8, kDiffNoResult)
 
+// UiContextStaticInit
 static void decomp_00294B98(void) {
     Frame frame(0x10);
     call(f_00119290, 0x294BAC, 0x4A7D18);
@@ -1139,6 +1158,7 @@ static void decomp_00294B98(void) {
 }
 DECOMP_PORT(00294B98, 0)
 
+// UiContextFree
 static void decomp_00294BC8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1158,6 +1178,7 @@ static void decomp_00294BC8(void) {
 }
 DECOMP_PORT(00294BC8, 0)
 
+// UiContextPushFaded
 static void decomp_00294C28(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1185,6 +1206,7 @@ static void decomp_00294C28(void) {
 }
 DECOMP_PORT(00294C28, 0)
 
+// UiContextGet
 static void decomp_00294D40(void) {
     int32_t v2 = i32(i32(0x3D7418) + 4);
     if (v2 == 0) return ret(0);
@@ -1192,6 +1214,7 @@ static void decomp_00294D40(void) {
 }
 DECOMP_PORT(00294D40, 0)
 
+// UiContextPushCopy
 static void decomp_00294D68(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1217,6 +1240,7 @@ static void decomp_00294D68(void) {
 }
 DECOMP_PORT(00294D68, kDiffNoResult)
 
+// ContextListFirst
 static void decomp_00294E30(void) {
     int32_t v1 = i32(0x3D7418);
     int32_t v2 = i32(v1);
@@ -1239,6 +1263,7 @@ static void decomp_00294E30(void) {
 }
 DECOMP_PORT(00294E30, 0)
 
+// UIContextBegin
 static void decomp_00294E88(void) {
     Frame frame(0x20);
     if (i32(0x3D7418) != 0) call(f_00331DF0, 0x294EAC, 0x413590 /* "UIContextBegin called twice! UIContextBegin called twice! se" */);
@@ -1250,6 +1275,7 @@ static void decomp_00294E88(void) {
 }
 DECOMP_PORT(00294E88, kDiffNoResult)
 
+// UiContextPoolEnd
 static void decomp_00294ED8(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
@@ -1261,6 +1287,7 @@ static void decomp_00294ED8(void) {
 }
 DECOMP_PORT(00294ED8, 0)
 
+// UiContextDelete
 static void decomp_00294F20(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1280,6 +1307,7 @@ static void decomp_00294F20(void) {
 }
 DECOMP_PORT(00294F20, kDiffNoResult)
 
+// UiContextNew
 static void decomp_00294F80(void) {
     Frame frame(0x40);
     if (i32(0x3D7428) == 0) {
@@ -1293,6 +1321,7 @@ static void decomp_00294F80(void) {
 }
 DECOMP_PORT(00294F80, 0)
 
+// ContextNodePoolEnd
 static void decomp_00295010(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
@@ -1304,6 +1333,7 @@ static void decomp_00295010(void) {
 }
 DECOMP_PORT(00295010, 0)
 
+// ContextNodeDelete
 static void decomp_00295058(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1323,6 +1353,7 @@ static void decomp_00295058(void) {
 }
 DECOMP_PORT(00295058, 0)
 
+// ContextNodeNew
 static void decomp_002950B8(void) {
     Frame frame(0x40);
     if (i32(0x3D7420) == 0) {
@@ -1336,6 +1367,7 @@ static void decomp_002950B8(void) {
 }
 DECOMP_PORT(002950B8, 0)
 
+// UiMatrixKeep
 static void decomp_00295148(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1379,6 +1411,7 @@ static void decomp_00295148(void) {
 }
 DECOMP_PORT(00295148, kDiffNoResult)
 
+// UiMatrixGet
 static void decomp_00295278(void) {
     const int32_t self = arg(0);
     uint64_t v3 = u64(0x4A7D28);

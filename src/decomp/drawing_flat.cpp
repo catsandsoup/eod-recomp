@@ -16,6 +16,7 @@ void f_0039C750(void), f_003A3CC8(void), f_003A7068(void), f_003A72D8(void), f_0
 
 using namespace decomp_lang;
 
+// MatrixMultiplyFlat
 static void decomp_00297030(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -48,12 +49,14 @@ static void decomp_00297030(void) {
 }
 DECOMP_PORT(00297030, 0)
 
+// DrawingFlatUnusedNothing1
 static void decomp_002971A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002971A0, 0)
 
+// DrawingFlatStaticInit
 static void decomp_002971A8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2971BC, 0x4A7E18);
@@ -67,6 +70,7 @@ static void decomp_002971A8(void) {
 }
 DECOMP_PORT(002971A8, 0)
 
+// TimeAsText
 static void decomp_002971F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -81,6 +85,7 @@ static void decomp_002971F8(void) {
 }
 DECOMP_PORT(002971F8, 0)
 
+// FlatQuadSet
 static void decomp_00297298(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -101,6 +106,7 @@ static void decomp_00297298(void) {
 }
 DECOMP_PORT(00297298, kDiffNoResult)
 
+// DrawTexturedAt
 static void decomp_002972C0(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -134,6 +140,7 @@ static void decomp_002972C0(void) {
 }
 DECOMP_PORT(002972C0, 0)
 
+// ScreenSafeMargins
 static void decomp_00297498(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -163,6 +170,7 @@ static void decomp_00297498(void) {
 }
 DECOMP_PORT(00297498, kDiffNoResult)
 
+// BlinkSmooth
 static void decomp_00297548(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -193,6 +201,7 @@ static void decomp_00297548(void) {
 }
 DECOMP_PORT(00297548, kDiffFloatRet | kDiffNoResult)
 
+// BlinkOnOff
 static void decomp_00297610(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -216,6 +225,7 @@ static void decomp_00297610(void) {
 }
 DECOMP_PORT(00297610, kDiffNoResult)
 
+// TypewriterCount
 static void decomp_002976B8(void) {
     int32_t v17 = result();
     const int32_t self = arg(0);
@@ -256,6 +266,7 @@ L297790:
 }
 DECOMP_PORT(002976B8, kDiffNoResult)
 
+// EaseInOut
 static void decomp_00297798(void) {
     const Num x0 = arg_f(0);
     if (abs(x0) <= 1.1920929e-07f || abs(x0 - 1.0f) <= 1.1920929e-07f) return ret_f(x0, 1);
@@ -272,6 +283,7 @@ static void decomp_00297798(void) {
 }
 DECOMP_PORT(00297798, kDiffFloatRet)
 
+// FadeStepDown
 static void decomp_002978A0(void) {
     Frame frame(0x30);
     int32_t v11 = result();
@@ -294,6 +306,7 @@ static void decomp_002978A0(void) {
 }
 DECOMP_PORT(002978A0, kDiffFloatRet)
 
+// FadeStepUp
 static void decomp_00297920(void) {
     Frame frame(0x30);
     int32_t v12 = result();
@@ -316,6 +329,7 @@ static void decomp_00297920(void) {
 }
 DECOMP_PORT(00297920, kDiffFloatRet)
 
+// UiToScreen
 static void decomp_002979A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -330,6 +344,7 @@ static void decomp_002979A8(void) {
 }
 DECOMP_PORT(002979A8, 0)
 
+// ColourSwapOrder
 static void decomp_00297A00(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -342,6 +357,7 @@ static void decomp_00297A00(void) {
 }
 DECOMP_PORT(00297A00, 0)
 
+// FlatCameraSet
 static void decomp_00297A88(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -371,6 +387,7 @@ static void decomp_00297A88(void) {
 }
 DECOMP_PORT(00297A88, kDiffNoResult)
 
+// ColourToBytes
 static void decomp_00297B40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -386,6 +403,7 @@ static void decomp_00297B40(void) {
 }
 DECOMP_PORT(00297B40, kDiffNoResult)
 
+// FlatQuadSetTurned
 static void decomp_00297B60(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -415,6 +433,7 @@ static void decomp_00297B60(void) {
 }
 DECOMP_PORT(00297B60, kDiffNoResult)
 
+// DrawFilledRect
 static void decomp_00297BD0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -443,6 +462,7 @@ static void decomp_00297BD0(void) {
 }
 DECOMP_PORT(00297BD0, kDiffFloatRet)
 
+// ArtDrawSlidingSide
 static void decomp_00297D18(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -483,6 +503,7 @@ static void decomp_00297D18(void) {
 }
 DECOMP_PORT(00297D18, 0)
 
+// TextDrawSlidingUp
 static void decomp_00297E60(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -526,6 +547,7 @@ static void decomp_00297E60(void) {
 }
 DECOMP_PORT(00297E60, kDiffNoResult)
 
+// TextDrawSlidingUpLetters
 static void decomp_00298000(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -569,6 +591,7 @@ static void decomp_00298000(void) {
 }
 DECOMP_PORT(00298000, kDiffNoResult)
 
+// TextDrawSlidingSide
 static void decomp_00298198(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -612,6 +635,7 @@ static void decomp_00298198(void) {
 }
 DECOMP_PORT(00298198, kDiffNoResult)
 
+// MenuDrawBegin
 static void decomp_00298340(void) {
     Frame frame(0x40);
     call(f_0012EF30, 0x298350, 2);
@@ -639,6 +663,7 @@ static void decomp_00298340(void) {
 }
 DECOMP_PORT(00298340, kDiffNoResult)
 
+// FontKeep
 static void decomp_002983E8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -655,6 +680,7 @@ static void decomp_002983E8(void) {
 }
 DECOMP_PORT(002983E8, kDiffNoResult)
 
+// FontFindKept
 static void decomp_00298458(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);

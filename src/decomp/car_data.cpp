@@ -10,6 +10,7 @@ void f_003A7068(void), f_003A72D8(void), f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// LayoutReadBones
 static void decomp_002DC000(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -192,6 +193,7 @@ static void decomp_002DC000(void) {
 }
 DECOMP_PORT(002DC000, kDiffNoResult)
 
+// CarLayoutLoad
 static void decomp_002DC658(void) {
     Frame frame(0x2F0);
     const int32_t self = arg(0);
@@ -370,6 +372,7 @@ static void decomp_002DC658(void) {
 }
 DECOMP_PORT(002DC658, 0)
 
+// CarLayoutRelease
 static void decomp_002DCCE8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -414,6 +417,7 @@ static void decomp_002DCCE8(void) {
 }
 DECOMP_PORT(002DCCE8, kDiffNoResult)
 
+// CarLayoutHold
 static void decomp_002DCE40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -434,6 +438,7 @@ static void decomp_002DCE40(void) {
 }
 DECOMP_PORT(002DCE40, 0)
 
+// HeatPartsReset
 static void decomp_002DCFB0(void) {
     const int32_t self = arg(0);
     int32_t v13 = self * 0xA0 + 0x3D90F0;
@@ -474,6 +479,7 @@ static void decomp_002DCFB0(void) {
 }
 DECOMP_PORT(002DCFB0, kDiffNoResult)
 
+// CarTypeIsReal
 static void decomp_002DD128(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -503,6 +509,7 @@ static void decomp_002DD128(void) {
 }
 DECOMP_PORT(002DD128, 0)
 
+// CarConditionInit
 static void decomp_002DD1C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -530,6 +537,7 @@ static void decomp_002DD1C8(void) {
 }
 DECOMP_PORT(002DD1C8, kDiffNoResult)
 
+// CarStateInit
 static void decomp_002DD448(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -562,6 +570,7 @@ static void decomp_002DD448(void) {
 }
 DECOMP_PORT(002DD448, kDiffNoResult)
 
+// CarStateOf
 static void decomp_002DD718(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -582,6 +591,7 @@ static void decomp_002DD718(void) {
 }
 DECOMP_PORT(002DD718, 0)
 
+// CarStatesEnd
 static void decomp_002DD868(void) {
     Frame frame(0x20);
     int32_t v6 = result();
@@ -596,6 +606,7 @@ static void decomp_002DD868(void) {
 }
 DECOMP_PORT(002DD868, kDiffNoResult)
 
+// CarStatesBegin
 static void decomp_002DD8A0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);

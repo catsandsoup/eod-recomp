@@ -5,6 +5,7 @@
 // Called by: menu_extras, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0012F470(void), f_00294088(void), f_002941D0(void), f_00296D28(void), f_00296D98(void), f_00297A88(void);
@@ -15,6 +16,7 @@ void f_00349288(void), f_0034A080(void), f_0034A0C8(void), f_0034DEC0(void), f_0
 
 using namespace decomp_lang;
 
+// CreditsLoad
 static void decomp_002DAAD8(void) {
     Frame frame(0x180);
     int32_t v346;
@@ -471,6 +473,7 @@ static void decomp_002DAAD8(void) {
 }
 DECOMP_PORT(002DAAD8, kDiffNoResult)
 
+// CreditsStep
 static void decomp_002DB860(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -484,7 +487,7 @@ static void decomp_002DB860(void) {
         } else {
             v25 = 0;
         }
-        int32_t v30 = i32(0x3DC97C);
+        int32_t v30 = view::screen_height();
         int32_t v37 = 0xF0 - quotient(v25, 0x19);
         int32_t i = 0;
         if (v37 < 0x1E0) {
@@ -518,7 +521,7 @@ static void decomp_002DB860(void) {
                     }
                 }
                 if (0 - (v55 + 8) < v37) {
-                    int32_t v66 = i32(0x3DC978);
+                    int32_t v66 = view::screen_width();
                     call(f_002DA930, 0x2DB9C4, (v66 + (int32_t)((uint32_t)v66 >> 0x1F)) >> 1, ((v30 + (int32_t)((uint32_t)(v30 - 0x1E0) >> 0x1F) - 0x1E0) >> 1) + v37, v44 + 0x4A8F18);
                 }
                 v37 += v55;
@@ -532,6 +535,7 @@ static void decomp_002DB860(void) {
 }
 DECOMP_PORT(002DB860, 0)
 
+// CreditsCheckSkip
 static void decomp_002DBA18(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -587,6 +591,7 @@ L2DBB04:
 }
 DECOMP_PORT(002DBA18, 0)
 
+// CreditsPlay
 static void decomp_002DBB40(void) {
     Frame frame(0x210);
     int32_t v222;
@@ -667,7 +672,7 @@ static void decomp_002DBB40(void) {
                                 call(f_00296D28, 0x2DBE00, frame.sp);
                                 call(f_0034DFE0, 0x2DBE08, 8);
                                 call(f_0034DFE0, 0x2DBE10, 4);
-                                int32_t v151 = i32(0x3DC978);
+                                int32_t v151 = view::screen_width();
                                 if (v19 == 0) {
                                     if (i32(0x4A8EE0) == 0) {
                                         i32(0x4A8EE0) = 1;
@@ -721,6 +726,7 @@ static void decomp_002DBB40(void) {
 }
 DECOMP_PORT(002DBB40, kDiffNoResult)
 
+// CreditsStaticInit
 static void decomp_002DBFB0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2DBFC4, 0x4A8F00);

@@ -21,6 +21,7 @@ void f_003A6130(void), f_003A7068(void), f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// ExtrasPictureTextureMake
 static void decomp_002CC5A8(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -130,17 +131,21 @@ L2CC718:
 }
 DECOMP_PORT(002CC5A8, 0)
 
+// MenuExtrasUnusedNothing1
+// ExtrasNothing
 static void decomp_002CC840(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CC840, 0)
 
+// ExtrasRestoreIndex
 static void decomp_002CC848(void) {
     return tail(f_00271808, i32(0x3D8158));
 }
 DECOMP_PORT(002CC848, 0)
 
+// MenuDoExtras
 static void decomp_002CC858(void) {
     Frame frame(0x1B0);
     int32_t v75;
@@ -222,6 +227,7 @@ static void decomp_002CC858(void) {
 }
 DECOMP_PORT(002CC858, kDiffNoResult)
 
+// MenuExtrasStaticInit
 static void decomp_002CCB30(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2CCB44, 0x4A8B40);
@@ -234,6 +240,7 @@ static void decomp_002CCB30(void) {
 }
 DECOMP_PORT(002CCB30, 0)
 
+// ExtrasKeepIndex
 static void decomp_002CCB70(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x2CCB80);
@@ -242,6 +249,7 @@ static void decomp_002CCB70(void) {
 }
 DECOMP_PORT(002CCB70, 0)
 
+// ExtrasFadeOut
 static void decomp_002CCB98(void) {
     Frame frame(0x10);
     call(f_002A0B38, 0x2CCBA8);
@@ -249,6 +257,7 @@ static void decomp_002CCB98(void) {
 }
 DECOMP_PORT(002CCB98, 0)
 
+// ExtrasFadeIn
 static void decomp_002CCBB8(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2CCBC8);
@@ -256,6 +265,7 @@ static void decomp_002CCBB8(void) {
 }
 DECOMP_PORT(002CCBB8, 0)
 
+// VideoListRead
 static void decomp_002CCBD8(void) {
     Frame frame(0xB0);
     int32_t v15 = call(f_00134DD0, 0x2CCC14, 0x41B4C0 /* "vidrank.val" */);
@@ -291,6 +301,7 @@ static void decomp_002CCBD8(void) {
 }
 DECOMP_PORT(002CCBD8, kDiffNoResult)
 
+// VideoListShow
 static void decomp_002CCD98(void) {
     Frame frame(0x50);
     int32_t v44;
@@ -315,6 +326,7 @@ static void decomp_002CCD98(void) {
 }
 DECOMP_PORT(002CCD98, kDiffNoResult)
 
+// MenuDoVideos
 static void decomp_002CCF08(void) {
     Frame frame(0x8A0);
     int32_t i;
@@ -484,6 +496,7 @@ L2CD084:
 }
 DECOMP_PORT(002CCF08, kDiffNoResult)
 
+// VideoUnlockReset
 static void decomp_002CD370(void) {
     i32(0x4A8B70) = 0x1869F;
     i32(0x3D8180) = 0;
@@ -491,6 +504,7 @@ static void decomp_002CD370(void) {
 }
 DECOMP_PORT(002CD370, kDiffNoResult)
 
+// MenuExtrasStaticInit2
 static void decomp_002CD3A8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2CD3BC, 0x4A8B68);
@@ -504,6 +518,7 @@ static void decomp_002CD3A8(void) {
 }
 DECOMP_PORT(002CD3A8, 0)
 
+// VideoUnlockRaise
 static void decomp_002CD3F8(void) {
     const int32_t self = arg(0);
     int32_t v3 = self < i32(0x4A8B70);
@@ -519,12 +534,14 @@ static void decomp_002CD418(void) {
 }
 DECOMP_PORT(002CD418, kDiffNoResult)
 
+// VideoUnlockNothing
 static void decomp_002CD428(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002CD428, kDiffNoResult)
 
+// VideoListStep
 static void decomp_002CD430(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -541,6 +558,7 @@ static void decomp_002CD430(void) {
 }
 DECOMP_PORT(002CD430, 0)
 
+// VideoListFadeIn
 static void decomp_002CD488(void) {
     Frame frame(0x10);
     call(f_002A0B00, 0x2CD498);
@@ -548,6 +566,7 @@ static void decomp_002CD488(void) {
 }
 DECOMP_PORT(002CD488, 0)
 
+// VideoListPlay
 static void decomp_002CD4A8(void) {
     Frame frame(0x40);
     if (i32(0x3D8168) >= i32(i32(0x3D817C) * 0x54 + i32(0x3D8160) + 0x50) && i32(0x3D8180) == 0) {
@@ -561,6 +580,7 @@ static void decomp_002CD4A8(void) {
 }
 DECOMP_PORT(002CD4A8, 0)
 
+// VideoListOrder
 static void decomp_002CD570(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -568,11 +588,13 @@ static void decomp_002CD570(void) {
 }
 DECOMP_PORT(002CD570, 0)
 
+// PadSetupRestoreIndex
 static void decomp_002CD580(void) {
     return tail(f_00271808, i32(0x3D8188));
 }
 DECOMP_PORT(002CD580, 0)
 
+// MenuDoPadSetup
 static void decomp_002CD590(void) {
     Frame frame(0x170);
     i32(frame.sp + 8) = 0x2CD580;
@@ -647,6 +669,7 @@ static void decomp_002CD590(void) {
 }
 DECOMP_PORT(002CD590, kDiffNoResult)
 
+// MenuDoVibration
 static void decomp_002CD828(void) {
     Frame frame(0x200);
     int32_t v13 = call(f_0033C2C8, 0x2CD85C);
@@ -712,6 +735,7 @@ static void decomp_002CD828(void) {
 }
 DECOMP_PORT(002CD828, kDiffNoResult)
 
+// PadSettingsProfileOf
 static void decomp_002CDB08(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);

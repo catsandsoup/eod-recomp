@@ -13,6 +13,7 @@ void f_003670C8(void), f_003A5FD0(void);
 
 using namespace decomp_lang;
 
+// CustomCarFirstOfLeague
 static void decomp_002DA480(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -40,6 +41,7 @@ static void decomp_002DA480(void) {
 }
 DECOMP_PORT(002DA480, 0)
 
+// CustomCarLastOfLeague
 static void decomp_002DA500(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -67,6 +69,7 @@ static void decomp_002DA500(void) {
 }
 DECOMP_PORT(002DA500, 0)
 
+// CustomCarFirstOfLeagueAgain
 static void decomp_002DA578(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -94,6 +97,7 @@ static void decomp_002DA578(void) {
 }
 DECOMP_PORT(002DA578, 0)
 
+// CustomCarIsAvailable
 static void decomp_002DA5F0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -171,6 +175,7 @@ L2DA6E4:
 }
 DECOMP_PORT(002DA5F0, 0)
 
+// CustomCarListClear
 static void decomp_002DA700(void) {
     i32(0x4A8BFC) = -1;
     i32(0x4A8ED0) = 0;
@@ -179,6 +184,7 @@ static void decomp_002DA700(void) {
 }
 DECOMP_PORT(002DA700, kDiffNoResult)
 
+// CustomCarListFill
 static void decomp_002DA720(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -199,6 +205,7 @@ static void decomp_002DA720(void) {
 }
 DECOMP_PORT(002DA720, kDiffNoResult)
 
+// CustomCarSet
 static void decomp_002DA7B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -207,12 +214,14 @@ static void decomp_002DA7B0(void) {
 }
 DECOMP_PORT(002DA7B0, kDiffNoResult)
 
+// CustomCarGet
 static void decomp_002DA7C8(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(0x3D81F4) + self * 4));
 }
 DECOMP_PORT(002DA7C8, 0)
 
+// CustomCarsEnd
 static void decomp_002DA7E0(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_0012DC30, 0x2DA7F8, i32(0x3D81F4));
@@ -221,6 +230,7 @@ static void decomp_002DA7E0(void) {
 }
 DECOMP_PORT(002DA7E0, kDiffNoResult)
 
+// CustomCarsBegin
 static void decomp_002DA810(void) {
     Frame frame(0x30);
     int32_t v9 = call(f_0012E870, 0x2DA834, 0x10, 0x41C8A8 /* "custom_car_info" */);
@@ -239,18 +249,21 @@ static void decomp_002DA810(void) {
 }
 DECOMP_PORT(002DA810, kDiffNoResult)
 
+// CustomCarsStaticInit
 static void decomp_002DA8A8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2DA8BC, 0x4A8ED8));
 }
 DECOMP_PORT(002DA8A8, 0)
 
+// CustomCarNothing
 static void decomp_002DA8C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002DA8C8, 0)
 
+// MoviePlayFromMenu
 static void decomp_002DA8D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -262,6 +275,7 @@ static void decomp_002DA8D0(void) {
 }
 DECOMP_PORT(002DA8D0, 0)
 
+// MoviePlayByKind
 static void decomp_002DA930(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);

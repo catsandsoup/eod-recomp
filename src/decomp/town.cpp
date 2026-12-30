@@ -44,6 +44,7 @@ void f_003A778C(void);
 
 using namespace decomp_lang;
 
+// TownRun
 static void decomp_003694D0(void) {
     Frame frame(0x4570);
     const SetupOwner setup(frame.sp);
@@ -96,6 +97,7 @@ static void decomp_003694D0(void) {
 }
 DECOMP_PORT(003694D0, kDiffNoResult)
 
+// TownBegin
 static void decomp_003696A8(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_0036A170, 0x3696BC);
@@ -116,6 +118,7 @@ static void decomp_003696A8(void) {
 }
 DECOMP_PORT(003696A8, kDiffNoResult)
 
+// TownEnd
 static void decomp_00369748(void) {
     Frame frame(0x20);
     call(f_002E0018, 0x36975C);
@@ -131,6 +134,7 @@ static void decomp_00369748(void) {
 }
 DECOMP_PORT(00369748, kDiffNoResult)
 
+// TownStep
 static void decomp_003697B0(void) {
     Frame frame(0x10);
     const int32_t d = arg(3);
@@ -154,11 +158,13 @@ static void decomp_003697B0(void) {
 }
 DECOMP_PORT(003697B0, kDiffNoResult)
 
+// TownStoreDamageJump
 static void decomp_00369838(void) {
     return tail(f_0036A058);
 }
 DECOMP_PORT(00369838, kDiffNoResult)
 
+// TownMenuHooksSet
 static void decomp_00369840(void) {
     Frame frame(0x10);
     call(f_0027F8D8, 0x369854, 0x3698A8);
@@ -166,6 +172,7 @@ static void decomp_00369840(void) {
 }
 DECOMP_PORT(00369840, kDiffNoResult)
 
+// TownLeave
 static void decomp_00369868(void) {
     Frame frame(0x10);
     call(f_0036A058, 0x369878);
@@ -177,6 +184,7 @@ static void decomp_00369868(void) {
 }
 DECOMP_PORT(00369868, kDiffNoResult)
 
+// TownMenuDrawBehind
 static void decomp_003698A8(void) {
     Frame frame(0x10);
     call(f_0036A360, 0x3698B8);
@@ -185,6 +193,7 @@ static void decomp_003698A8(void) {
 }
 DECOMP_PORT(003698A8, 0)
 
+// TownMenuAfterFrame
 static void decomp_003698E0(void) {
     return tail(f_0020EEC0);
 }
@@ -288,6 +297,7 @@ static void decomp_003698E8(void) {
 }
 DECOMP_PORT_INSIDE(003698E8, kDiffNoResult)
 
+// TownRankLights
 static void decomp_00369B68(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -316,6 +326,7 @@ static void decomp_00369B68(void) {
 }
 DECOMP_PORT(00369B68, 0)
 
+// TownShowSections
 static void decomp_00369C90(void) {
     Frame frame(0x80);
     int32_t v15;
@@ -352,6 +363,7 @@ static void decomp_00369C90(void) {
 }
 DECOMP_PORT(00369C90, 0)
 
+// TownDrawScene
 static void decomp_00369DB8(void) {
     Frame frame(0x80);
     int32_t v136;
@@ -435,6 +447,7 @@ L369F00:
 }
 DECOMP_PORT(00369DB8, kDiffNoResult)
 
+// TownStaticInit
 static void decomp_0036A008(void) {
     Frame frame(0x10);
     call(f_00119290, 0x36A01C, 0x4DD278);
@@ -448,6 +461,7 @@ static void decomp_0036A008(void) {
 }
 DECOMP_PORT(0036A008, 0)
 
+// TownStoreDamage
 static void decomp_0036A058(void) {
     Frame frame(0x2D0);
     int32_t v8;
@@ -465,6 +479,7 @@ static void decomp_0036A058(void) {
 }
 DECOMP_PORT(0036A058, kDiffNoResult)
 
+// TownRaceSetup
 static void decomp_0036A0C0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -486,6 +501,7 @@ static void decomp_0036A0C0(void) {
 }
 DECOMP_PORT(0036A0C0, kDiffNoResult)
 
+// TownFindEve
 static void decomp_0036A170(void) {
     Frame frame(0x40);
     int32_t v26;
@@ -507,6 +523,7 @@ static void decomp_0036A170(void) {
 }
 DECOMP_PORT(0036A170, 0)
 
+// TownPause
 static void decomp_0036A1F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -529,6 +546,7 @@ static void decomp_0036A1F8(void) {
 }
 DECOMP_PORT(0036A1F8, kDiffNoResult)
 
+// TownRankLightsJump
 static void decomp_0036A2A0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -536,6 +554,7 @@ static void decomp_0036A2A0(void) {
 }
 DECOMP_PORT(0036A2A0, 0)
 
+// TownIsDriving
 static void decomp_0036A2C0(void) {
     Frame frame(0x10);
     int32_t v4 = 0;
@@ -544,6 +563,7 @@ static void decomp_0036A2C0(void) {
 }
 DECOMP_PORT(0036A2C0, 0)
 
+// TownIsInPlace
 static void decomp_0036A2F8(void) {
     Frame frame(0x10);
     int32_t v4 = 0;
@@ -552,23 +572,27 @@ static void decomp_0036A2F8(void) {
 }
 DECOMP_PORT(0036A2F8, 0)
 
+// TownIsOn
 static void decomp_0036A330(void) {
     return ret(i32(0x3E5A00));
 }
 DECOMP_PORT(0036A330, 0)
 
+// TownStaticInit2
 static void decomp_0036A340(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x36A354, 0x4DD280));
 }
 DECOMP_PORT(0036A340, 0)
 
+// TownNothing
 static void decomp_0036A360(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0036A360, kDiffNoResult)
 
+// TownDo
 static void decomp_0036A368(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -672,12 +696,14 @@ L36A504:
 }
 DECOMP_PORT(0036A368, kDiffNoResult)
 
+// HomeBaseCheckRepair
 static void decomp_0036A528(void) {
     if (i32(0x4DD2B0) != 0x64) return ret(0x4E0000);
     return tail(f_00271500, 3);
 }
 DECOMP_PORT(0036A528, 0)
 
+// HomeBaseScreen
 static void decomp_0036A550(void) {
     Frame frame(0x480);
     const int32_t self = arg(0);
@@ -960,6 +986,7 @@ L36AC78:
 }
 DECOMP_PORT(0036A550, 0)
 
+// HomeBaseDriveScreen
 static void decomp_0036ACE0(void) {
     Frame frame(0x320);
     call(f_00275420, 0x36AD24, frame.sp, 0x3E5B20, 3, 1);
@@ -1057,6 +1084,7 @@ static void decomp_0036ACE0(void) {
 }
 DECOMP_PORT(0036ACE0, 0)
 
+// HomeBaseStatsScreen
 static void decomp_0036B0A0(void) {
     Frame frame(0x340);
     int32_t v175;
@@ -1166,6 +1194,7 @@ static void decomp_0036B0A0(void) {
 }
 DECOMP_PORT(0036B0A0, 0)
 
+// HomeBaseRankScreen
 static void decomp_0036B4B8(void) {
     Frame frame(0x560);
     Num r58;
@@ -1346,6 +1375,7 @@ static void decomp_0036B4B8(void) {
 }
 DECOMP_PORT(0036B4B8, 0)
 
+// HomeBaseRepairScreen
 static void decomp_0036BB20(void) {
     Frame frame(0x4B0);
     int32_t v44;
@@ -1496,6 +1526,7 @@ static void decomp_0036BB20(void) {
 }
 DECOMP_PORT(0036BB20, kDiffNoResult)
 
+// HomeBasePickCarScreen
 static void decomp_0036C0E8(void) {
     Frame frame(0x8F0);
     const int32_t self = arg(0);
@@ -2031,6 +2062,7 @@ static void decomp_0036C0E8(void) {
 }
 DECOMP_PORT(0036C0E8, 0)
 
+// TownStaticInit3
 static void decomp_0036D000(void) {
     Frame frame(0x10);
     call(f_00119290, 0x36D014, 0x4DD2A8);
@@ -2044,6 +2076,7 @@ static void decomp_0036D000(void) {
 }
 DECOMP_PORT(0036D000, 0)
 
+// HomeBasePickCarStep
 static void decomp_0036D050(void) {
     Frame frame(0x30);
     int32_t v3 = call(f_00271878, 0x36D060);

@@ -21,6 +21,7 @@ void f_003A778C(void);
 
 using namespace decomp_lang;
 
+// GateScreen
 static void decomp_003845A0(void) {
     Frame frame(0x1F0);
     const int32_t self = arg(0);
@@ -108,6 +109,7 @@ L384600:
 }
 DECOMP_PORT(003845A0, kDiffNoResult)
 
+// GateFinishedScreen
 static void decomp_00384868(void) {
     Frame frame(0x100);
     i32(frame.sp + 0xD0) = 0x42EB08 /* "Time Challenge" */;
@@ -139,6 +141,7 @@ static void decomp_00384868(void) {
 }
 DECOMP_PORT(00384868, kDiffNoResult)
 
+// HomeChallengesStaticInit
 static void decomp_00384990(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3849A4, 0x4DDD58);
@@ -152,6 +155,7 @@ static void decomp_00384990(void) {
 }
 DECOMP_PORT(00384990, 0)
 
+// GateNameOf
 static void decomp_003849E0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -167,6 +171,7 @@ static void decomp_003849E0(void) {
 }
 DECOMP_PORT(003849E0, kDiffNoResult)
 
+// GateEnter
 static void decomp_00384A18(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -182,6 +187,7 @@ static void decomp_00384A18(void) {
 }
 DECOMP_PORT(00384A18, 0)
 
+// TUHomeChallengeDoMenu
 static void decomp_00384A70(void) {
     Frame frame(0x50);
     int32_t v15;
@@ -234,6 +240,7 @@ L384B38:
 }
 DECOMP_PORT(00384A70, 0)
 
+// HomeChallengeScreen
 static void decomp_00384B78(void) {
     Frame frame(0x510);
     int32_t v41;
@@ -495,6 +502,7 @@ static void decomp_00384B78(void) {
 }
 DECOMP_PORT(00384B78, 0)
 
+// HomeChallengeDriveScreen
 static void decomp_00385278(void) {
     Frame frame(0x120);
     call(f_00275420, 0x38529C, frame.sp, 0x3E65D8, 2, 1);
@@ -535,6 +543,7 @@ static void decomp_00385278(void) {
 }
 DECOMP_PORT(00385278, 0)
 
+// HomeChallengeAskBet
 static void decomp_003853D8(void) {
     Frame frame(0x450);
     const int32_t self = arg(0);
@@ -681,6 +690,7 @@ static void decomp_003853D8(void) {
 }
 DECOMP_PORT(003853D8, 0)
 
+// HomeChallengeShowRival
 static void decomp_00385888(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -734,6 +744,7 @@ static void decomp_00385888(void) {
 }
 DECOMP_PORT(00385888, 0)
 
+// HomeChallengeFirstOpen
 static void decomp_00385A90(void) {
     Frame frame(0x60);
     int32_t v9;
@@ -771,6 +782,7 @@ L385B1C:
 }
 DECOMP_PORT(00385A90, 0)
 
+// HomeChallengeCheckMoney
 static void decomp_00385B68(void) {
     Frame frame(0x20);
     int32_t v11 = call(f_002E6348, 0x385B94, i32(i32(0x3E65E4) * 4 + 0x3E65E8));
@@ -782,6 +794,7 @@ static void decomp_00385B68(void) {
 }
 DECOMP_PORT(00385B68, 0)
 
+// HomeChallengesStaticInit2
 static void decomp_00385BD8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x385BEC, 0x4DDD78);
@@ -794,6 +807,7 @@ static void decomp_00385BD8(void) {
 }
 DECOMP_PORT(00385BD8, 0)
 
+// HomeChallengeStep
 static void decomp_00385C18(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x385C28);
@@ -802,6 +816,7 @@ static void decomp_00385C18(void) {
 }
 DECOMP_PORT(00385C18, 0)
 
+// TULockerDisplay
 static void decomp_00385C40(void) {
     Frame frame(0x230);
     const int32_t self = arg(0);
@@ -899,6 +914,7 @@ L385DB8:
 }
 DECOMP_PORT(00385C40, kDiffNoResult)
 
+// LockedPlaceScreen
 static void decomp_00385DD8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -937,6 +953,7 @@ static void decomp_00385DD8(void) {
 }
 DECOMP_PORT(00385DD8, kDiffNoResult)
 
+// HomeChallengesStaticInit3
 static void decomp_00385F40(void) {
     Frame frame(0x10);
     call(f_00119290, 0x385F54, 0x4DDE80);

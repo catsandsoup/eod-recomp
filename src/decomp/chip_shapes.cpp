@@ -46,6 +46,7 @@ static void decomp_00360E18(void) {
 }
 DECOMP_PORT_INSIDE(00360E18, kDiffNoResult)
 
+// ClearRect
 static void decomp_00360EF0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -99,6 +100,7 @@ static void decomp_00360EF0(void) {
 }
 DECOMP_PORT(00360EF0, kDiffNoResult)
 
+// ClearRectStrips
 static void decomp_00361098(void) {
     Frame frame(0xC0);
     show_return(frame, 0xB0);
@@ -183,6 +185,7 @@ static void decomp_00361098(void) {
 }
 DECOMP_PORT(00361098, kDiffNoResult)
 
+// ClearRectShown
 static void decomp_00361318(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -200,6 +203,7 @@ static void decomp_00361318(void) {
 }
 DECOMP_PORT(00361318, kDiffNoResult)
 
+// DrawFlagsSend
 static void decomp_003613C0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -216,6 +220,7 @@ static void decomp_003613C0(void) {
 }
 DECOMP_PORT(003613C0, 0)
 
+// PacketBufferDestroy
 static void decomp_00361BD8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -228,6 +233,7 @@ static void decomp_00361BD8(void) {
 }
 DECOMP_PORT(00361BD8, 0)
 
+// QuadPacketHeader
 static void decomp_00361C98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -280,6 +286,7 @@ static void decomp_00361C98(void) {
 }
 DECOMP_PORT(00361C98, kDiffNoResult)
 
+// PacketBufferFree
 static void decomp_00361EC0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v5
@@ -288,6 +295,7 @@ static void decomp_00361EC0(void) {
 }
 DECOMP_PORT(00361EC0, 0)
 
+// GeometryUnitFlush
 static void decomp_00361F00(void) {
     Frame frame(0x10);
     int32_t v4 = call(f_00366D30, 0x361F10, 1);
@@ -339,6 +347,7 @@ static void decomp_00361F80(void) {
 }
 DECOMP_PORT_INSIDE(00361F80, 0)
 
+// DrawStatesSend
 static void decomp_003620A8(void) {
     Frame frame(0x90);
     int32_t v134;
@@ -635,6 +644,7 @@ L362930:
 }
 DECOMP_PORT(003620A8, kDiffNoResult)
 
+// ShadowCountDraw
 static void decomp_00362968(void) {
     Frame frame(0xA0);
     Num r18;
@@ -766,6 +776,7 @@ static void decomp_00362968(void) {
 }
 DECOMP_PORT(00362968, 0)
 
+// ShadowDarkenDraw
 static void decomp_00362E70(void) {
     Frame frame(0xA0);
     int32_t v164;
@@ -846,6 +857,7 @@ static void decomp_00362E70(void) {
 }
 DECOMP_PORT(00362E70, kDiffNoResult)
 
+// ShadowMemoryPick
 static void decomp_00363218(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -991,6 +1003,7 @@ L3633B0:
 }
 DECOMP_PORT(00363218, 0)
 
+// DrawStatesRestore
 static void decomp_00363640(void) {
     Frame frame(0x30);
     i32(0x4D8B74) = i32(0x4D8B74) | 0x3A00C0;
@@ -1011,6 +1024,7 @@ static void decomp_00363640(void) {
 }
 DECOMP_PORT(00363640, kDiffNoResult)
 
+// BlendSend
 static void decomp_00363708(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1036,6 +1050,7 @@ static void decomp_00363708(void) {
 }
 DECOMP_PORT(00363708, kDiffNoResult)
 
+// GeometryStaticInit
 static void decomp_003637E8(void) {
     Frame frame(0x80);
     Num r101;
@@ -1092,11 +1107,13 @@ static void decomp_003637E8(void) {
 }
 DECOMP_PORT(003637E8, kDiffFloatRet)
 
+// GeometryOverlayGet
 static void decomp_00363FA0(void) {
     return ret(i32(0x4D8C18));
 }
 DECOMP_PORT(00363FA0, 0)
 
+// GeometryOverlayUse
 static void decomp_00363FB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1110,6 +1127,7 @@ static void decomp_00363FB0(void) {
 }
 DECOMP_PORT(00363FB0, 0)
 
+// SpritesSendTurned
 static void decomp_00364068(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1169,6 +1187,7 @@ static void decomp_00364068(void) {
 }
 DECOMP_PORT(00364068, kDiffNoResult)
 
+// SpritesSendPlain
 static void decomp_00364328(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1216,6 +1235,7 @@ static void decomp_00364328(void) {
 }
 DECOMP_PORT(00364328, kDiffNoResult)
 
+// SpriteFrameShift
 static void decomp_00364500(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1234,6 +1254,7 @@ static void decomp_00364500(void) {
 }
 DECOMP_PORT(00364500, kDiffNoResult)
 
+// SpritesSendAnimated
 static void decomp_003645B8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1283,6 +1304,7 @@ static void decomp_003645B8(void) {
 }
 DECOMP_PORT(003645B8, kDiffNoResult)
 
+// DrawFlagsGet
 static void decomp_003647A0(void) {
     return ret(i32(0x4D8BC8));
 }

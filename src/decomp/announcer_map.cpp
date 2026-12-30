@@ -11,6 +11,7 @@ void f_00331E48(void);
 
 using namespace decomp_lang;
 
+// SpeechOfDriverName
 static void decomp_002674A0(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -101,6 +102,7 @@ L267668:
 }
 DECOMP_PORT(002674A0, 0)
 
+// SpeechOfCode
 static void decomp_002676B0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -207,6 +209,7 @@ L26796C:
 }
 DECOMP_PORT(002676B0, 0)
 
+// AnnouncerMapStaticInit
 static void decomp_00267988(void) {
     Frame frame(0x10);
     call(f_00119290, 0x26799C, 0x4A15D0);
@@ -217,90 +220,105 @@ static void decomp_00267988(void) {
 }
 DECOMP_PORT(00267988, kDiffFloatRet)
 
+// SpeechCodeIsCar
 static void decomp_002679C0(void) {
     const int32_t self = arg(0);
     return ret((uint32_t)(self - 0x1457) < (uint32_t)0x18);
 }
 DECOMP_PORT(002679C0, 0)
 
+// SpeechCodeLapsToGo
 static void decomp_002679D0(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x8B000000u);
 }
 DECOMP_PORT(002679D0, 0)
 
+// SpeechCodePlace
 static void decomp_002679E0(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x8A000000u);
 }
 DECOMP_PORT(002679E0, 0)
 
+// SpeechCodeKind9
 static void decomp_002679F0(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x89000000u);
 }
 DECOMP_PORT(002679F0, 0)
 
+// SpeechCodeKind8
 static void decomp_00267A00(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x88000000u);
 }
 DECOMP_PORT(00267A00, 0)
 
+// SpeechCodeKind7
 static void decomp_00267A10(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x87000000u);
 }
 DECOMP_PORT(00267A10, 0)
 
+// SpeechCodeKind6
 static void decomp_00267A20(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x86000000u);
 }
 DECOMP_PORT(00267A20, 0)
 
+// SpeechCodeKind5
 static void decomp_00267A30(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x85000000u);
 }
 DECOMP_PORT(00267A30, 0)
 
+// SpeechCodeKind4
 static void decomp_00267A40(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x84000000u);
 }
 DECOMP_PORT(00267A40, 0)
 
+// SpeechCodeKind3
 static void decomp_00267A50(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x83000000u);
 }
 DECOMP_PORT(00267A50, 0)
 
+// SpeechCodeKind2
 static void decomp_00267A60(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x82000000u);
 }
 DECOMP_PORT(00267A60, 0)
 
+// SpeechCodeKind1
 static void decomp_00267A70(void) {
     const int32_t self = arg(0);
     return ret(self | (int32_t)0x81000000u);
 }
 DECOMP_PORT(00267A70, 0)
 
+// SpeechCodeKindOf
 static void decomp_00267A80(void) {
     const int32_t self = arg(0);
     return ret(self & (int32_t)0xFF000000u);
 }
 DECOMP_PORT(00267A80, 0)
 
+// SpeechCodeNumber
 static void decomp_00267A90(void) {
     const int32_t self = arg(0);
     return ret(self & 0xFFFFFF);
 }
 DECOMP_PORT(00267A90, 0)
 
+// SpeechOfLapsToGo
 static void decomp_00267AA0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -337,6 +355,7 @@ static void decomp_00267AA0(void) {
 }
 DECOMP_PORT(00267AA0, 0)
 
+// SpeechOfPlace
 static void decomp_00267BB8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);

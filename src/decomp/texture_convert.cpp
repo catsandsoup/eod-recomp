@@ -10,6 +10,7 @@ void f_00359F00(void);
 
 using namespace decomp_lang;
 
+// ImageReadTurnedColour
 static void decomp_003594E8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -21,6 +22,7 @@ static void decomp_003594E8(void) {
 }
 DECOMP_PORT(003594E8, 0)
 
+// ImageReadPoint8
 static void decomp_00359540(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -78,12 +80,14 @@ static void decomp_00359540(void) {
 }
 DECOMP_PORT(00359540, 0)
 
+// ImageFormatMissing
 static void decomp_003596D8(void) {
     const int32_t self = arg(0);
     return tail(f_00331DF0, 0x4296D0 /* "Unsupported texture format: %d" */, u8(self + 0xC) & 0xF7);
 }
 DECOMP_PORT(003596D8, 0)
 
+// ImageReadPointColour
 static void decomp_003596F0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -143,6 +147,7 @@ static void decomp_003596F0(void) {
 }
 DECOMP_PORT(003596F0, kDiffNoResult)
 
+// ImageUnswizzleOnly8
 static void decomp_00359898(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -156,6 +161,7 @@ static void decomp_00359898(void) {
 }
 DECOMP_PORT(00359898, kDiffNoResult)
 
+// ImageSwizzleOnly8
 static void decomp_00359908(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -169,11 +175,13 @@ static void decomp_00359908(void) {
 }
 DECOMP_PORT(00359908, kDiffNoResult)
 
+// ImageDecode16Missing
 static void decomp_00359978(void) {
     return tail(f_00331DF0, 0x429750 /* "PSMCT16 decoding is not implemented" */);
 }
 DECOMP_PORT(00359978, 0)
 
+// ImageDecode32Missing
 static void decomp_00359988(void) {
     return tail(f_00331DF0, 0x429778 /* "PSMCT32 decoding is not implemented" */);
 }
@@ -212,24 +220,28 @@ static void reorder(bool into_memory) {
                 }
             }
 }
+// TextureRowsFromMemory
 static void decomp_00359998(void) {
     reorder(false);
     return ret(0);
 }
 DECOMP_PORT(00359998, kDiffNoResult)
 
+// TextureRowsIntoMemory
 static void decomp_00359B98(void) {
     reorder(true);
     return ret(0);
 }
 DECOMP_PORT(00359B98, kDiffNoResult)
 
+// TextureConvertStaticInit
 static void decomp_00359D88(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x359D9C, 0x4D6F18));
 }
 DECOMP_PORT(00359D88, 0)
 
+// SwizzlePlace8
 static void decomp_00359DA8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -245,6 +257,7 @@ static void decomp_00359DA8(void) {
 }
 DECOMP_PORT(00359DA8, kDiffNoResult)
 
+// SwizzlePlace4
 static void decomp_00359E48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -263,6 +276,7 @@ static void decomp_00359E48(void) {
 }
 DECOMP_PORT(00359E48, kDiffNoResult)
 
+// ColourFullAlpha
 static void decomp_00359F00(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);

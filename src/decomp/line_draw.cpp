@@ -13,6 +13,7 @@ void f_00361708(void), f_00361BC8(void);
 
 using namespace decomp_lang;
 
+// LineTextureLoad
 static void decomp_00327588(void) {
     Frame frame(0x10);
     int32_t v6 = call(f_00355290, 0x3275A0, 0x423798 /* "efx_line.tex" */, 0);
@@ -23,6 +24,7 @@ static void decomp_00327588(void) {
 }
 DECOMP_PORT(00327588, kDiffNoResult)
 
+// LineTextureFree
 static void decomp_003275D0(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_00327868, 0x3275E8, i32(0x3DC140));
@@ -31,6 +33,7 @@ static void decomp_003275D0(void) {
 }
 DECOMP_PORT(003275D0, kDiffNoResult)
 
+// LineDrawTwoColours
 static void decomp_00327610(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -95,6 +98,7 @@ static void decomp_00327610(void) {
 }
 DECOMP_PORT(00327610, kDiffNoResult)
 
+// LineDraw
 static void decomp_00327828(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -102,6 +106,7 @@ static void decomp_00327828(void) {
 }
 DECOMP_PORT(00327828, kDiffNoResult)
 
+// LineDrawStaticInit
 static void decomp_00327838(void) {
     Frame frame(0x10);
     call(f_00119290, 0x32784C, 0x4AEFC8);
@@ -110,12 +115,14 @@ static void decomp_00327838(void) {
 }
 DECOMP_PORT(00327838, 0)
 
+// TextureIsReal
 static void decomp_00327868(void) {
     const int32_t self = arg(0);
     return ret((uint32_t)1 < (uint32_t)(self + 2));
 }
 DECOMP_PORT(00327868, 0)
 
+// LinesEnd
 static void decomp_00327878(void) {
     Frame frame(0x20);
     int32_t v7 = 0x4B0000;
@@ -130,6 +137,7 @@ static void decomp_00327878(void) {
 }
 DECOMP_PORT(00327878, 0)
 
+// LinesBegin
 static void decomp_003278D8(void) {
     Frame frame(0x40);
     int32_t v8 = call(f_00327868, 0x3278F8, i32(0x3DC140));

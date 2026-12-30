@@ -21,6 +21,7 @@ void f_003A7E80(void);
 
 using namespace decomp_lang;
 
+// BeatTimesWon
 static void decomp_002B5AD8(void) {
     Frame frame(0x1B0);
     const int32_t self = arg(0);
@@ -60,6 +61,7 @@ static void decomp_002B5AD8(void) {
 }
 DECOMP_PORT(002B5AD8, 0)
 
+// BeatTimeGet
 static void decomp_002B5C60(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -87,22 +89,26 @@ static void decomp_002B5C60(void) {
 }
 DECOMP_PORT(002B5C60, kDiffFloatRet | kDiffNoResult)
 
+// RecordsStaticInit
 static void decomp_002B5D68(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2B5D7C, 0x4A8250));
 }
 DECOMP_PORT(002B5D68, 0)
 
+// PointsZero1
 static void decomp_002B5D88(void) {
     return ret(0);
 }
 DECOMP_PORT(002B5D88, 0)
 
+// PointsZero2
 static void decomp_002B5D90(void) {
     return ret(0);
 }
 DECOMP_PORT(002B5D90, 0)
 
+// PointsPossibleOnTracks
 static void decomp_002B5D98(void) {
     Frame frame(0x60);
     int32_t i = 0;
@@ -134,11 +140,13 @@ static void decomp_002B5D98(void) {
 }
 DECOMP_PORT(002B5D98, 0)
 
+// PointsPerTrack
 static void decomp_002B5E58(void) {
     return ret(0x64);
 }
 DECOMP_PORT(002B5E58, 0)
 
+// PointsOfTrackSet
 static void decomp_002B5E60(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -167,6 +175,7 @@ static void decomp_002B5E60(void) {
 }
 DECOMP_PORT(002B5E60, 0)
 
+// PointsOfAllSets
 static void decomp_002B5F30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -189,16 +198,19 @@ static void decomp_002B5F30(void) {
 }
 DECOMP_PORT(002B5F30, 0)
 
+// PointsZero3
 static void decomp_002B6008(void) {
     return ret(0);
 }
 DECOMP_PORT(002B6008, 0)
 
+// PointsZero4
 static void decomp_002B6010(void) {
     return ret(0);
 }
 DECOMP_PORT(002B6010, 0)
 
+// RecordsMedal1B1258
 static void decomp_002B6018(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -214,6 +226,7 @@ static void decomp_002B6018(void) {
 }
 DECOMP_PORT(002B6018, 0)
 
+// RecordsMedal1B1270
 static void decomp_002B60D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -229,6 +242,7 @@ static void decomp_002B60D0(void) {
 }
 DECOMP_PORT(002B60D0, 0)
 
+// RecordsMedal1B1288
 static void decomp_002B6188(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -244,6 +258,7 @@ static void decomp_002B6188(void) {
 }
 DECOMP_PORT(002B6188, 0)
 
+// BeatTimeAsText
 static void decomp_002B6240(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -253,6 +268,7 @@ static void decomp_002B6240(void) {
 }
 DECOMP_PORT(002B6240, 0)
 
+// PointsOfTrack
 static void decomp_002B6268(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -263,6 +279,7 @@ static void decomp_002B6268(void) {
 }
 DECOMP_PORT(002B6268, 0)
 
+// PointsOfCarOnTracks
 static void decomp_002B62C8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -300,6 +317,7 @@ static void decomp_002B62C8(void) {
 }
 DECOMP_PORT(002B62C8, 0)
 
+// PointsSumOfTrackSet
 static void decomp_002B63C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -315,6 +333,7 @@ static void decomp_002B63C0(void) {
 }
 DECOMP_PORT(002B63C0, 0)
 
+// PointsSumOfAllSets
 static void decomp_002B6430(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -339,6 +358,7 @@ static void decomp_002B6430(void) {
 }
 DECOMP_PORT(002B6430, 0)
 
+// PointsPossibleSum
 static void decomp_002B6518(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_002B5D98, 0x2B652C);
@@ -350,6 +370,7 @@ static void decomp_002B6518(void) {
 }
 DECOMP_PORT(002B6518, 0)
 
+// PointsOfCarSum
 static void decomp_002B6568(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -366,6 +387,7 @@ static void decomp_002B6568(void) {
 }
 DECOMP_PORT(002B6568, 0)
 
+// TrackSetTrackAt
 static void decomp_002B65F8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -468,12 +490,14 @@ L2B675C:
 }
 DECOMP_PORT(002B65F8, 0)
 
+// RecordsStaticInit2
 static void decomp_002B67B0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2B67C4, 0x4A8258));
 }
 DECOMP_PORT(002B67B0, 0)
 
+// TrackSetSize
 static void decomp_002B67D0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -500,6 +524,7 @@ static void decomp_002B67D0(void) {
 }
 DECOMP_PORT(002B67D0, 0)
 
+// TrackSetTitle
 static void decomp_002B6848(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -538,6 +563,7 @@ static void decomp_002B6848(void) {
 }
 DECOMP_PORT(002B6848, 0)
 
+// NameMenuKeysOpen
 static void decomp_002B6908(void) {
     Frame frame(0x10);
     call(f_00271420, 0x2B6918, 0xC);
@@ -547,6 +573,7 @@ static void decomp_002B6908(void) {
 }
 DECOMP_PORT(002B6908, 0)
 
+// NameMenuLoop
 static void decomp_002B6938(void) {
     Frame frame(0x1C0);
     const int32_t self = arg(0);
@@ -637,6 +664,7 @@ static void decomp_002B6938(void) {
 }
 DECOMP_PORT(002B6938, kDiffNoResult)
 
+// RecordsStaticInit3
 static void decomp_002B6D18(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2B6D2C, 0x4A8280);
@@ -651,6 +679,7 @@ static void decomp_002B6D18(void) {
 }
 DECOMP_PORT(002B6D18, 0)
 
+// NameMenuCheckDone
 static void decomp_002B6D70(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);

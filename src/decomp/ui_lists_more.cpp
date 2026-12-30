@@ -19,6 +19,7 @@ void f_00348688(void), f_003486A0(void), f_003486B8(void), f_00348C40(void), f_0
 
 using namespace decomp_lang;
 
+// UiListsStaticInit
 static void decomp_002785B0(void) {
     Frame frame(0x80);
     call(f_0027A450, 0x2785DC, 0x4A1830);
@@ -52,6 +53,7 @@ static void decomp_002785B0(void) {
 }
 DECOMP_PORT(002785B0, 0)
 
+// RectangleFill
 static void decomp_00278808(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -67,6 +69,7 @@ static void decomp_00278808(void) {
 }
 DECOMP_PORT(00278808, 0)
 
+// TwoOptionChoiceDestroy
 static void decomp_002788F8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -76,6 +79,7 @@ static void decomp_002788F8(void) {
 }
 DECOMP_PORT(002788F8, 0)
 
+// TwoOptionChoiceInit
 static void decomp_00278958(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -86,6 +90,7 @@ static void decomp_00278958(void) {
 }
 DECOMP_PORT(00278958, kDiffNoResult)
 
+// UiRunWindow
 static void decomp_002789B8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -95,6 +100,7 @@ static void decomp_002789B8(void) {
 }
 DECOMP_PORT(002789B8, 0)
 
+// FadeTimeInit
 static void decomp_00278A28(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -106,6 +112,7 @@ static void decomp_00278A28(void) {
 }
 DECOMP_PORT(00278A28, kDiffNoResult)
 
+// CustomInit
 static void decomp_00278A98(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -127,6 +134,7 @@ static void decomp_00278A98(void) {
 }
 DECOMP_PORT(00278A98, 0)
 
+// CanvasImageInit
 static void decomp_00278B70(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -146,6 +154,7 @@ static void decomp_00278B70(void) {
 }
 DECOMP_PORT(00278B70, 0)
 
+// FileImageInit
 static void decomp_00278C30(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -157,6 +166,7 @@ static void decomp_00278C30(void) {
 }
 DECOMP_PORT(00278C30, 0)
 
+// StyleImageInit
 static void decomp_00278CA8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -170,6 +180,7 @@ static void decomp_00278CA8(void) {
 }
 DECOMP_PORT(00278CA8, 0)
 
+// UiImageInit
 static void decomp_00278D20(void) {
     const int32_t self = arg(0);
     i32(self) = 0x410BA8;
@@ -177,6 +188,7 @@ static void decomp_00278D20(void) {
 }
 DECOMP_PORT(00278D20, kDiffNoResult)
 
+// HotKeyInit
 static void decomp_00278D60(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -191,6 +203,7 @@ static void decomp_00278D60(void) {
 }
 DECOMP_PORT(00278D60, 0)
 
+// HotKeyActionInit
 static void decomp_00278E28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -201,18 +214,21 @@ static void decomp_00278E28(void) {
 }
 DECOMP_PORT(00278E28, kDiffNoResult)
 
+// WindowIsOverlay
 static void decomp_00278E68(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xD20));
 }
 DECOMP_PORT(00278E68, 0)
 
+// WindowUnknown45C
 static void decomp_00278EA0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x45C));
 }
 DECOMP_PORT(00278EA0, 0)
 
+// WindowSetFadeFunction
 static void decomp_00278ED8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -221,6 +237,7 @@ static void decomp_00278ED8(void) {
 }
 DECOMP_PORT(00278ED8, kDiffNoResult)
 
+// WindowSetAnimation
 static void decomp_00278F08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -229,6 +246,7 @@ static void decomp_00278F08(void) {
 }
 DECOMP_PORT(00278F08, kDiffNoResult)
 
+// WindowSetCloseFunction
 static void decomp_00278F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -237,6 +255,7 @@ static void decomp_00278F38(void) {
 }
 DECOMP_PORT(00278F38, kDiffNoResult)
 
+// WindowSetOpenFunction
 static void decomp_00278F68(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -245,6 +264,7 @@ static void decomp_00278F68(void) {
 }
 DECOMP_PORT(00278F68, kDiffNoResult)
 
+// WindowSetPumpFunction
 static void decomp_00278F98(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -253,6 +273,7 @@ static void decomp_00278F98(void) {
 }
 DECOMP_PORT(00278F98, kDiffNoResult)
 
+// WholeNumberSourceSetFraction
 static void decomp_00278FC8(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -261,12 +282,14 @@ static void decomp_00278FC8(void) {
 }
 DECOMP_PORT(00278FC8, kDiffFloatRet)
 
+// WholeNumberSourceGetFraction
 static void decomp_00279028(void) {
     const int32_t self = arg(0);
     return ret_f(to_float(i32(i32(self + 4)) - i32(self + 8)) / to_float(i32(self + 0xC) - i32(self + 8)), self);
 }
 DECOMP_PORT(00279028, kDiffFloatRet)
 
+// WholeNumberSourceCanDecrease
 static void decomp_00279090(void) {
     const int32_t self = arg(0);
     int32_t v9;
@@ -279,6 +302,7 @@ static void decomp_00279090(void) {
 }
 DECOMP_PORT(00279090, 0)
 
+// WholeNumberSourceCanIncrease
 static void decomp_002790E8(void) {
     const int32_t self = arg(0);
     int32_t v9;
@@ -291,6 +315,7 @@ static void decomp_002790E8(void) {
 }
 DECOMP_PORT(002790E8, 0)
 
+// WholeNumberSourceDecrease
 static void decomp_00279140(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -301,6 +326,7 @@ static void decomp_00279140(void) {
 }
 DECOMP_PORT(00279140, 0)
 
+// WholeNumberSourceIncrease
 static void decomp_002791A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -311,6 +337,7 @@ static void decomp_002791A8(void) {
 }
 DECOMP_PORT(002791A8, 0)
 
+// WholeNumberSourceGetWatched
 static void decomp_00279210(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -321,6 +348,7 @@ static void decomp_00279210(void) {
 }
 DECOMP_PORT(00279210, 0)
 
+// WholeNumberSourceInit
 static void decomp_00279250(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -338,6 +366,7 @@ static void decomp_00279250(void) {
 }
 DECOMP_PORT(00279250, 0)
 
+// WholeNumberSourceDestroy
 static void decomp_002792E8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -346,6 +375,7 @@ static void decomp_002792E8(void) {
 }
 DECOMP_PORT(002792E8, 0)
 
+// RoundToStep
 static void decomp_00279338(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -354,6 +384,7 @@ static void decomp_00279338(void) {
 }
 DECOMP_PORT(00279338, kDiffFloatRet | kDiffNoResult)
 
+// DecimalNumberSourceCanDecrease
 static void decomp_002793A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -367,6 +398,7 @@ static void decomp_002793A0(void) {
 }
 DECOMP_PORT(002793A0, 0)
 
+// DecimalNumberSourceCanIncrease
 static void decomp_00279410(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -380,6 +412,7 @@ static void decomp_00279410(void) {
 }
 DECOMP_PORT(00279410, 0)
 
+// DecimalNumberSourceDecrease
 static void decomp_00279480(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -391,6 +424,7 @@ static void decomp_00279480(void) {
 }
 DECOMP_PORT(00279480, kDiffFloatRet)
 
+// DecimalNumberSourceIncrease
 static void decomp_002794F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -402,6 +436,7 @@ static void decomp_002794F0(void) {
 }
 DECOMP_PORT(002794F0, kDiffFloatRet)
 
+// DecimalNumberSourceGetWatched
 static void decomp_00279560(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -412,24 +447,28 @@ static void decomp_00279560(void) {
 }
 DECOMP_PORT(00279560, 0)
 
+// UITableRowsShown
 static void decomp_002795A0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x10));
 }
 DECOMP_PORT(002795A0, 0)
 
+// UITableRowSize
 static void decomp_002795D8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC));
 }
 DECOMP_PORT(002795D8, 0)
 
+// UITableRowCount
 static void decomp_00279610(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 8));
 }
 DECOMP_PORT(00279610, 0)
 
+// ChoiceDestroy
 static void decomp_00279648(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -441,6 +480,7 @@ static void decomp_00279648(void) {
 }
 DECOMP_PORT(00279648, 0)
 
+// ChoiceInit
 static void decomp_002796B8(void) {
     const int32_t self = arg(0);
     i32(self) = 0x410C48;
@@ -448,6 +488,7 @@ static void decomp_002796B8(void) {
 }
 DECOMP_PORT(002796B8, kDiffNoResult)
 
+// NumberSourceDestroy
 static void decomp_002796F8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -459,6 +500,7 @@ static void decomp_002796F8(void) {
 }
 DECOMP_PORT(002796F8, 0)
 
+// NumberSourceInit
 static void decomp_00279768(void) {
     const int32_t self = arg(0);
     i32(self) = 0x410C60;
@@ -466,117 +508,137 @@ static void decomp_00279768(void) {
 }
 DECOMP_PORT(00279768, kDiffNoResult)
 
+// RectangleHeight
 static void decomp_002797A8(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC));
 }
 DECOMP_PORT(002797A8, 0)
 
+// RectangleWidth
 static void decomp_002797E0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 8));
 }
 DECOMP_PORT(002797E0, 0)
 
+// RectangleTop
 static void decomp_00279818(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(00279818, 0)
 
+// RectangleLeft
 static void decomp_00279850(void) {
     const int32_t self = arg(0);
     return ret(i32(self));
 }
 DECOMP_PORT(00279850, 0)
 
+// UiListsMoreUnusedZero1
 static void decomp_00279888(void) {
     return ret(0);
 }
 DECOMP_PORT(00279888, 0)
 
+// UiListsMoreUnusedZero2
 static void decomp_002798B8(void) {
     return ret(0);
 }
 DECOMP_PORT(002798B8, 0)
 
+// UiListsMoreUnusedZero3
 static void decomp_002798F8(void) {
     return ret(0);
 }
 DECOMP_PORT(002798F8, 0)
 
+// UiMoveKeep1
 static void decomp_00279928(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279928, 0)
 
+// UiMoveKeep2
 static void decomp_00279950(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279950, 0)
 
+// UiMoveKeep3
 static void decomp_00279978(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279978, 0)
 
+// UiMoveKeep4
 static void decomp_002799A0(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(002799A0, 0)
 
+// UiMoveKeep5
 static void decomp_002799C8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(002799C8, 0)
 
+// UiMoveKeep6
 static void decomp_002799F8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(002799F8, 0)
 
+// UiMoveKeep7
 static void decomp_00279A28(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279A28, 0)
 
+// UiMoveKeep8
 static void decomp_00279A58(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279A58, 0)
 
+// UiMoveKeep9
 static void decomp_00279A88(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279A88, 0)
 
+// UiMoveKeep10
 static void decomp_00279AB8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279AB8, 0)
 
+// UiMoveKeep11
 static void decomp_00279AE0(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279AE0, 0)
 
+// UiMoveKeep12
 static void decomp_00279B08(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279B08, 0)
 
+// PageMarkChanged
 static void decomp_00279B30(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -584,24 +646,28 @@ static void decomp_00279B30(void) {
 }
 DECOMP_PORT(00279B30, 0)
 
+// UiMoveKeep13
 static void decomp_00279B88(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279B88, 0)
 
+// UiMoveKeep14
 static void decomp_00279BB0(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279BB0, 0)
 
+// UiMoveKeep15
 static void decomp_00279BD8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(00279BD8, 0)
 
+// PageInit
 static void decomp_00279C00(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -613,6 +679,7 @@ static void decomp_00279C00(void) {
 }
 DECOMP_PORT(00279C00, 0)
 
+// PageInit2
 static void decomp_00279C70(void) {
     const int32_t self = arg(0);
     i32(self + 0x14) = 0x3ED4F8;
@@ -621,6 +688,7 @@ static void decomp_00279C70(void) {
 }
 DECOMP_PORT(00279C70, kDiffNoResult)
 
+// ThreeWordsSet
 static void decomp_00279CB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -633,6 +701,7 @@ static void decomp_00279CB0(void) {
 }
 DECOMP_PORT(00279CB0, 0)
 
+// NamedCountsStep
 static void decomp_00279CF8(void) {
     const int32_t self = arg(0);
     i32(self + 0x124) = i32(self + 0x124) + 1;
@@ -640,6 +709,7 @@ static void decomp_00279CF8(void) {
 }
 DECOMP_PORT(00279CF8, 0)
 
+// CounterStep
 static void decomp_00279D28(void) {
     const int32_t self = arg(0);
     i32(self + 0xC) = i32(self + 0xC) + 1;
@@ -647,6 +717,7 @@ static void decomp_00279D28(void) {
 }
 DECOMP_PORT(00279D28, 0)
 
+// CounterStart
 static void decomp_00279D58(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -655,6 +726,7 @@ static void decomp_00279D58(void) {
 }
 DECOMP_PORT(00279D58, kDiffNoResult)
 
+// ValueKind11
 static void decomp_00279DA0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -665,6 +737,7 @@ static void decomp_00279DA0(void) {
 }
 DECOMP_PORT(00279DA0, kDiffNoResult)
 
+// ValueKind10
 static void decomp_00279E18(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -675,6 +748,7 @@ static void decomp_00279E18(void) {
 }
 DECOMP_PORT(00279E18, kDiffNoResult)
 
+// ValueText
 static void decomp_00279E90(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -687,6 +761,7 @@ static void decomp_00279E90(void) {
 }
 DECOMP_PORT(00279E90, kDiffNoResult)
 
+// ValueCheckBox
 static void decomp_00279F10(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -699,6 +774,7 @@ static void decomp_00279F10(void) {
 }
 DECOMP_PORT(00279F10, kDiffNoResult)
 
+// ValueButton
 static void decomp_00279FA0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -710,6 +786,7 @@ static void decomp_00279FA0(void) {
 }
 DECOMP_PORT(00279FA0, kDiffNoResult)
 
+// ValueHotKey
 static void decomp_0027A028(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -721,6 +798,7 @@ static void decomp_0027A028(void) {
 }
 DECOMP_PORT(0027A028, kDiffNoResult)
 
+// ValueSet
 static void decomp_0027A0C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -737,6 +815,7 @@ static void decomp_0027A0C8(void) {
 }
 DECOMP_PORT(0027A0C8, kDiffNoResult)
 
+// LayoutItemSet
 static void decomp_0027A120(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -775,6 +854,7 @@ static void decomp_0027A120(void) {
 }
 DECOMP_PORT(0027A120, kDiffNoResult)
 
+// PackColour
 static void decomp_0027A1D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -784,6 +864,7 @@ static void decomp_0027A1D8(void) {
 }
 DECOMP_PORT(0027A1D8, 0)
 
+// BlinkSet
 static void decomp_0027A250(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -793,6 +874,7 @@ static void decomp_0027A250(void) {
 }
 DECOMP_PORT(0027A250, kDiffNoResult)
 
+// NearlyEqual
 static void decomp_0027A288(void) {
     Frame frame(0x30);
     const Num x0 = arg_f(0);
@@ -807,6 +889,7 @@ static void decomp_0027A288(void) {
 }
 DECOMP_PORT(0027A288, 0)
 
+// MinInt
 static void decomp_0027A318(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -816,6 +899,7 @@ static void decomp_0027A318(void) {
 }
 DECOMP_PORT(0027A318, 0)
 
+// MaxInt
 static void decomp_0027A360(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -825,6 +909,7 @@ static void decomp_0027A360(void) {
 }
 DECOMP_PORT(0027A360, 0)
 
+// MinFloat
 static void decomp_0027A3A8(void) {
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
@@ -833,6 +918,7 @@ static void decomp_0027A3A8(void) {
 }
 DECOMP_PORT(0027A3A8, kDiffFloatRet | kDiffNoResult)
 
+// MaxFloat
 static void decomp_0027A3E0(void) {
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
@@ -841,6 +927,7 @@ static void decomp_0027A3E0(void) {
 }
 DECOMP_PORT(0027A3E0, kDiffFloatRet | kDiffNoResult)
 
+// AbsFloat
 static void decomp_0027A418(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v11
@@ -848,6 +935,7 @@ static void decomp_0027A418(void) {
 }
 DECOMP_PORT(0027A418, kDiffFloatRet | kDiffNoResult)
 
+// StaticInitAndReturn
 static void decomp_0027A450(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -856,6 +944,7 @@ static void decomp_0027A450(void) {
 }
 DECOMP_PORT(0027A450, kDiffNoResult)
 
+// TwoOptionChoiceNext
 static void decomp_0027A4A0(void) {
     const int32_t self = arg(0);
     i32(self + 4) = i32(self + 4) ^ 1;
@@ -863,6 +952,7 @@ static void decomp_0027A4A0(void) {
 }
 DECOMP_PORT(0027A4A0, 0)
 
+// TwoOptionChoicePrevious
 static void decomp_0027A4D0(void) {
     const int32_t self = arg(0);
     i32(self + 4) = i32(self + 4) ^ 1;
@@ -870,6 +960,7 @@ static void decomp_0027A4D0(void) {
 }
 DECOMP_PORT(0027A4D0, 0)
 
+// TwoOptionChoiceGetText
 static void decomp_0027A500(void) {
     const int32_t self = arg(0);
     int32_t v8;
@@ -882,6 +973,7 @@ static void decomp_0027A500(void) {
 }
 DECOMP_PORT(0027A500, 0)
 
+// CustomMoveTo
 static void decomp_0027A550(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -895,6 +987,7 @@ static void decomp_0027A550(void) {
 }
 DECOMP_PORT(0027A550, 0)
 
+// CustomUpdate
 static void decomp_0027A5C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -903,6 +996,7 @@ static void decomp_0027A5C0(void) {
 }
 DECOMP_PORT(0027A5C0, 0)
 
+// CustomDraw
 static void decomp_0027A620(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -910,6 +1004,7 @@ static void decomp_0027A620(void) {
 }
 DECOMP_PORT(0027A620, 0)
 
+// CustomDrawOnCanvas
 static void decomp_0027A670(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -918,6 +1013,7 @@ static void decomp_0027A670(void) {
 }
 DECOMP_PORT(0027A670, 0)
 
+// CustomCanFocus
 static void decomp_0027A6D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -925,6 +1021,7 @@ static void decomp_0027A6D0(void) {
 }
 DECOMP_PORT(0027A6D0, 0)
 
+// CustomKeyDown
 static void decomp_0027A730(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -939,6 +1036,7 @@ static void decomp_0027A730(void) {
 }
 DECOMP_PORT(0027A730, 0)
 
+// CustomLostFocus
 static void decomp_0027A7D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -947,6 +1045,7 @@ static void decomp_0027A7D0(void) {
 }
 DECOMP_PORT(0027A7D0, 0)
 
+// CustomGotFocus
 static void decomp_0027A830(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -955,6 +1054,7 @@ static void decomp_0027A830(void) {
 }
 DECOMP_PORT(0027A830, 0)
 
+// CustomMouseLeave
 static void decomp_0027A890(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -963,6 +1063,7 @@ static void decomp_0027A890(void) {
 }
 DECOMP_PORT(0027A890, 0)
 
+// CustomMouseEnter
 static void decomp_0027A8F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -971,6 +1072,7 @@ static void decomp_0027A8F0(void) {
 }
 DECOMP_PORT(0027A8F0, 0)
 
+// CustomMouseMove
 static void decomp_0027A950(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -981,6 +1083,7 @@ static void decomp_0027A950(void) {
 }
 DECOMP_PORT(0027A950, 0)
 
+// CustomWatchedChanged
 static void decomp_0027A9D8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -990,6 +1093,7 @@ static void decomp_0027A9D8(void) {
 }
 DECOMP_PORT(0027A9D8, 0)
 
+// CustomGetCursor
 static void decomp_0027AA48(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -997,6 +1101,7 @@ static void decomp_0027AA48(void) {
 }
 DECOMP_PORT(0027AA48, 0)
 
+// CustomRightUp
 static void decomp_0027AAA8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1007,6 +1112,7 @@ static void decomp_0027AAA8(void) {
 }
 DECOMP_PORT(0027AAA8, 0)
 
+// CustomRightDown
 static void decomp_0027AB30(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1017,6 +1123,7 @@ static void decomp_0027AB30(void) {
 }
 DECOMP_PORT(0027AB30, 0)
 
+// CustomLeftUp
 static void decomp_0027ABB8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1027,6 +1134,7 @@ static void decomp_0027ABB8(void) {
 }
 DECOMP_PORT(0027ABB8, 0)
 
+// CustomLeftDown
 static void decomp_0027AC40(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1037,6 +1145,7 @@ static void decomp_0027AC40(void) {
 }
 DECOMP_PORT(0027AC40, 0)
 
+// CustomCheckWatched
 static void decomp_0027ACC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1045,6 +1154,7 @@ static void decomp_0027ACC8(void) {
 }
 DECOMP_PORT(0027ACC8, 0)
 
+// CustomAdded
 static void decomp_0027AD28(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1052,6 +1162,7 @@ static void decomp_0027AD28(void) {
 }
 DECOMP_PORT(0027AD28, 0)
 
+// CustomClose
 static void decomp_0027AD78(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1059,6 +1170,7 @@ static void decomp_0027AD78(void) {
 }
 DECOMP_PORT(0027AD78, 0)
 
+// CustomOpen
 static void decomp_0027ADC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1066,6 +1178,7 @@ static void decomp_0027ADC8(void) {
 }
 DECOMP_PORT(0027ADC8, 0)
 
+// CustomDestroy
 static void decomp_0027AE18(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1074,12 +1187,14 @@ static void decomp_0027AE18(void) {
 }
 DECOMP_PORT(0027AE18, 0)
 
+// CanvasImageStillCount
 static void decomp_0027AE68(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC));
 }
 DECOMP_PORT(0027AE68, 0)
 
+// CanvasImageGetBounds
 static void decomp_0027AEA0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1098,6 +1213,7 @@ static void decomp_0027AEA0(void) {
 }
 DECOMP_PORT(0027AEA0, 0)
 
+// CanvasImageDrawOnCanvas
 static void decomp_0027AF18(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1111,6 +1227,7 @@ static void decomp_0027AF18(void) {
 }
 DECOMP_PORT(0027AF18, 0)
 
+// CanvasImageDestroy
 static void decomp_0027AFB0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1121,6 +1238,7 @@ static void decomp_0027AFB0(void) {
 }
 DECOMP_PORT(0027AFB0, 0)
 
+// FileImageStillCount
 static void decomp_0027B028(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1128,6 +1246,7 @@ static void decomp_0027B028(void) {
 }
 DECOMP_PORT(0027B028, 0)
 
+// FileImageGetBounds
 static void decomp_0027B078(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1151,6 +1270,7 @@ static void decomp_0027B078(void) {
 }
 DECOMP_PORT(0027B078, 0)
 
+// FileImageDrawOnCanvas
 static void decomp_0027B160(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1162,6 +1282,7 @@ static void decomp_0027B160(void) {
 }
 DECOMP_PORT(0027B160, 0)
 
+// FileImageDestroy
 static void decomp_0027B1F0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1172,11 +1293,13 @@ static void decomp_0027B1F0(void) {
 }
 DECOMP_PORT(0027B1F0, 0)
 
+// StyleImageStillCount
 static void decomp_0027B258(void) {
     return ret(4);
 }
 DECOMP_PORT(0027B258, 0)
 
+// StyleImageGetBounds
 static void decomp_0027B288(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1190,6 +1313,7 @@ static void decomp_0027B288(void) {
 }
 DECOMP_PORT(0027B288, 0)
 
+// StyleImageDrawSized
 static void decomp_0027B330(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1203,12 +1327,14 @@ static void decomp_0027B330(void) {
 }
 DECOMP_PORT(0027B330, 0)
 
+// StyleImageDrawOnCanvas
 static void decomp_0027B3E0(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(0027B3E0, 0)
 
+// StyleImageDestroy
 static void decomp_0027B410(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1218,11 +1344,13 @@ static void decomp_0027B410(void) {
 }
 DECOMP_PORT(0027B410, 0)
 
+// UiImageStillCount
 static void decomp_0027B470(void) {
     return ret(1);
 }
 DECOMP_PORT(0027B470, 0)
 
+// UiImageContains
 static void decomp_0027B4A0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1238,12 +1366,14 @@ static void decomp_0027B4A0(void) {
 }
 DECOMP_PORT(0027B4A0, 0)
 
+// UiImageDraw
 static void decomp_0027B590(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(0027B590, 0)
 
+// UiImageDrawSized
 static void decomp_0027B5C8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -1261,12 +1391,14 @@ static void decomp_0027B5C8(void) {
 }
 DECOMP_PORT(0027B5C8, 0)
 
+// UiMoveKeep16
 static void decomp_0027B680(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(0027B680, kDiffNoResult)
 
+// UiImageDestroy
 static void decomp_0027B6A8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1278,6 +1410,7 @@ static void decomp_0027B6A8(void) {
 }
 DECOMP_PORT(0027B6A8, 0)
 
+// HotKeyKeyDown
 static void decomp_0027B718(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1293,6 +1426,7 @@ static void decomp_0027B718(void) {
 }
 DECOMP_PORT(0027B718, 0)
 
+// HotKeyDestroy
 static void decomp_0027B798(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1301,6 +1435,7 @@ static void decomp_0027B798(void) {
 }
 DECOMP_PORT(0027B798, 0)
 
+// HotKeyActionRun
 static void decomp_0027B7E8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1316,18 +1451,21 @@ static void decomp_0027B7E8(void) {
 }
 DECOMP_PORT(0027B7E8, 0)
 
+// HotKeyActionValue
 static void decomp_0027B880(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 4));
 }
 DECOMP_PORT(0027B880, 0)
 
+// UiMoveKeep17
 static void decomp_0027B8B8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(0027B8B8, 0)
 
+// WindowReady
 static void decomp_0027B8E0(void) {
     i32(0x4A1B28) = 0;
     return tail(f_0027ED98, i32(0x4A1AD4));

@@ -21,6 +21,7 @@ void f_0039BB28(void), f_0039BD68(void), f_0039C750(void), f_003A5FD0(void), f_0
 
 using namespace decomp_lang;
 
+// EfxMeshesBegin
 static void decomp_003056F8(void) {
     Frame frame(0x10);
     call(f_00305750, 0x305710, 0x3DBF90, 0x20);
@@ -28,6 +29,7 @@ static void decomp_003056F8(void) {
 }
 DECOMP_PORT(003056F8, kDiffNoResult)
 
+// EfxMeshesEnd
 static void decomp_00305728(void) {
     Frame frame(0x10);
     call(f_00305908, 0x30573C, 0x3DBFA8);
@@ -35,6 +37,7 @@ static void decomp_00305728(void) {
 }
 DECOMP_PORT(00305728, kDiffNoResult)
 
+// EfxMeshInit
 static void decomp_00305750(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -121,6 +124,7 @@ L305828:
 }
 DECOMP_PORT(00305750, kDiffNoResult)
 
+// EffectMeshesStaticInit
 static void decomp_003058A8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x3058BC, 0x4AE7F0);
@@ -138,6 +142,7 @@ static void decomp_003058A8(void) {
 }
 DECOMP_PORT(003058A8, 0)
 
+// EfxMeshFree
 static void decomp_00305908(void) {
     Frame frame(0x20);
     int32_t v7 = result();
@@ -154,6 +159,7 @@ static void decomp_00305908(void) {
 }
 DECOMP_PORT(00305908, kDiffNoResult)
 
+// GlassPiecesBegin
 static void decomp_00305958(void) {
     Frame frame(0x80);
     int32_t v97;
@@ -193,6 +199,7 @@ static void decomp_00305958(void) {
 }
 DECOMP_PORT(00305958, kDiffNoResult)
 
+// GlassPiecesUpdate
 static void decomp_00305B30(void) {
     Frame frame(0xB0);
     int32_t v82;
@@ -252,6 +259,7 @@ static void decomp_00305B30(void) {
 }
 DECOMP_PORT(00305B30, kDiffNoResult)
 
+// CarChunkSystemDestroy
 static void decomp_00305D10(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -263,6 +271,7 @@ static void decomp_00305D10(void) {
 }
 DECOMP_PORT(00305D10, 0)
 
+// CarChunkSystemStep
 static void decomp_00305D60(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -272,6 +281,7 @@ static void decomp_00305D60(void) {
 }
 DECOMP_PORT(00305D60, 0)
 
+// CarChunkSystemAdd
 static void decomp_00305DC8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -315,6 +325,7 @@ static void decomp_00305DC8(void) {
 }
 DECOMP_PORT(00305DC8, 0)
 
+// CarChunkUpdateAll
 static void decomp_00305F30(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -503,12 +514,14 @@ L306370:
 }
 DECOMP_PORT(00305F30, kDiffNoResult)
 
+// EffectMeshesStaticInit2
 static void decomp_003063C8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3063DC, 0x4AE930));
 }
 DECOMP_PORT(003063C8, 0)
 
+// CarChunkReset
 static void decomp_003063E8(void) {
     Frame frame(0x60);
     int32_t v21 = result();
@@ -537,6 +550,7 @@ static void decomp_003063E8(void) {
 }
 DECOMP_PORT(003063E8, 0)
 
+// CarChunkFreeTextures
 static void decomp_00306470(void) {
     Frame frame(0x40);
     int32_t v11 = result();
@@ -628,6 +642,7 @@ static void decomp_00306470(void) {
 }
 DECOMP_PORT(00306470, kDiffNoResult)
 
+// CarChunkLoadTextures
 static void decomp_003065A0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -657,6 +672,7 @@ static void decomp_003065A0(void) {
 }
 DECOMP_PORT(003065A0, kDiffNoResult)
 
+// CarChunkFreeModels
 static void decomp_00306660(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -678,6 +694,7 @@ static void decomp_00306660(void) {
 }
 DECOMP_PORT(00306660, kDiffNoResult)
 
+// CarChunkLoadModels
 static void decomp_003066D8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -711,6 +728,7 @@ static void decomp_003066D8(void) {
 }
 DECOMP_PORT(003066D8, kDiffNoResult)
 
+// CarChunkSystemDraw
 static void decomp_003067B8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -731,6 +749,7 @@ static void decomp_003067B8(void) {
 }
 DECOMP_PORT(003067B8, 0)
 
+// CarChunkSystemClear
 static void decomp_00306858(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -739,6 +758,7 @@ static void decomp_00306858(void) {
 }
 DECOMP_PORT(00306858, 0)
 
+// CarChunkSystemInit
 static void decomp_00306860(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -757,6 +777,7 @@ static void decomp_00306860(void) {
 }
 DECOMP_PORT(00306860, 0)
 
+// ChunkSystemMake
 static void decomp_003068D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -773,24 +794,28 @@ static void decomp_003068D0(void) {
 }
 DECOMP_PORT(003068D0, 0)
 
+// ChunksReset
 static void decomp_00306930(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00306930, kDiffNoResult)
 
+// ChunksEnd
 static void decomp_00306938(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00306938, kDiffNoResult)
 
+// ChunkKindIsCar
 static void decomp_00306940(void) {
     const int32_t b = arg(1);
     return ret((uint32_t)(b - 2) < (uint32_t)2);
 }
 DECOMP_PORT(00306940, 0)
 
+// ChunkSystemDestroy
 static void decomp_00306950(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -800,6 +825,7 @@ static void decomp_00306950(void) {
 }
 DECOMP_PORT(00306950, 0)
 
+// CarLightsRead
 static void decomp_00306978(void) {
     Frame frame(0x140);
     int32_t v260;
@@ -1139,6 +1165,7 @@ L306E04:
 }
 DECOMP_PORT(00306978, kDiffNoResult)
 
+// CarLightsUpdate
 static void decomp_003071E8(void) {
     Frame frame(0x50);
     int32_t v5;
@@ -1239,6 +1266,7 @@ L307354:
 }
 DECOMP_PORT(003071E8, kDiffNoResult)
 
+// CarLightsDraw
 static void decomp_00307390(void) {
     Frame frame(0xC0);
     int32_t v6;
@@ -1399,6 +1427,7 @@ L30778C:
 }
 DECOMP_PORT(00307390, kDiffNoResult)
 
+// ScreenLightsDraw
 static void decomp_00307800(void) {
     Frame frame(0x70);
     int32_t v111;
@@ -1462,16 +1491,19 @@ static void decomp_00307800(void) {
 }
 DECOMP_PORT(00307800, kDiffNoResult)
 
+// CarLightsBegin
 static void decomp_00307AF0(void) {
     return tail(f_00306978);
 }
 DECOMP_PORT(00307AF0, kDiffNoResult)
 
+// CarLightsUpdateJump
 static void decomp_00307AF8(void) {
     return tail(f_003071E8);
 }
 DECOMP_PORT(00307AF8, kDiffNoResult)
 
+// LightsDraw
 static void decomp_00307B00(void) {
     Frame frame(0x30);
     if (i32(0x3DBFCC) <= 0) {

@@ -21,6 +21,7 @@ void f_00382440(void), f_003A5FD0(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// CareerPlayMovie
 static void decomp_002DDB98(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -33,6 +34,7 @@ static void decomp_002DDB98(void) {
 }
 DECOMP_PORT(002DDB98, kDiffNoResult)
 
+// CareerDoEve
 static void decomp_002DDC08(void) {
     Frame frame(0x5C80);
     const SetupOwner setup(frame.sp);
@@ -186,6 +188,7 @@ L2DDF28:
 }
 DECOMP_PORT(002DDC08, kDiffNoResult)
 
+// CareerStart
 static void decomp_002DDFB8(void) {
     Frame frame(0x60);
     int32_t v13;
@@ -236,6 +239,7 @@ L2DE0B8:
 }
 DECOMP_PORT(002DDFB8, 0)
 
+// CareerEnd
 static void decomp_002DE108(void) {
     Frame frame(0x10);
     if (call(f_002E5038, 0x2DE118) != 0) call(f_002E0650, 0x2DE128);
@@ -248,6 +252,7 @@ static void decomp_002DE108(void) {
 }
 DECOMP_PORT(002DE108, kDiffNoResult)
 
+// CareerRunStaticInit
 static void decomp_002DE160(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2DE174, 0x4AAF68);
@@ -260,17 +265,20 @@ static void decomp_002DE160(void) {
 }
 DECOMP_PORT(002DE160, 0)
 
+// CareerRunFlagGet
 static void decomp_002DE1A0(void) {
     return ret(i32(0x3D937C));
 }
 DECOMP_PORT(002DE1A0, 0)
 
+// CareerRunFlagSet
 static void decomp_002DE1B0(void) {
     i32(0x3D937C) = 1;
     return ret(1);
 }
 DECOMP_PORT(002DE1B0, kDiffNoResult)
 
+// CareerAllowsPlace
 static void decomp_002DE1C0(void) {
     const int32_t self = arg(0);
     int32_t v4 = 0;
@@ -279,6 +287,7 @@ static void decomp_002DE1C0(void) {
 }
 DECOMP_PORT(002DE1C0, 0)
 
+// CareerIsOnOrCheat
 static void decomp_002DE1F8(void) {
     if (i32(0x3D9374) == 0) {
         int32_t v3 = i32(0x3C4190);
@@ -288,11 +297,13 @@ static void decomp_002DE1F8(void) {
 }
 DECOMP_PORT(002DE1F8, 0)
 
+// CareerRunUnusedZero1
 static void decomp_002DE248(void) {
     return ret(0);
 }
 DECOMP_PORT(002DE248, 0)
 
+// CareerIsOn
 static void decomp_002DE250(void) {
     return ret(i32(0x3D9374));
 }

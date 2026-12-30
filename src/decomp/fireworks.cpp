@@ -35,6 +35,7 @@ void f_003A7648(void), f_003A7AB8(void), f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// FireworkNodeNew
 static void decomp_003148D0(void) {
     Frame frame(0x40);
     if (i32(0x3DC124) == 0) {
@@ -48,6 +49,7 @@ static void decomp_003148D0(void) {
 }
 DECOMP_PORT(003148D0, 0)
 
+// FireworksStartEffect
 static void decomp_00314960(void) {
     Frame frame(0x90);
     int32_t v5 = i32(0x3DC114);
@@ -95,6 +97,7 @@ static void decomp_00314960(void) {
 }
 DECOMP_PORT(00314960, 0)
 
+// FireworkSparksDestroy
 static void decomp_00314AF8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -109,6 +112,7 @@ static void decomp_00314AF8(void) {
 }
 DECOMP_PORT(00314AF8, 0)
 
+// FireworkSparksDraw
 static void decomp_00314B60(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -138,6 +142,7 @@ static void decomp_00314B60(void) {
 }
 DECOMP_PORT(00314B60, 0)
 
+// FireworkSparksAddOne
 static void decomp_00314D00(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -184,6 +189,7 @@ static void decomp_00314D00(void) {
 }
 DECOMP_PORT(00314D00, 0)
 
+// FireworkGlitterDestroy
 static void decomp_00314E60(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -192,6 +198,7 @@ static void decomp_00314E60(void) {
 }
 DECOMP_PORT(00314E60, 0)
 
+// FireworkSpinnersInit
 static void decomp_00314E78(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -243,6 +250,7 @@ static void decomp_00314E78(void) {
 }
 DECOMP_PORT(00314E78, 0)
 
+// FireworkSpinnersDestroy
 static void decomp_00315038(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -256,6 +264,7 @@ static void decomp_00315038(void) {
 }
 DECOMP_PORT(00315038, 0)
 
+// FireworkSpinnersStep
 static void decomp_00315090(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -340,6 +349,7 @@ static void decomp_00315090(void) {
 }
 DECOMP_PORT(00315090, 0)
 
+// FireworkTrailsInit
 static void decomp_00315330(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -443,6 +453,7 @@ static void decomp_00315330(void) {
 }
 DECOMP_PORT(00315330, 0)
 
+// FireworkTrailsDestroy
 static void decomp_00315620(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -469,6 +480,7 @@ static void decomp_00315620(void) {
 }
 DECOMP_PORT(00315620, 0)
 
+// FireworkTrailsStep
 static void decomp_003156B8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -546,6 +558,7 @@ static void decomp_003156B8(void) {
 }
 DECOMP_PORT(003156B8, 0)
 
+// FireworkTrailsDraw
 static void decomp_00315938(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -567,6 +580,7 @@ static void decomp_00315938(void) {
 }
 DECOMP_PORT(00315938, 0)
 
+// FireworkTrailsStepHead
 static void decomp_003159E0(void) {
     Frame frame(0x20);
     int32_t v64 = result();
@@ -701,6 +715,7 @@ L315BCC:
 }
 DECOMP_PORT(003159E0, 0)
 
+// FireworkTrailsDrawOne
 static void decomp_00315BE8(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -1068,12 +1083,14 @@ L31614C:
 }
 DECOMP_PORT(00315BE8, kDiffNoResult)
 
+// FireworksNothing
 static void decomp_00316508(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00316508, kDiffNoResult)
 
+// FireworkShapeInit
 static void decomp_00316510(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1171,6 +1188,7 @@ static void decomp_00316510(void) {
 }
 DECOMP_PORT(00316510, 0)
 
+// FireworkShapeDestroy
 static void decomp_00316808(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1179,6 +1197,7 @@ static void decomp_00316808(void) {
 }
 DECOMP_PORT(00316808, 0)
 
+// FireworkShapeEmit
 static void decomp_00316820(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1191,6 +1210,7 @@ static void decomp_00316820(void) {
 }
 DECOMP_PORT(00316820, 0)
 
+// FireworkShapeMakeSphere
 static void decomp_00316868(void) {
     Frame frame(0xD0);
     int32_t v98 = result();
@@ -1237,6 +1257,7 @@ static void decomp_00316868(void) {
 }
 DECOMP_PORT(00316868, 0)
 
+// FireworkShapeBurst
 static void decomp_00316A50(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1302,6 +1323,7 @@ static void decomp_00316A50(void) {
 }
 DECOMP_PORT(00316A50, 0)
 
+// FireworkFlashDestroy
 static void decomp_00316C78(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1316,6 +1338,7 @@ static void decomp_00316C78(void) {
 }
 DECOMP_PORT(00316C78, 0)
 
+// FireworkLauncherDestroy
 static void decomp_00316CD8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1328,12 +1351,14 @@ static void decomp_00316CD8(void) {
 }
 DECOMP_PORT(00316CD8, 0)
 
+// FireworkLauncherDraw
 static void decomp_00316D38(void) {
     const int32_t self = arg(0);
     return tail(f_00303160, i32(self + 4));
 }
 DECOMP_PORT(00316D38, 0)
 
+// FireworkSpewerDestroy
 static void decomp_00316D40(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1350,6 +1375,7 @@ static void decomp_00316D40(void) {
 }
 DECOMP_PORT(00316D40, kDiffNoResult)
 
+// FireworkSpewerFind
 static void decomp_00316DA8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1428,6 +1454,7 @@ L316F94:
 }
 DECOMP_PORT(00316DA8, 0)
 
+// FireworkSystemDestroy
 static void decomp_00316FC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1444,6 +1471,7 @@ static void decomp_00316FC8(void) {
 }
 DECOMP_PORT(00316FC8, kDiffNoResult)
 
+// FireworkSystemFind
 static void decomp_00317030(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1522,6 +1550,7 @@ L31721C:
 }
 DECOMP_PORT(00317030, 0)
 
+// FireworkSystemRead
 static void decomp_00317250(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -1636,6 +1665,7 @@ L31756C:
 }
 DECOMP_PORT(00317250, kDiffNoResult)
 
+// FireworkReadParticle
 static void decomp_003175A0(void) {
     Frame frame(0x90);
     const int32_t b = arg(1);
@@ -1692,6 +1722,7 @@ static void decomp_003175A0(void) {
 }
 DECOMP_PORT(003175A0, kDiffNoResult)
 
+// FireworkReadShape
 static void decomp_00317780(void) {
     Frame frame(0x50);
     const int32_t b = arg(1);
@@ -1727,6 +1758,7 @@ static void decomp_00317780(void) {
 }
 DECOMP_PORT(00317780, kDiffNoResult)
 
+// FireworkSystemMake
 static void decomp_00317898(void) {
     Frame frame(0xD0);
     const int32_t b = arg(1);
@@ -1927,6 +1959,7 @@ L317D40:
 }
 DECOMP_PORT(00317898, 0)
 
+// FireworkListDestroy
 static void decomp_00317DA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1944,6 +1977,7 @@ static void decomp_00317DA0(void) {
 }
 DECOMP_PORT(00317DA0, kDiffNoResult)
 
+// FireworkListFind
 static void decomp_00317E08(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2022,6 +2056,7 @@ L317FF0:
 }
 DECOMP_PORT(00317E08, 0)
 
+// FireworkListRead
 static void decomp_00318028(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2063,6 +2098,7 @@ static void decomp_00318028(void) {
 }
 DECOMP_PORT(00318028, kDiffNoResult)
 
+// FireworkListReadNode
 static void decomp_00318200(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2095,6 +2131,7 @@ static void decomp_00318200(void) {
 }
 DECOMP_PORT(00318200, kDiffNoResult)
 
+// FireworkEffectDestroy
 static void decomp_003183A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2107,6 +2144,7 @@ static void decomp_003183A0(void) {
 }
 DECOMP_PORT(003183A0, kDiffNoResult)
 
+// FireworkEffectFind
 static void decomp_003183C8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2185,6 +2223,7 @@ L3185B0:
 }
 DECOMP_PORT(003183C8, 0)
 
+// FireworkEffectRead
 static void decomp_003185E8(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2231,6 +2270,7 @@ static void decomp_003185E8(void) {
 }
 DECOMP_PORT(003185E8, kDiffNoResult)
 
+// FireworkEffectReadList
 static void decomp_003187C8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -2267,6 +2307,7 @@ static void decomp_003187C8(void) {
 }
 DECOMP_PORT(003187C8, kDiffNoResult)
 
+// FireworkObjectDestroy
 static void decomp_00318960(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2276,6 +2317,7 @@ static void decomp_00318960(void) {
 }
 DECOMP_PORT(00318960, kDiffNoResult)
 
+// FireworkSourceRead
 static void decomp_00318980(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -2338,6 +2380,7 @@ static void decomp_00318980(void) {
 }
 DECOMP_PORT(00318980, 0)
 
+// FireworkSourceIsWanted
 static void decomp_00318BE0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2375,6 +2418,7 @@ L318CD8:
 }
 DECOMP_PORT(00318BE0, 0)
 
+// FireworkSourceCheckStart
 static void decomp_00318D00(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2418,6 +2462,7 @@ L318D94:
 }
 DECOMP_PORT(00318D00, kDiffNoResult)
 
+// FireworkSourceRun
 static void decomp_00318E18(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -2505,6 +2550,7 @@ L318F40:
 }
 DECOMP_PORT(00318E18, 0)
 
+// FireworkSourceRunNow
 static void decomp_00319018(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2515,6 +2561,7 @@ static void decomp_00319018(void) {
 }
 DECOMP_PORT(00319018, 0)
 
+// FireworkSourceShow
 static void decomp_00319068(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -2553,6 +2600,7 @@ static void decomp_00319068(void) {
 }
 DECOMP_PORT(00319068, 0)
 
+// FireworksCommand
 static void decomp_003191A8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2573,18 +2621,21 @@ static void decomp_003191A8(void) {
 }
 DECOMP_PORT(003191A8, 0)
 
+// FireworksStaticInit
 static void decomp_00319260(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x319274, 0x4AEFA0));
 }
 DECOMP_PORT(00319260, 0)
 
+// FireworksNothing2
 static void decomp_00319280(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00319280, kDiffNoResult)
 
+// FireworkSourceArm
 static void decomp_00319288(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -2593,6 +2644,7 @@ static void decomp_00319288(void) {
 }
 DECOMP_PORT(00319288, 0)
 
+// FireworkSourceStop
 static void decomp_00319290(void) {
     const int32_t self = arg(0);
     i16(self + 0x30) = 3;
@@ -2600,6 +2652,7 @@ static void decomp_00319290(void) {
 }
 DECOMP_PORT(00319290, kDiffNoResult)
 
+// FireworkSourceStart
 static void decomp_003192A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2618,6 +2671,7 @@ static void decomp_003192A0(void) {
 }
 DECOMP_PORT(003192A0, kDiffFloatRet | kDiffNoResult)
 
+// FireworkSourceUpdate
 static void decomp_00319308(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2636,6 +2690,7 @@ static void decomp_00319308(void) {
 }
 DECOMP_PORT(00319308, kDiffNoResult)
 
+// FireworkSourceReset
 static void decomp_00319388(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -2646,6 +2701,7 @@ static void decomp_00319388(void) {
 }
 DECOMP_PORT(00319388, kDiffNoResult)
 
+// FireworkSourceTriggered
 static void decomp_00319398(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2666,6 +2722,7 @@ static void decomp_00319398(void) {
 }
 DECOMP_PORT(00319398, 0)
 
+// FireworkSourcesUpdate
 static void decomp_003193F0(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -2684,6 +2741,7 @@ static void decomp_003193F0(void) {
 }
 DECOMP_PORT(003193F0, kDiffNoResult)
 
+// FireworkSourcesReset
 static void decomp_00319470(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC108);
@@ -2701,6 +2759,7 @@ static void decomp_00319470(void) {
 }
 DECOMP_PORT(00319470, kDiffNoResult)
 
+// FireworkSourcesFree
 static void decomp_003194E0(void) {
     Frame frame(0x40);
     int32_t v25 = result();
@@ -2732,6 +2791,7 @@ static void decomp_003194E0(void) {
 }
 DECOMP_PORT(003194E0, kDiffNoResult)
 
+// FireworkSourcesInit
 static void decomp_00319578(void) {
     Frame frame(0x90);
     int32_t v12 = 0xF;
@@ -2769,6 +2829,7 @@ static void decomp_00319578(void) {
 }
 DECOMP_PORT(00319578, kDiffNoResult)
 
+// FireworkSourceInit
 static void decomp_003196D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2778,6 +2839,7 @@ static void decomp_003196D8(void) {
 }
 DECOMP_PORT(003196D8, 0)
 
+// FireworkReadSpewer
 static void decomp_00319710(void) {
     Frame frame(0x30);
     const int32_t b = arg(1);
@@ -2810,6 +2872,7 @@ static void decomp_00319710(void) {
 }
 DECOMP_PORT(00319710, kDiffNoResult)
 
+// FireworkEffectByName
 static void decomp_00319808(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2832,6 +2895,7 @@ static void decomp_00319808(void) {
 }
 DECOMP_PORT(00319808, 0)
 
+// FireworkEffectsFree
 static void decomp_003198A0(void) {
     Frame frame(0x40);
     int32_t v25 = result();
@@ -2863,6 +2927,7 @@ static void decomp_003198A0(void) {
 }
 DECOMP_PORT(003198A0, kDiffNoResult)
 
+// FireworkEffectsInit
 static void decomp_00319938(void) {
     Frame frame(0x90);
     int32_t v12 = 7;
@@ -2904,6 +2969,7 @@ static void decomp_00319938(void) {
 }
 DECOMP_PORT(00319938, kDiffNoResult)
 
+// FireworkEffectRun
 static void decomp_00319AA0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -2971,6 +3037,7 @@ L319BB8:
 }
 DECOMP_PORT(00319AA0, 0)
 
+// FireworkEffectInit
 static void decomp_00319BF8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2983,6 +3050,7 @@ static void decomp_00319BF8(void) {
 }
 DECOMP_PORT(00319BF8, 0)
 
+// FireworkNodesFree
 static void decomp_00319C48(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -3012,6 +3080,7 @@ static void decomp_00319C48(void) {
 }
 DECOMP_PORT(00319C48, kDiffNoResult)
 
+// FireworkListByName
 static void decomp_00319CD0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -3034,6 +3103,7 @@ static void decomp_00319CD0(void) {
 }
 DECOMP_PORT(00319CD0, 0)
 
+// FireworkListsFree
 static void decomp_00319D68(void) {
     Frame frame(0x40);
     int32_t v25 = result();
@@ -3065,6 +3135,7 @@ static void decomp_00319D68(void) {
 }
 DECOMP_PORT(00319D68, kDiffNoResult)
 
+// FireworkListsInit
 static void decomp_00319E00(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E7D0, 0x319E1C, 0xB0, 0x422BE0 /* "fwList tab" */);
@@ -3092,6 +3163,7 @@ static void decomp_00319E00(void) {
 }
 DECOMP_PORT(00319E00, kDiffNoResult)
 
+// FireworkListInit
 static void decomp_00319E90(void) {
     const int32_t self = arg(0);
     i8(self) = 0;
@@ -3100,6 +3172,7 @@ static void decomp_00319E90(void) {
 }
 DECOMP_PORT(00319E90, 0)
 
+// FireworkReadFlipbook
 static void decomp_00319EA0(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -3115,6 +3188,7 @@ static void decomp_00319EA0(void) {
 }
 DECOMP_PORT(00319EA0, kDiffNoResult)
 
+// FireworkReadTrail
 static void decomp_00319F20(void) {
     Frame frame(0x50);
     const int32_t b = arg(1);
@@ -3151,6 +3225,7 @@ static void decomp_00319F20(void) {
 }
 DECOMP_PORT(00319F20, kDiffNoResult)
 
+// FireworkReadTrailSpewer
 static void decomp_0031A080(void) {
     Frame frame(0x40);
     const int32_t b = arg(1);
@@ -3166,6 +3241,7 @@ static void decomp_0031A080(void) {
 }
 DECOMP_PORT(0031A080, kDiffNoResult)
 
+// FireworkSystemsUpdate2
 static void decomp_0031A100(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC0E4);
@@ -3185,6 +3261,7 @@ static void decomp_0031A100(void) {
 }
 DECOMP_PORT(0031A100, kDiffNoResult)
 
+// FireworkSystemsUpdate
 static void decomp_0031A178(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC0E4);
@@ -3204,6 +3281,7 @@ static void decomp_0031A178(void) {
 }
 DECOMP_PORT(0031A178, kDiffNoResult)
 
+// FireworkSystemsReset
 static void decomp_0031A1F0(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC0E4);
@@ -3223,6 +3301,7 @@ static void decomp_0031A1F0(void) {
 }
 DECOMP_PORT(0031A1F0, kDiffNoResult)
 
+// FireworkSystemByName
 static void decomp_0031A268(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -3247,6 +3326,7 @@ static void decomp_0031A268(void) {
 }
 DECOMP_PORT(0031A268, 0)
 
+// FireworkSystemsFree
 static void decomp_0031A300(void) {
     Frame frame(0x40);
     int32_t v25 = result();
@@ -3278,6 +3358,7 @@ static void decomp_0031A300(void) {
 }
 DECOMP_PORT(0031A300, kDiffNoResult)
 
+// FireworkSystemsInit
 static void decomp_0031A398(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E7D0, 0x31A3B4, 0xB0, 0x4227A8 /* "fwSystem tab" */);
@@ -3305,6 +3386,7 @@ static void decomp_0031A398(void) {
 }
 DECOMP_PORT(0031A398, kDiffNoResult)
 
+// FireworkSystemInit
 static void decomp_0031A428(void) {
     const int32_t self = arg(0);
     i8(self) = 0;
@@ -3313,6 +3395,7 @@ static void decomp_0031A428(void) {
 }
 DECOMP_PORT(0031A428, 0)
 
+// FireworkSpewerRead
 static void decomp_0031A438(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -3331,6 +3414,7 @@ static void decomp_0031A438(void) {
 }
 DECOMP_PORT(0031A438, kDiffNoResult)
 
+// FireworkSpewersDraw
 static void decomp_0031A4F0(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC0D8);
@@ -3349,6 +3433,7 @@ static void decomp_0031A4F0(void) {
 }
 DECOMP_PORT(0031A4F0, kDiffNoResult)
 
+// FireworkSpewersUpdate
 static void decomp_0031A560(void) {
     Frame frame(0x50);
     int32_t i = 0;
@@ -3369,6 +3454,7 @@ static void decomp_0031A560(void) {
 }
 DECOMP_PORT(0031A560, kDiffNoResult)
 
+// FireworkSpewersReset
 static void decomp_0031A5E8(void) {
     Frame frame(0x40);
     int32_t v5 = i32(0x3DC0D8);
@@ -3388,6 +3474,7 @@ static void decomp_0031A5E8(void) {
 }
 DECOMP_PORT(0031A5E8, kDiffNoResult)
 
+// FireworkSpewerByName
 static void decomp_0031A660(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -3412,6 +3499,7 @@ static void decomp_0031A660(void) {
 }
 DECOMP_PORT(0031A660, 0)
 
+// FireworkSpewersFree
 static void decomp_0031A6F8(void) {
     Frame frame(0x40);
     int32_t v25 = result();
@@ -3443,6 +3531,7 @@ static void decomp_0031A6F8(void) {
 }
 DECOMP_PORT(0031A6F8, kDiffNoResult)
 
+// FireworkSpewersInit
 static void decomp_0031A790(void) {
     Frame frame(0x20);
     int32_t v7 = call(f_0012E7D0, 0x31A7AC, 0x60, 0x422760 /* "fwSpewer tab" */);
@@ -3462,6 +3551,7 @@ static void decomp_0031A790(void) {
 }
 DECOMP_PORT(0031A790, kDiffNoResult)
 
+// FireworkSpewerInit
 static void decomp_0031A800(void) {
     const int32_t self = arg(0);
     i8(self) = 0;
@@ -3470,6 +3560,7 @@ static void decomp_0031A800(void) {
 }
 DECOMP_PORT(0031A800, 0)
 
+// FireworkLauncherEmit
 static void decomp_0031A810(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3479,6 +3570,7 @@ static void decomp_0031A810(void) {
 }
 DECOMP_PORT(0031A810, 0)
 
+// FireworkLauncherStep
 static void decomp_0031A850(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3488,6 +3580,7 @@ static void decomp_0031A850(void) {
 }
 DECOMP_PORT(0031A850, 0)
 
+// FireworkLauncherClear
 static void decomp_0031A898(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3496,6 +3589,7 @@ static void decomp_0031A898(void) {
 }
 DECOMP_PORT(0031A898, 0)
 
+// FireworkLauncherInit
 static void decomp_0031A8C0(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -3540,6 +3634,7 @@ static void decomp_0031A8C0(void) {
 }
 DECOMP_PORT(0031A8C0, 0)
 
+// FireworkFlashEmit
 static void decomp_0031A9D8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3561,6 +3656,7 @@ static void decomp_0031A9D8(void) {
 }
 DECOMP_PORT(0031A9D8, 0)
 
+// FireworkFlashDraw
 static void decomp_0031AA48(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -3594,6 +3690,7 @@ static void decomp_0031AA48(void) {
 }
 DECOMP_PORT(0031AA48, 0)
 
+// FireworkFlashClear
 static void decomp_0031AB10(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -3602,6 +3699,7 @@ static void decomp_0031AB10(void) {
 }
 DECOMP_PORT(0031AB10, 0)
 
+// FireworkFlashInit
 static void decomp_0031AB18(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3639,6 +3737,7 @@ L31ABC8:
 }
 DECOMP_PORT(0031AB18, 0)
 
+// FireworkTrailsDrawFading
 static void decomp_0031ABE0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3664,6 +3763,7 @@ static void decomp_0031ABE0(void) {
 }
 DECOMP_PORT(0031ABE0, kDiffNoResult)
 
+// FireworkTrailsDrawLive
 static void decomp_0031AC68(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3685,6 +3785,7 @@ static void decomp_0031AC68(void) {
 }
 DECOMP_PORT(0031AC68, kDiffNoResult)
 
+// FireworkTrailCorners
 static void decomp_0031ACF0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -3722,6 +3823,7 @@ static void decomp_0031ACF0(void) {
 }
 DECOMP_PORT(0031ACF0, 0)
 
+// FireworkTrailsAddPoints
 static void decomp_0031ADF8(void) {
     int32_t v30 = result();
     const int32_t self = arg(0);
@@ -3798,6 +3900,7 @@ static void decomp_0031ADF8(void) {
 }
 DECOMP_PORT(0031ADF8, kDiffNoResult)
 
+// FireworkTrailsCutOld
 static void decomp_0031AF10(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -3841,6 +3944,7 @@ static void decomp_0031AF10(void) {
 }
 DECOMP_PORT(0031AF10, 0)
 
+// FireworkTrailsKeepEnd
 static void decomp_0031AFD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3878,6 +3982,7 @@ static void decomp_0031AFD0(void) {
 }
 DECOMP_PORT(0031AFD0, kDiffNoResult)
 
+// FireworkTrailsFreeChain
 static void decomp_0031B078(void) {
     int32_t v2 = result();
     const int32_t self = arg(0);
@@ -3896,6 +4001,7 @@ static void decomp_0031B078(void) {
 }
 DECOMP_PORT(0031B078, 0)
 
+// FireworkTrailsFreePoint
 static void decomp_0031B0A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3906,6 +4012,7 @@ static void decomp_0031B0A8(void) {
 }
 DECOMP_PORT(0031B0A8, 0)
 
+// FireworkTrailsNewPoint
 static void decomp_0031B0B8(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self + 0x64);
@@ -3918,6 +4025,7 @@ static void decomp_0031B0B8(void) {
 }
 DECOMP_PORT(0031B0B8, 0)
 
+// FireworkTrailsEmit
 static void decomp_0031B0D8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -3955,6 +4063,7 @@ static void decomp_0031B0D8(void) {
 }
 DECOMP_PORT(0031B0D8, 0)
 
+// FireworkTrailsClear
 static void decomp_0031B1D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4047,6 +4156,7 @@ L31B288:
 }
 DECOMP_PORT(0031B1D8, 0)
 
+// FireworkSpinnersEmit
 static void decomp_0031B330(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -4072,6 +4182,7 @@ static void decomp_0031B330(void) {
 }
 DECOMP_PORT(0031B330, 0)
 
+// FireworkGlitterEmit
 static void decomp_0031B3E0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -4096,6 +4207,7 @@ static void decomp_0031B3E0(void) {
 }
 DECOMP_PORT(0031B3E0, 0)
 
+// FireworkGlitterInit
 static void decomp_0031B478(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4130,6 +4242,7 @@ static void decomp_0031B478(void) {
 }
 DECOMP_PORT(0031B478, 0)
 
+// FireworkNodeFire
 static void decomp_0031B5A8(void) {
     Frame frame(0x10);
     int32_t v13 = result();
@@ -4146,6 +4259,7 @@ static void decomp_0031B5A8(void) {
 }
 DECOMP_PORT(0031B5A8, kDiffNoResult)
 
+// FireworkSparksStepOne
 static void decomp_0031B5F0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4193,6 +4307,7 @@ static void decomp_0031B5F0(void) {
 }
 DECOMP_PORT(0031B5F0, 0)
 
+// FireworkSparksEmit
 static void decomp_0031B708(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -4217,6 +4332,7 @@ static void decomp_0031B708(void) {
 }
 DECOMP_PORT(0031B708, 0)
 
+// FireworkSparksStep
 static void decomp_0031B7A0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -4251,6 +4367,7 @@ static void decomp_0031B7A0(void) {
 }
 DECOMP_PORT(0031B7A0, 0)
 
+// FireworkSparksClear
 static void decomp_0031B890(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -4259,6 +4376,7 @@ static void decomp_0031B890(void) {
 }
 DECOMP_PORT(0031B890, 0)
 
+// FireworkSparksInit
 static void decomp_0031B898(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4311,6 +4429,7 @@ L31B9C8:
 }
 DECOMP_PORT(0031B898, 0)
 
+// FireworkNodePoolEnd
 static void decomp_0031B9E0(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
@@ -4322,6 +4441,7 @@ static void decomp_0031B9E0(void) {
 }
 DECOMP_PORT(0031B9E0, 0)
 
+// FireworkNodeDelete
 static void decomp_0031BA28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4341,6 +4461,7 @@ static void decomp_0031BA28(void) {
 }
 DECOMP_PORT(0031BA28, 0)
 
+// FireworkNodeNew2
 static void decomp_0031BA88(void) {
     Frame frame(0x40);
     if (i32(0x3DC124) == 0) {
@@ -4354,6 +4475,7 @@ static void decomp_0031BA88(void) {
 }
 DECOMP_PORT(0031BA88, 0)
 
+// FireworksUpdate
 static void decomp_0031BB18(void) {
     Frame frame(0x10);
     int32_t v11;
@@ -4371,12 +4493,14 @@ static void decomp_0031BB18(void) {
 }
 DECOMP_PORT(0031BB18, kDiffNoResult)
 
+// FireworksNothing3
 static void decomp_0031BB90(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BB90, kDiffNoResult)
 
+// FireworksEnd
 static void decomp_0031BB98(void) {
     Frame frame(0x20);
     call(f_0031BCC8, 0x31BBAC);
@@ -4399,6 +4523,7 @@ static void decomp_0031BB98(void) {
 }
 DECOMP_PORT(0031BB98, kDiffNoResult)
 
+// FireworksBegin
 static void decomp_0031BC18(void) {
     Frame frame(0x10);
     call(f_0031BCD8, 0x31BC28);
@@ -4408,36 +4533,42 @@ static void decomp_0031BC18(void) {
 }
 DECOMP_PORT(0031BC18, kDiffNoResult)
 
+// FireworkFlashStep
 static void decomp_0031BC48(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BC48, 0)
 
+// FireworkShapeDraw
 static void decomp_0031BC50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BC50, 0)
 
+// FireworkShapeStep
 static void decomp_0031BC58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BC58, 0)
 
+// FireworkShapeClear
 static void decomp_0031BC60(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BC60, 0)
 
+// FireworkGlitterDraw
 static void decomp_0031BC68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BC68, 0)
 
+// FireworkPartDestroy
 static void decomp_0031BC70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4447,6 +4578,7 @@ static void decomp_0031BC70(void) {
 }
 DECOMP_PORT(0031BC70, 0)
 
+// FireworksPrint
 static void decomp_0031BC98(void) {
     Frame frame(0x80);
     const uint64_t b = arg_pair(1);
@@ -4468,24 +4600,28 @@ static void decomp_0031BC98(void) {
 }
 DECOMP_PORT(0031BC98, 0)
 
+// FireworksUpdateNothing
 static void decomp_0031BCC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BCC0, kDiffNoResult)
 
+// FireworksEndNothing
 static void decomp_0031BCC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BCC8, kDiffNoResult)
 
+// FireworksBeginNothing
 static void decomp_0031BCD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0031BCD0, kDiffNoResult)
 
+// FireworksReadSources
 static void decomp_0031BCD8(void) {
     Frame frame(0x50);
     int32_t v2 = 0x3E0000;
@@ -4510,6 +4646,7 @@ static void decomp_0031BCD8(void) {
 }
 DECOMP_PORT(0031BCD8, kDiffNoResult)
 
+// GlassSpewNearCamera
 static void decomp_0031BD88(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -4556,6 +4693,7 @@ static void decomp_0031BD88(void) {
 }
 DECOMP_PORT(0031BD88, kDiffFloatRet | kDiffNoResult)
 
+// GlassPlaceOnCar
 static void decomp_0031BFA0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);

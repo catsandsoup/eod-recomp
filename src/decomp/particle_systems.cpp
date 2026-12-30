@@ -27,6 +27,7 @@ void f_00363F48(void), f_00363FB0(void), f_003A3CC8(void), f_003A5FD0(void), f_0
 
 using namespace decomp_lang;
 
+// GenericParticleRelease
 static void decomp_002EFFD8(void) {
     const int32_t self = arg(0);
     int32_t v8;
@@ -48,16 +49,19 @@ static void decomp_002EFFD8(void) {
 }
 DECOMP_PORT(002EFFD8, kDiffNoResult)
 
+// WeatherParticlesFreeJump
 static void decomp_002F0040(void) {
     return tail(f_00303080);
 }
 DECOMP_PORT(002F0040, kDiffNoResult)
 
+// GenericParticlesFreeJump
 static void decomp_002F0048(void) {
     return tail(f_00302F20);
 }
 DECOMP_PORT(002F0048, kDiffNoResult)
 
+// ParticlesUpdate
 static void decomp_002F0050(void) {
     Frame frame(0x10);
     i32(0x3D94D0) = i32(0x3D94D0) + 1;
@@ -66,6 +70,7 @@ static void decomp_002F0050(void) {
 }
 DECOMP_PORT(002F0050, kDiffNoResult)
 
+// ParticlesDraw
 static void decomp_002F0078(void) {
     Frame frame(0x10);
     call(f_002F0F18, 0x2F0088);
@@ -73,6 +78,7 @@ static void decomp_002F0078(void) {
 }
 DECOMP_PORT(002F0078, kDiffNoResult)
 
+// ParticlesReset
 static void decomp_002F0098(void) {
     Frame frame(0x10);
     call(f_00302E20, 0x2F00A8);
@@ -80,6 +86,7 @@ static void decomp_002F0098(void) {
 }
 DECOMP_PORT(002F0098, kDiffNoResult)
 
+// ParticleQueueRun
 static void decomp_002F00B8(void) {
     Frame frame(0x60);
     int32_t v31;
@@ -126,6 +133,7 @@ static void decomp_002F00B8(void) {
 }
 DECOMP_PORT(002F00B8, kDiffNoResult)
 
+// FadingSpew
 static void decomp_002F01B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -138,6 +146,7 @@ static void decomp_002F01B8(void) {
 }
 DECOMP_PORT(002F01B8, 0)
 
+// RotatingSpew
 static void decomp_002F01D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -149,6 +158,7 @@ static void decomp_002F01D0(void) {
 }
 DECOMP_PORT(002F01D0, 0)
 
+// ParticleSettingsRead
 static void decomp_002F01F8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -265,6 +275,7 @@ static void decomp_002F01F8(void) {
 }
 DECOMP_PORT(002F01F8, kDiffNoResult)
 
+// ParticleSystemMake
 static void decomp_002F06C0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -328,6 +339,7 @@ static void decomp_002F06C0(void) {
 }
 DECOMP_PORT(002F06C0, 0)
 
+// ParticleSettingsPrint
 static void decomp_002F0900(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -370,6 +382,7 @@ static void decomp_002F0900(void) {
 }
 DECOMP_PORT(002F0900, 0)
 
+// ParticlesMakeStandard
 static void decomp_002F0B50(void) {
     Frame frame(0x100);
     call(f_003A5FD0, 0x2F0B94, frame.sp, 0, 0x80);
@@ -404,6 +417,7 @@ static void decomp_002F0B50(void) {
 }
 DECOMP_PORT(002F0B50, kDiffNoResult)
 
+// ParticleQueueStandard
 static void decomp_002F0CF8(void) {
     Frame frame(0x50);
     int32_t v6 = i32(0x3D94E0);
@@ -424,6 +438,7 @@ static void decomp_002F0CF8(void) {
 }
 DECOMP_PORT(002F0CF8, kDiffNoResult)
 
+// GenericParticleRead
 static void decomp_002F0DA0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -462,6 +477,7 @@ static void decomp_002F0DA0(void) {
 }
 DECOMP_PORT(002F0DA0, 0)
 
+// GenericParticlesQueue
 static void decomp_002F0F18(void) {
     Frame frame(0x70);
     int32_t i = 0;
@@ -484,6 +500,7 @@ static void decomp_002F0F18(void) {
 }
 DECOMP_PORT(002F0F18, kDiffNoResult)
 
+// FadingDraw
 static void decomp_002F0FD0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -510,6 +527,7 @@ static void decomp_002F0FD0(void) {
 }
 DECOMP_PORT(002F0FD0, 0)
 
+// SmokeStep
 static void decomp_002F1540(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -651,6 +669,7 @@ L2F181C:
 }
 DECOMP_PORT(002F1540, 0)
 
+// SmokeDrawPuffs
 static void decomp_002F1890(void) {
     Frame frame(0xC0);
     int32_t v132 = result();
@@ -750,6 +769,7 @@ L2F1AC8:
 }
 DECOMP_PORT(002F1890, 0)
 
+// AnimatedDraw
 static void decomp_002F1B40(void) {
     Frame frame(0x1D0);
     int32_t v226 = result();
@@ -932,6 +952,7 @@ L2F1FC0:
 }
 DECOMP_PORT(002F1B40, 0)
 
+// BlurredDraw
 static void decomp_002F2020(void) {
     Frame frame(0xC0);
     int32_t v110 = result();
@@ -993,6 +1014,7 @@ static void decomp_002F2020(void) {
 }
 DECOMP_PORT(002F2020, 0)
 
+// NonsquareDraw
 static void decomp_002F2268(void) {
     Frame frame(0xC0);
     int32_t v110 = result();
@@ -1054,6 +1076,7 @@ static void decomp_002F2268(void) {
 }
 DECOMP_PORT(002F2268, 0)
 
+// ColourDraw
 static void decomp_002F24B0(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -1172,6 +1195,7 @@ L2F27A8:
 }
 DECOMP_PORT(002F24B0, 0)
 
+// DustDraw
 static void decomp_002F27F8(void) {
     Frame frame(0xC0);
     int32_t v145 = result();
@@ -1285,6 +1309,7 @@ L2F2A68:
 }
 DECOMP_PORT(002F27F8, 0)
 
+// ColourBlurredDraw
 static void decomp_002F2AC8(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -1413,6 +1438,7 @@ L2F2DE4:
 }
 DECOMP_PORT(002F2AC8, 0)
 
+// GenericParticlesDestroy
 static void decomp_002F2E30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1428,6 +1454,7 @@ static void decomp_002F2E30(void) {
 }
 DECOMP_PORT(002F2E30, 0)
 
+// ParticleDebugMenuDestroy
 static void decomp_002F2EA8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1457,6 +1484,7 @@ static void decomp_002F2EA8(void) {
 }
 DECOMP_PORT(002F2EA8, 0)
 
+// ParticleDebugMenuLineAt
 static void decomp_002F2F50(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1492,6 +1520,7 @@ static void decomp_002F2F50(void) {
 }
 DECOMP_PORT(002F2F50, 0)
 
+// ParticleDebugMenuSetGenericEffect
 static void decomp_002F3050(void) {
     return tail(f_00331E48, 0x420870 /* "particle: SetGenericEffect called? (%d)" */, 0xB21);
 }

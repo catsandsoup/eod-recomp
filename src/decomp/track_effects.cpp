@@ -21,6 +21,7 @@ void f_0039BD68(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void);
 
 using namespace decomp_lang;
 
+// TrackEffectLoad
 static void decomp_00327968(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -64,6 +65,7 @@ L327AA8:
 }
 DECOMP_PORT(00327968, 0)
 
+// TrackEffectMake
 static void decomp_00327AD8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -95,6 +97,7 @@ static void decomp_00327AD8(void) {
 }
 DECOMP_PORT(00327AD8, 0)
 
+// TrackEffectRemove
 static void decomp_00327BB8(void) {
     const int32_t self = arg(0);
     int32_t i;
@@ -166,6 +169,7 @@ L327C6C:
 }
 DECOMP_PORT(00327BB8, kDiffNoResult)
 
+// TrackEffectNearestCamera
 static void decomp_00327CC0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -202,6 +206,7 @@ static void decomp_00327CC0(void) {
 }
 DECOMP_PORT(00327CC0, kDiffFloatRet)
 
+// ScrollingTrackEffectDestroy
 static void decomp_00327DB0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -212,6 +217,7 @@ static void decomp_00327DB0(void) {
 }
 DECOMP_PORT(00327DB0, 0)
 
+// ScrollingTrackEffectStep
 static void decomp_00327DF8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -300,6 +306,7 @@ static void decomp_00327DF8(void) {
 }
 DECOMP_PORT(00327DF8, 0)
 
+// ScrollingTrackEffectReadSystem
 static void decomp_003280F8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -334,6 +341,7 @@ static void decomp_003280F8(void) {
 }
 DECOMP_PORT(003280F8, kDiffNoResult)
 
+// LightBugsDestroy
 static void decomp_00328240(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -345,6 +353,7 @@ static void decomp_00328240(void) {
 }
 DECOMP_PORT(00328240, 0)
 
+// LightBugsStep
 static void decomp_00328290(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -400,6 +409,7 @@ static void decomp_00328290(void) {
 }
 DECOMP_PORT(00328290, 0)
 
+// LightBugsRestart
 static void decomp_00328450(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -512,21 +522,25 @@ L3286CC:
 }
 DECOMP_PORT(00328450, 0)
 
+// LightBugsEnable
 static void decomp_00328728(void) {
     return tail(f_00331DF0, 0x4239B8 /* "trackefx: Enable is not supported by this effect" */);
 }
 DECOMP_PORT(00328728, 0)
 
+// LightBugsSetPlace
 static void decomp_00328738(void) {
     return tail(f_00331DF0, 0x4239F0 /* "trackefx: SetFrame is not supported by this effect" */);
 }
 DECOMP_PORT(00328738, 0)
 
+// LightBugsLoadSettings
 static void decomp_00328748(void) {
     return tail(f_00331DF0, 0x423A28 /* "trackefx: light-bugs must be created using mkworld data" */);
 }
 DECOMP_PORT(00328748, 0)
 
+// LightBugsCreate
 static void decomp_00328758(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -598,6 +612,7 @@ static void decomp_00328758(void) {
 }
 DECOMP_PORT(00328758, 0)
 
+// LightBugsPlaceOne
 static void decomp_003289B0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -646,6 +661,7 @@ static void decomp_003289B0(void) {
 }
 DECOMP_PORT(003289B0, kDiffNoResult)
 
+// LightBugsStepOne
 static void decomp_00328B98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -683,6 +699,7 @@ static void decomp_00328B98(void) {
 }
 DECOMP_PORT(00328B98, 0)
 
+// SwingingTrackEffectDestroy
 static void decomp_00328CD0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -693,6 +710,7 @@ static void decomp_00328CD0(void) {
 }
 DECOMP_PORT(00328CD0, 0)
 
+// SwingingTrackEffectStep
 static void decomp_00328D18(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -753,6 +771,7 @@ static void decomp_00328D18(void) {
 }
 DECOMP_PORT(00328D18, kDiffFloatRet)
 
+// SwingingTrackEffectDraw
 static void decomp_00328ED0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -823,6 +842,7 @@ static void decomp_00328ED0(void) {
 }
 DECOMP_PORT(00328ED0, 0)
 
+// SwingingTrackEffectLoadSettings
 static void decomp_00329260(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -920,6 +940,7 @@ L3293C8:
 }
 DECOMP_PORT(00329260, 0)
 
+// SwingingTrackEffectCreate
 static void decomp_003294F0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -984,6 +1005,7 @@ static void decomp_003294F0(void) {
 }
 DECOMP_PORT(003294F0, 0)
 
+// SwingingTrackEffectReadModel
 static void decomp_00329728(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -997,6 +1019,7 @@ static void decomp_00329728(void) {
 }
 DECOMP_PORT(00329728, kDiffNoResult)
 
+// SwingingTrackEffectReadLimits
 static void decomp_003297A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1020,6 +1043,7 @@ static void decomp_003297A0(void) {
 }
 DECOMP_PORT(003297A0, kDiffNoResult)
 
+// CompositeTrackEffectDestroy
 static void decomp_00329880(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1047,6 +1071,7 @@ static void decomp_00329880(void) {
 }
 DECOMP_PORT(00329880, 0)
 
+// CompositeTrackEffectLoadSettings
 static void decomp_00329920(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1102,17 +1127,20 @@ L329A14:
 }
 DECOMP_PORT(00329920, 0)
 
+// CompositeTrackEffectCreate
 static void decomp_00329AC0(void) {
     return tail(f_00331DF0, 0x423B48 /* "trackefx: composite effects cannot be created manually" */);
 }
 DECOMP_PORT(00329AC0, 0)
 
+// TrackEffectsStaticInit
 static void decomp_00329AD0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x329AE4, 0x4AEFE0));
 }
 DECOMP_PORT(00329AD0, 0)
 
+// CompositeTrackEffectSetPlace
 static void decomp_00329AF0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1134,6 +1162,7 @@ static void decomp_00329AF0(void) {
 }
 DECOMP_PORT(00329AF0, 0)
 
+// CompositeTrackEffectDraw
 static void decomp_00329B70(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1154,6 +1183,7 @@ static void decomp_00329B70(void) {
 }
 DECOMP_PORT(00329B70, 0)
 
+// CompositeTrackEffectRestart
 static void decomp_00329BE0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1174,6 +1204,7 @@ static void decomp_00329BE0(void) {
 }
 DECOMP_PORT(00329BE0, 0)
 
+// CompositeTrackEffectStep
 static void decomp_00329C50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1195,6 +1226,7 @@ static void decomp_00329C50(void) {
 }
 DECOMP_PORT(00329C50, 0)
 
+// CompositeTrackEffectStop
 static void decomp_00329CD0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1215,6 +1247,7 @@ static void decomp_00329CD0(void) {
 }
 DECOMP_PORT(00329CD0, 0)
 
+// CompositeTrackEffectInit
 static void decomp_00329D40(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1226,6 +1259,7 @@ static void decomp_00329D40(void) {
 }
 DECOMP_PORT(00329D40, 0)
 
+// SwingingTrackEffectInit
 static void decomp_00329D88(void) {
     const int32_t self = arg(0);
     f32(self + 8) = 1.0f;
@@ -1259,6 +1293,7 @@ static void decomp_00329D88(void) {
 }
 DECOMP_PORT(00329D88, 0)
 
+// LightBugsReadDistances
 static void decomp_00329E20(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1279,6 +1314,7 @@ static void decomp_00329E20(void) {
 }
 DECOMP_PORT(00329E20, kDiffNoResult)
 
+// LightBugsDetail
 static void decomp_00329EE8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1301,6 +1337,7 @@ static void decomp_00329EE8(void) {
 }
 DECOMP_PORT(00329EE8, 0)
 
+// LightBugsScatter
 static void decomp_00329F58(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1347,6 +1384,7 @@ static void decomp_00329F58(void) {
 }
 DECOMP_PORT(00329F58, 0)
 
+// LightBugsStop
 static void decomp_0032A078(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -1355,6 +1393,7 @@ static void decomp_0032A078(void) {
 }
 DECOMP_PORT(0032A078, 0)
 
+// LightBugsInit
 static void decomp_0032A080(void) {
     const int32_t self = arg(0);
     i32(self) = 0x423BE0;
@@ -1376,6 +1415,7 @@ static void decomp_0032A080(void) {
 }
 DECOMP_PORT(0032A080, 0)
 
+// TrackEffectReadCommon
 static void decomp_0032A0E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1399,6 +1439,7 @@ static void decomp_0032A0E0(void) {
 }
 DECOMP_PORT(0032A0E0, kDiffNoResult)
 
+// ScrollingTrackEffectCreate
 static void decomp_0032A170(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1417,6 +1458,7 @@ static void decomp_0032A170(void) {
 }
 DECOMP_PORT(0032A170, 0)
 
+// ScrollingTrackEffectLoadSettings
 static void decomp_0032A1D8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1443,6 +1485,7 @@ static void decomp_0032A1D8(void) {
 }
 DECOMP_PORT(0032A1D8, 0)
 
+// ScrollingTrackEffectSetPlace
 static void decomp_0032A2A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1462,18 +1505,21 @@ static void decomp_0032A2A8(void) {
 }
 DECOMP_PORT(0032A2A8, 0)
 
+// ScrollingTrackEffectRestart
 static void decomp_0032A320(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A320, 0)
 
+// ScrollingTrackEffectStop
 static void decomp_0032A328(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A328, 0)
 
+// ScrollingTrackEffectInit
 static void decomp_0032A330(void) {
     const int32_t self = arg(0);
     f32(self + 0xC) = 1.0f;
@@ -1496,6 +1542,7 @@ static void decomp_0032A330(void) {
 }
 DECOMP_PORT(0032A330, 0)
 
+// TrackEffectKindOf
 static void decomp_0032A398(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1521,6 +1568,7 @@ static void decomp_0032A398(void) {
 }
 DECOMP_PORT(0032A398, 0)
 
+// TrackEffectAdd
 static void decomp_0032A428(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1535,6 +1583,7 @@ static void decomp_0032A428(void) {
 }
 DECOMP_PORT(0032A428, kDiffNoResult)
 
+// TrackEffectInit
 static void decomp_0032A498(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1543,6 +1592,7 @@ static void decomp_0032A498(void) {
 }
 DECOMP_PORT(0032A498, kDiffNoResult)
 
+// TrackEffectFree
 static void decomp_0032A4C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1552,6 +1602,7 @@ static void decomp_0032A4C8(void) {
 }
 DECOMP_PORT(0032A4C8, kDiffNoResult)
 
+// TrackEffectFreeAgain
 static void decomp_0032A508(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1561,6 +1612,7 @@ static void decomp_0032A508(void) {
 }
 DECOMP_PORT(0032A508, kDiffNoResult)
 
+// TrackEffectReadAll
 static void decomp_0032A548(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1588,6 +1640,7 @@ static void decomp_0032A548(void) {
 }
 DECOMP_PORT(0032A548, 0)
 
+// TrackEffectsDraw
 static void decomp_0032A640(void) {
     Frame frame(0x50);
     int32_t v2 = 1;
@@ -1609,6 +1662,7 @@ static void decomp_0032A640(void) {
 }
 DECOMP_PORT(0032A640, kDiffNoResult)
 
+// TrackEffectsUpdate
 static void decomp_0032A6D0(void) {
     Frame frame(0x60);
     int32_t v17;
@@ -1636,6 +1690,7 @@ static void decomp_0032A6D0(void) {
 }
 DECOMP_PORT(0032A6D0, kDiffNoResult)
 
+// TrackEffectsReset
 static void decomp_0032A798(void) {
     Frame frame(0x50);
     int32_t v2 = 1;
@@ -1657,12 +1712,14 @@ static void decomp_0032A798(void) {
 }
 DECOMP_PORT(0032A798, kDiffNoResult)
 
+// TrackEffectsNothing
 static void decomp_0032A828(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A828, kDiffNoResult)
 
+// TrackEffectsBegin
 static void decomp_0032A830(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x32A84C, 0x4AEFE8, 0, 0x60);
@@ -1671,6 +1728,7 @@ static void decomp_0032A830(void) {
 }
 DECOMP_PORT(0032A830, kDiffNoResult)
 
+// CompositeTrackEffectEnable
 static void decomp_0032A860(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1680,12 +1738,14 @@ static void decomp_0032A860(void) {
 }
 DECOMP_PORT(0032A860, 0)
 
+// CompositeTrackEffectIsEnabled
 static void decomp_0032A868(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x28));
 }
 DECOMP_PORT(0032A868, 0)
 
+// SwingingTrackEffectSetPlace
 static void decomp_0032A870(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1704,6 +1764,7 @@ static void decomp_0032A870(void) {
 }
 DECOMP_PORT(0032A870, 0)
 
+// SwingingTrackEffectEnable
 static void decomp_0032A8D8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1713,29 +1774,34 @@ static void decomp_0032A8D8(void) {
 }
 DECOMP_PORT(0032A8D8, 0)
 
+// SwingingTrackEffectIsEnabled
 static void decomp_0032A8E0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x6C));
 }
 DECOMP_PORT(0032A8E0, 0)
 
+// SwingingTrackEffectRestart
 static void decomp_0032A8E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A8E8, 0)
 
+// SwingingTrackEffectStop
 static void decomp_0032A8F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A8F0, 0)
 
+// LightBugsIsEnabled
 static void decomp_0032A8F8(void) {
     return ret(1);
 }
 DECOMP_PORT(0032A8F8, 0)
 
+// TrackEffectSetFlag
 static void decomp_0032A900(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1752,6 +1818,7 @@ static void decomp_0032A900(void) {
 }
 DECOMP_PORT(0032A900, 0)
 
+// TrackEffectHasFlag
 static void decomp_0032A928(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1759,6 +1826,7 @@ static void decomp_0032A928(void) {
 }
 DECOMP_PORT(0032A928, 0)
 
+// ScrollingTrackEffectEnable
 static void decomp_0032A938(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1768,18 +1836,21 @@ static void decomp_0032A938(void) {
 }
 DECOMP_PORT(0032A938, 0)
 
+// ScrollingTrackEffectIsEnabled
 static void decomp_0032A940(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x5C));
 }
 DECOMP_PORT(0032A940, 0)
 
+// TrackEffectDraw
 static void decomp_0032A948(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032A948, 0)
 
+// TrackEffectDestroy
 static void decomp_0032A950(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

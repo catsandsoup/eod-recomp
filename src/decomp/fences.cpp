@@ -13,6 +13,7 @@ void f_0034F8D0(void), f_00351320(void), f_00355290(void);
 
 using namespace decomp_lang;
 
+// FencesBegin
 static void decomp_0032BEC0(void) {
     Frame frame(0x20);
     int32_t v9 = call(f_0012E7D0, 0x32BEE4, 0x1500, 0x423FA0 /* "chainlink" */);
@@ -41,6 +42,7 @@ static void decomp_0032BEC0(void) {
 }
 DECOMP_PORT(0032BEC0, kDiffNoResult)
 
+// FencesDraw
 static void decomp_0032BF90(void) {
     Frame frame(0x210);
     int32_t v79;
@@ -104,6 +106,7 @@ static void decomp_0032BF90(void) {
 }
 DECOMP_PORT(0032BF90, kDiffNoResult)
 
+// FencesStaticInit
 static void decomp_0032C1A8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x32C1BC, 0x4AF168);
@@ -112,12 +115,14 @@ static void decomp_0032C1A8(void) {
 }
 DECOMP_PORT(0032C1A8, 0)
 
+// FencesNothing
 static void decomp_0032C1D8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0032C1D8, kDiffNoResult)
 
+// FencesEnd
 static void decomp_0032C1E0(void) {
     Frame frame(0x30);
     call(f_0021CAF8, 0x32C204, 0x32C240);
@@ -131,6 +136,7 @@ static void decomp_0032C1E0(void) {
 }
 DECOMP_PORT(0032C1E0, kDiffNoResult)
 
+// FenceOnBreak
 static void decomp_0032C240(void) {
     const int32_t self = arg(0);
     int32_t v4;

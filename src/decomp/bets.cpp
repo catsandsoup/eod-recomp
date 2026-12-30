@@ -18,6 +18,7 @@ void f_00381498(void), f_003818E8(void), f_00381CE8(void), f_00383A98(void), f_0
 
 using namespace decomp_lang;
 
+// UpgraderDriveScreen
 static void decomp_00380328(void) {
     Frame frame(0x120);
     call(f_00275420, 0x38034C, frame.sp, 0x3E5C20, 3, 2);
@@ -58,6 +59,7 @@ static void decomp_00380328(void) {
 }
 DECOMP_PORT(00380328, 0)
 
+// UpgraderPaintScreen
 static void decomp_00380490(void) {
     Frame frame(0x120);
     call(f_001D2DC8, 0x3804B4, 0x42E198 /* "paintshop" */, i32(0x3E5C34) == 0);
@@ -100,6 +102,7 @@ static void decomp_00380490(void) {
 }
 DECOMP_PORT(00380490, 0)
 
+// BetsStaticInit
 static void decomp_00380618(void) {
     Frame frame(0x10);
     call(f_00119290, 0x38062C, 0x4DDBB0);
@@ -113,6 +116,7 @@ static void decomp_00380618(void) {
 }
 DECOMP_PORT(00380618, 0)
 
+// UpgraderStep
 static void decomp_00380668(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x380678);
@@ -122,11 +126,13 @@ static void decomp_00380668(void) {
 }
 DECOMP_PORT(00380668, 0)
 
+// UpgraderKeepsCamera
 static void decomp_00380698(void) {
     return ret(i32(0x3E5C34));
 }
 DECOMP_PORT(00380698, 0)
 
+// StatNumberDrawPart
 static void decomp_003806A8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -161,6 +167,7 @@ static void decomp_003806A8(void) {
 }
 DECOMP_PORT(003806A8, kDiffFloatRet)
 
+// StatNumberStepUpgrade
 static void decomp_003807C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -193,6 +200,7 @@ static void decomp_003807C0(void) {
 }
 DECOMP_PORT(003807C0, 0)
 
+// StatNumberDestroy
 static void decomp_00380978(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -201,6 +209,7 @@ static void decomp_00380978(void) {
 }
 DECOMP_PORT(00380978, 0)
 
+// StatNumberDrawBox2
 static void decomp_00380990(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -221,6 +230,7 @@ static void decomp_00380990(void) {
 }
 DECOMP_PORT(00380990, kDiffFloatRet)
 
+// StatNumberStep2
 static void decomp_00380AA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -242,12 +252,14 @@ static void decomp_00380AA0(void) {
 }
 DECOMP_PORT(00380AA0, kDiffFloatRet)
 
+// StatNumberClear2
 static void decomp_00380BB8(void) {
     const int32_t self = arg(0);
     return tail(f_003A5FD0, self + 0x30, 0, 3);
 }
 DECOMP_PORT(00380BB8, 0)
 
+// BetsChoiceDestroy
 static void decomp_00380BC8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -255,105 +267,123 @@ static void decomp_00380BC8(void) {
 }
 DECOMP_PORT(00380BC8, 0)
 
+// BetsUnusedZero1
 static void decomp_00380BD0(void) {
     return ret(0);
 }
 DECOMP_PORT(00380BD0, 0)
 
+// BetsUnusedZero2
 static void decomp_00380BD8(void) {
     return ret(0);
 }
 DECOMP_PORT(00380BD8, 0)
 
+// BetsUnusedZero3
 static void decomp_00380BE0(void) {
     return ret(0);
 }
 DECOMP_PORT(00380BE0, 0)
 
+// BetsUnusedNothing1
 static void decomp_00380BE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380BE8, 0)
 
+// BetsUnusedNothing2
 static void decomp_00380BF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380BF0, 0)
 
+// BetsUnusedNothing3
 static void decomp_00380BF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380BF8, 0)
 
+// BetsUnusedNothing4
 static void decomp_00380C00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C00, 0)
 
+// BetsUnusedNothing5
 static void decomp_00380C08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C08, 0)
 
+// BetsUnusedNothing6
 static void decomp_00380C10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C10, 0)
 
+// BetsUnusedNothing7
 static void decomp_00380C18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C18, 0)
 
+// BetsUnusedNothing8
 static void decomp_00380C20(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C20, 0)
 
+// BetsUnusedNothing9
 static void decomp_00380C28(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C28, 0)
 
+// BetsUnusedNothing10
 static void decomp_00380C30(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C30, 0)
 
+// BetsUnusedNothing11
 static void decomp_00380C38(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C38, 0)
 
+// BetsUnusedRedraw1
 static void decomp_00380C40(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(00380C40, 0)
 
+// BetsUnusedNothing12
 static void decomp_00380C48(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C48, 0)
 
+// BetsUnusedNothing13
 static void decomp_00380C50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C50, 0)
 
+// PageInit28
 static void decomp_00380C58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -363,24 +393,28 @@ static void decomp_00380C58(void) {
 }
 DECOMP_PORT(00380C58, 0)
 
+// BetsUnusedNothing14
 static void decomp_00380C80(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C80, 0)
 
+// BetsUnusedNothing15
 static void decomp_00380C88(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C88, 0)
 
+// BetsUnusedNothing16
 static void decomp_00380C90(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00380C90, 0)
 
+// TUDualistMenuDo
 static void decomp_00380C98(void) {
     Frame frame(0x50);
     int32_t v16;
@@ -424,6 +458,7 @@ L380D60:
 }
 DECOMP_PORT(00380C98, 0)
 
+// MaltshopScreen
 static void decomp_00380D90(void) {
     Frame frame(0x4C0);
     int32_t v236;
@@ -613,6 +648,7 @@ static void decomp_00380D90(void) {
 }
 DECOMP_PORT(00380D90, 0)
 
+// MaltshopDriveScreen
 static void decomp_00381338(void) {
     Frame frame(0x120);
     call(f_00275420, 0x38135C, frame.sp, 0x3E5C48, 2, 1);
@@ -653,6 +689,7 @@ static void decomp_00381338(void) {
 }
 DECOMP_PORT(00381338, 0)
 
+// MaltshopAskBet
 static void decomp_00381498(void) {
     Frame frame(0x410);
     const int32_t self = arg(0);
@@ -787,6 +824,7 @@ static void decomp_00381498(void) {
 }
 DECOMP_PORT(00381498, 0)
 
+// MaltshopShowRival
 static void decomp_003818E8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -844,6 +882,7 @@ static void decomp_003818E8(void) {
 }
 DECOMP_PORT(003818E8, 0)
 
+// MaltshopFirstOpen
 static void decomp_00381B08(void) {
     Frame frame(0x90);
     int32_t v33;
@@ -881,6 +920,7 @@ static void decomp_00381B08(void) {
 }
 DECOMP_PORT(00381B08, 0)
 
+// MaltshopCheckMoney
 static void decomp_00381C18(void) {
     Frame frame(0x20);
     int32_t v6 = call(f_00213238, 0x381C34, i32(0x3E5C54));
@@ -893,6 +933,7 @@ static void decomp_00381C18(void) {
 }
 DECOMP_PORT(00381C18, 0)
 
+// BetsStaticInit2
 static void decomp_00381C80(void) {
     Frame frame(0x10);
     call(f_00119290, 0x381C94, 0x4DDBD0);
@@ -905,6 +946,7 @@ static void decomp_00381C80(void) {
 }
 DECOMP_PORT(00381C80, 0)
 
+// MaltshopStep
 static void decomp_00381CC0(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00271878, 0x381CD0);
@@ -913,6 +955,7 @@ static void decomp_00381CC0(void) {
 }
 DECOMP_PORT(00381CC0, 0)
 
+// MaltshopTitleAt
 static void decomp_00381CE8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -921,6 +964,7 @@ static void decomp_00381CE8(void) {
 }
 DECOMP_PORT(00381CE8, 0)
 
+// TextIconsDelete
 static void decomp_00381D08(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);

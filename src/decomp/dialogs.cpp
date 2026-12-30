@@ -18,6 +18,7 @@ void f_003A5FD0(void), f_003A7068(void), f_003A738C(void), f_003A74B8(void), f_0
 
 using namespace decomp_lang;
 
+// DialogOkWithFlag
 static void decomp_00271A28(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -58,6 +59,7 @@ static void decomp_00271A28(void) {
 }
 DECOMP_PORT(00271A28, 0)
 
+// DialogOkAndFlag
 static void decomp_00271CC0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -70,6 +72,7 @@ static void decomp_00271CC0(void) {
 }
 DECOMP_PORT(00271CC0, 0)
 
+// DialogOk
 static void decomp_00271D08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -80,6 +83,7 @@ static void decomp_00271D08(void) {
 }
 DECOMP_PORT(00271D08, 0)
 
+// DialogYesNo
 static void decomp_00271D50(void) {
     Frame frame(0x1A0);
     const int32_t self = arg(0);
@@ -122,6 +126,7 @@ static void decomp_00271D50(void) {
 }
 DECOMP_PORT(00271D50, 0)
 
+// DialogYesNoCancel
 static void decomp_00272090(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -150,6 +155,7 @@ static void decomp_00272090(void) {
 }
 DECOMP_PORT(00272090, 0)
 
+// DialogInputDone
 static void decomp_002722A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -159,6 +165,7 @@ static void decomp_002722A8(void) {
 }
 DECOMP_PORT(002722A8, 0)
 
+// DialogInput
 static void decomp_002722F8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -199,6 +206,7 @@ static void decomp_002722F8(void) {
 }
 DECOMP_PORT(002722F8, 0)
 
+// FileDialogFollowList
 static void decomp_00272548(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -219,6 +227,7 @@ static void decomp_00272548(void) {
 }
 DECOMP_PORT(00272548, 0)
 
+// FileDialogHasChoice
 static void decomp_00272618(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -233,6 +242,7 @@ static void decomp_00272618(void) {
 }
 DECOMP_PORT(00272618, 0)
 
+// FileExists
 static void decomp_00272668(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -249,6 +259,7 @@ static void decomp_00272668(void) {
 }
 DECOMP_PORT(00272668, 0)
 
+// DialogOpenFile
 static void decomp_002726E0(void) {
     Frame frame(0x550);
     const int32_t self = arg(0);
@@ -342,6 +353,7 @@ static void decomp_002726E0(void) {
 }
 DECOMP_PORT(002726E0, 0)
 
+// FileDialogSaveCheck
 static void decomp_00272CC8(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -379,6 +391,7 @@ static void decomp_00272CC8(void) {
 }
 DECOMP_PORT(00272CC8, 0)
 
+// FileDialogDelete
 static void decomp_00272EB8(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -403,6 +416,7 @@ static void decomp_00272EB8(void) {
 }
 DECOMP_PORT(00272EB8, 0)
 
+// FileDialogCleanName
 static void decomp_00272FF0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -417,6 +431,7 @@ static void decomp_00272FF0(void) {
 }
 DECOMP_PORT(00272FF0, 0)
 
+// DialogSaveFile
 static void decomp_002730C0(void) {
     Frame frame(0x770);
     const int32_t self = arg(0);
@@ -524,11 +539,13 @@ static void decomp_002730C0(void) {
 }
 DECOMP_PORT(002730C0, 0)
 
+// UiInLayout
 static void decomp_00273720(void) {
     return ret(i32(0x4A1848));
 }
 DECOMP_PORT(00273720, 0)
 
+// UiLayoutItemValue
 static void decomp_00273758(void) {
     return ret(i32(0x3D7408));
 }

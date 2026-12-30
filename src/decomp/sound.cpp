@@ -28,11 +28,13 @@ void f_003A5E1C(void), f_003A5ECC(void), f_003A5FD0(void), f_003A7068(void), f_0
 
 using namespace decomp_lang;
 
+// SoundMakeClick
 static void decomp_002377A8(void) {
     return tail(f_00238098, 0x409F68 /* "click.sfx" */, 0);
 }
 DECOMP_PORT(002377A8, 0)
 
+// SoundBaseDestroy
 static void decomp_002377B8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -49,6 +51,7 @@ static void decomp_002377B8(void) {
 }
 DECOMP_PORT(002377B8, 0)
 
+// Sound3DStart
 static void decomp_00237840(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -158,6 +161,7 @@ L2379C8:
 }
 DECOMP_PORT(00237840, kDiffNoResult)
 
+// SoundFree
 static void decomp_00237A28(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -169,6 +173,7 @@ static void decomp_00237A28(void) {
 }
 DECOMP_PORT(00237A28, kDiffNoResult)
 
+// Sound3DPlace
 static void decomp_00237A80(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -183,6 +188,7 @@ static void decomp_00237A80(void) {
 }
 DECOMP_PORT(00237A80, kDiffNoResult)
 
+// Sound3DNew
 static void decomp_00237AF0(void) {
     Frame frame(0x40);
     if (i32(0x3D2264) == 0) {
@@ -196,6 +202,7 @@ static void decomp_00237AF0(void) {
 }
 DECOMP_PORT(00237AF0, 0)
 
+// EngineSoundPick
 static void decomp_00237B80(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -238,6 +245,7 @@ static void decomp_00237B80(void) {
 }
 DECOMP_PORT(00237B80, 0)
 
+// EngineSoundUpdate
 static void decomp_00237CE0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -350,6 +358,7 @@ static void decomp_00237CE0(void) {
 }
 DECOMP_PORT(00237CE0, 0)
 
+// SoundMake
 static void decomp_00238098(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -371,6 +380,7 @@ static void decomp_00238098(void) {
 }
 DECOMP_PORT(00238098, 0)
 
+// SoundMakeKind
 static void decomp_00238110(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -443,6 +453,7 @@ L238258:
 }
 DECOMP_PORT(00238110, 0)
 
+// SoundMakeDash
 static void decomp_002382A8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -512,6 +523,7 @@ L2383E4:
 }
 DECOMP_PORT(002382A8, 0)
 
+// SoundMake3D
 static void decomp_00238440(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -590,6 +602,7 @@ L2385D8:
 }
 DECOMP_PORT(00238440, 0)
 
+// SoundMakeFlat
 static void decomp_00238630(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -658,12 +671,14 @@ L238768:
 }
 DECOMP_PORT(00238630, 0)
 
+// SoundStaticInit
 static void decomp_002387B8(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x2387CC, 0x496560));
 }
 DECOMP_PORT(002387B8, 0)
 
+// SoundEffectDestroy
 static void decomp_002387D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -674,6 +689,7 @@ static void decomp_002387D8(void) {
 }
 DECOMP_PORT(002387D8, 0)
 
+// SoundDashUpdate
 static void decomp_00238810(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -713,6 +729,7 @@ static void decomp_00238810(void) {
 }
 DECOMP_PORT(00238810, 0)
 
+// SoundDashPick
 static void decomp_002388F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -744,6 +761,7 @@ static void decomp_002388F0(void) {
 }
 DECOMP_PORT(002388F0, 0)
 
+// SoundDashInit
 static void decomp_00238968(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -806,6 +824,7 @@ L238A90:
 }
 DECOMP_PORT(00238968, 0)
 
+// SoundUpdate
 static void decomp_00238AC8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -845,6 +864,7 @@ static void decomp_00238AC8(void) {
 }
 DECOMP_PORT(00238AC8, 0)
 
+// SoundInit
 static void decomp_00238BA8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -898,6 +918,7 @@ static void decomp_00238BA8(void) {
 }
 DECOMP_PORT(00238BA8, 0)
 
+// EngineSoundInit
 static void decomp_00238CF0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -953,6 +974,7 @@ static void decomp_00238CF0(void) {
 }
 DECOMP_PORT(00238CF0, 0)
 
+// Sound3DPoolEnd
 static void decomp_00238E50(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
@@ -964,6 +986,7 @@ static void decomp_00238E50(void) {
 }
 DECOMP_PORT(00238E50, 0)
 
+// Sound3DDelete
 static void decomp_00238E98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -983,6 +1006,7 @@ static void decomp_00238E98(void) {
 }
 DECOMP_PORT(00238E98, 0)
 
+// Sound3DNewAgain
 static void decomp_00238EF8(void) {
     Frame frame(0x40);
     if (i32(0x3D2264) == 0) {
@@ -996,6 +1020,7 @@ static void decomp_00238EF8(void) {
 }
 DECOMP_PORT(00238EF8, 0)
 
+// SoundBaseUpdate
 static void decomp_00238F88(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1019,6 +1044,7 @@ static void decomp_00238F88(void) {
 }
 DECOMP_PORT(00238F88, 0)
 
+// SoundBaseApplyChanges
 static void decomp_00239020(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1050,6 +1076,7 @@ static void decomp_00239020(void) {
 }
 DECOMP_PORT(00239020, 0)
 
+// SoundWantsVoice
 static void decomp_002390B0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1062,6 +1089,7 @@ static void decomp_002390B0(void) {
 }
 DECOMP_PORT(002390B0, kDiffNoResult)
 
+// SoundBaseInit
 static void decomp_00239110(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1098,6 +1126,7 @@ static void decomp_00239110(void) {
 }
 DECOMP_PORT(00239110, kDiffFloatRet)
 
+// SoundClassName
 static void decomp_002391D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1119,11 +1148,13 @@ static void decomp_002391D0(void) {
 }
 DECOMP_PORT(002391D0, 0)
 
+// SoundListenerCount
 static void decomp_00239258(void) {
     return ret(i32(i32(0x3D21B8) + 0xC));
 }
 DECOMP_PORT(00239258, 0)
 
+// SoundMixerFreeMemory
 static void decomp_00239268(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_0023C110, 0x239278);
@@ -1132,6 +1163,7 @@ static void decomp_00239268(void) {
 }
 DECOMP_PORT(00239268, kDiffNoResult)
 
+// SoundMixerUnloadFile
 static void decomp_002392A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1141,6 +1173,7 @@ static void decomp_002392A0(void) {
 }
 DECOMP_PORT(002392A0, kDiffNoResult)
 
+// SoundMixerLoadFile
 static void decomp_002392E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1151,6 +1184,7 @@ static void decomp_002392E0(void) {
 }
 DECOMP_PORT(002392E0, kDiffNoResult)
 
+// SoundMixerHasFile
 static void decomp_00239330(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1160,6 +1194,7 @@ static void decomp_00239330(void) {
 }
 DECOMP_PORT(00239330, kDiffNoResult)
 
+// SoundMixerVoicesLeft
 static void decomp_00239370(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_0023C110, 0x239380);
@@ -1168,29 +1203,34 @@ static void decomp_00239370(void) {
 }
 DECOMP_PORT(00239370, 0)
 
+// SoundThreadPause
 static void decomp_002393A8(void) {
     i32(i32(0x3D21B8) + 4) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002393A8, 0)
 
+// SoundThreadGo
 static void decomp_002393B8(void) {
     i32(i32(0x3D21B8) + 4) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002393B8, kDiffNoResult)
 
+// SoundIsOn
 static void decomp_002393D0(void) {
     return ret(i32(0x3D21B8) != 0);
 }
 DECOMP_PORT(002393D0, 0)
 
+// SoundRestart
 static void decomp_002393E0(void) {
     Frame frame(0x110);
     return ret(call(f_00331E48, 0x2393F4, 0x409E48 /* "SoundRestart(): nop" */));
 }
 DECOMP_PORT(002393E0, kDiffNoResult)
 
+// SoundDashDestroy
 static void decomp_00239400(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1198,6 +1238,7 @@ static void decomp_00239400(void) {
 }
 DECOMP_PORT(00239400, 0)
 
+// Sound3DSetFar
 static void decomp_00239408(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1210,6 +1251,7 @@ static void decomp_00239408(void) {
 }
 DECOMP_PORT(00239408, kDiffFloatRet)
 
+// Sound3DSetNear
 static void decomp_00239430(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1222,6 +1264,7 @@ static void decomp_00239430(void) {
 }
 DECOMP_PORT(00239430, kDiffFloatRet)
 
+// SoundDestroy
 static void decomp_00239458(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1229,6 +1272,7 @@ static void decomp_00239458(void) {
 }
 DECOMP_PORT(00239458, 0)
 
+// Sound3DGetFar
 static void decomp_00239460(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -1236,6 +1280,7 @@ static void decomp_00239460(void) {
 }
 DECOMP_PORT(00239460, kDiffFloatRet)
 
+// EngineSoundDestroy
 static void decomp_00239468(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1259,18 +1304,21 @@ static void decomp_00239468(void) {
 }
 DECOMP_PORT(00239468, 0)
 
+// SoundBaseNothing
 static void decomp_002394E8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002394E8, 0)
 
+// SoundHasDevice
 static void decomp_002394F0(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 8) != 0);
 }
 DECOMP_PORT(002394F0, 0)
 
+// SoundGetRank
 static void decomp_00239500(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -1278,36 +1326,42 @@ static void decomp_00239500(void) {
 }
 DECOMP_PORT(00239500, kDiffFloatRet)
 
+// SoundIsAudible
 static void decomp_00239508(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x10));
 }
 DECOMP_PORT(00239508, 0)
 
+// SoundGetName
 static void decomp_00239510(void) {
     const int32_t self = arg(0);
     return ret(self + 0x3C);
 }
 DECOMP_PORT(00239510, 0)
 
+// SoundGetDevice
 static void decomp_00239518(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 8));
 }
 DECOMP_PORT(00239518, 0)
 
+// SoundGetFlag
 static void decomp_00239520(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0xC));
 }
 DECOMP_PORT(00239520, 0)
 
+// SoundGetClass
 static void decomp_00239528(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x4C));
 }
 DECOMP_PORT(00239528, 0)
 
+// SoundClearHold
 static void decomp_00239530(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -1316,6 +1370,7 @@ static void decomp_00239530(void) {
 }
 DECOMP_PORT(00239530, 0)
 
+// SoundSetHold
 static void decomp_00239538(void) {
     const int32_t self = arg(0);
     i32(self + 0x50) = 1;
@@ -1323,6 +1378,7 @@ static void decomp_00239538(void) {
 }
 DECOMP_PORT(00239538, 0)
 
+// SoundSetFlag
 static void decomp_00239548(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1332,12 +1388,14 @@ static void decomp_00239548(void) {
 }
 DECOMP_PORT(00239548, 0)
 
+// SoundIsPlaying
 static void decomp_00239550(void) {
     const int32_t self = arg(0);
     return ret(i32(self + 0x14));
 }
 DECOMP_PORT(00239550, 0)
 
+// SoundGetVolume
 static void decomp_00239558(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -1345,6 +1403,7 @@ static void decomp_00239558(void) {
 }
 DECOMP_PORT(00239558, kDiffFloatRet)
 
+// SoundGetPriority
 static void decomp_00239560(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v2
@@ -1352,6 +1411,7 @@ static void decomp_00239560(void) {
 }
 DECOMP_PORT(00239560, kDiffFloatRet)
 
+// SoundSetLoudest
 static void decomp_00239568(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1361,6 +1421,7 @@ static void decomp_00239568(void) {
 }
 DECOMP_PORT(00239568, 0)
 
+// SoundSetReverb
 static void decomp_00239570(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1373,6 +1434,7 @@ static void decomp_00239570(void) {
 }
 DECOMP_PORT(00239570, kDiffFloatRet)
 
+// SoundSetBalance
 static void decomp_00239598(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1385,6 +1447,7 @@ static void decomp_00239598(void) {
 }
 DECOMP_PORT(00239598, kDiffFloatRet)
 
+// SoundSetFrontBack
 static void decomp_002395C0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1397,6 +1460,7 @@ static void decomp_002395C0(void) {
 }
 DECOMP_PORT(002395C0, kDiffFloatRet)
 
+// SoundSetVolume
 static void decomp_002395E8(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1408,6 +1472,7 @@ static void decomp_002395E8(void) {
 }
 DECOMP_PORT(002395E8, kDiffNoResult)
 
+// SoundSetPitch
 static void decomp_00239610(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -1420,6 +1485,7 @@ static void decomp_00239610(void) {
 }
 DECOMP_PORT(00239610, kDiffFloatRet)
 
+// SoundAskStop
 static void decomp_00239638(void) {
     const int32_t self = arg(0);
     i32(self + 0x58) = 0;
@@ -1428,6 +1494,7 @@ static void decomp_00239638(void) {
 }
 DECOMP_PORT(00239638, 0)
 
+// SoundAskLoop
 static void decomp_00239648(void) {
     const int32_t self = arg(0);
     i32(self + 0x58) = 0;
@@ -1437,6 +1504,7 @@ static void decomp_00239648(void) {
 }
 DECOMP_PORT(00239648, 0)
 
+// SoundAskPlay
 static void decomp_00239660(void) {
     const int32_t self = arg(0);
     i32(self + 0x58) = 0;
@@ -1446,6 +1514,7 @@ static void decomp_00239660(void) {
 }
 DECOMP_PORT(00239660, kDiffNoResult)
 
+// SoundAskEnd
 static void decomp_00239678(void) {
     const int32_t self = arg(0);
     i32(self + 0x60) = 0;
@@ -1454,6 +1523,7 @@ static void decomp_00239678(void) {
 }
 DECOMP_PORT(00239678, 0)
 
+// SoundManagerCreate
 static void decomp_00239688(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1549,6 +1619,7 @@ static void decomp_00239688(void) {
 }
 DECOMP_PORT(00239688, 0)
 
+// SoundThreadStep
 static void decomp_00239948(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1559,6 +1630,7 @@ static void decomp_00239948(void) {
 }
 DECOMP_PORT(00239948, 0)
 
+// SoundThreadFlush
 static void decomp_002399B8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1568,16 +1640,19 @@ static void decomp_002399B8(void) {
 }
 DECOMP_PORT(002399B8, 0)
 
+// SoundLock
 static void decomp_002399F0(void) {
     return tail(f_00335CE8);
 }
 DECOMP_PORT(002399F0, kDiffNoResult)
 
+// SoundUnlock
 static void decomp_00239A00(void) {
     return tail(f_00335CE0);
 }
 DECOMP_PORT(00239A00, kDiffNoResult)
 
+// SoundManagerDestroy
 static void decomp_00239A10(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1630,6 +1705,7 @@ static void decomp_00239A10(void) {
 }
 DECOMP_PORT(00239A10, kDiffNoResult)
 
+// SoundManagerPump
 static void decomp_00239BD8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1704,6 +1780,7 @@ static void decomp_00239BD8(void) {
 }
 DECOMP_PORT(00239BD8, 0)
 
+// SoundManagerAnswer
 static void decomp_00239DE0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1766,6 +1843,7 @@ static void decomp_00239DE0(void) {
 }
 DECOMP_PORT(00239DE0, kDiffNoResult)
 
+// SoundManagerPickVoices
 static void decomp_00239F18(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -2027,6 +2105,7 @@ L23A2EC:
 }
 DECOMP_PORT(00239F18, kDiffNoResult)
 
+// SoundManagerCheckCount
 static void decomp_0023A328(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2049,6 +2128,7 @@ static void decomp_0023A328(void) {
 }
 DECOMP_PORT(0023A328, kDiffNoResult)
 
+// SoundManagerSortClasses
 static void decomp_0023A3F8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2152,6 +2232,7 @@ L23A5A0:
 }
 DECOMP_PORT(0023A3F8, kDiffNoResult)
 
+// SoundManagerRemove
 static void decomp_0023A5E0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2216,6 +2297,7 @@ static void decomp_0023A5E0(void) {
 }
 DECOMP_PORT(0023A5E0, kDiffNoResult)
 
+// SoundManagerRemoveFlat
 static void decomp_0023A760(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2223,6 +2305,7 @@ static void decomp_0023A760(void) {
 }
 DECOMP_PORT(0023A760, kDiffNoResult)
 
+// SoundManagerRemove3D
 static void decomp_0023A768(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2230,6 +2313,7 @@ static void decomp_0023A768(void) {
 }
 DECOMP_PORT(0023A768, kDiffNoResult)
 
+// SoundManager_Remove
 static void decomp_0023A770(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2282,6 +2366,7 @@ static void decomp_0023A770(void) {
 }
 DECOMP_PORT(0023A770, kDiffNoResult)
 
+// SoundManager_DestroyWhenStopped
 static void decomp_0023A8D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2298,6 +2383,7 @@ static void decomp_0023A8D0(void) {
 }
 DECOMP_PORT(0023A8D0, 0)
 
+// SoundManagerAsk3D
 static void decomp_0023A948(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2377,6 +2463,7 @@ L23AA0C:
 }
 DECOMP_PORT(0023A948, 0)
 
+// SoundManagerAskFlat
 static void decomp_0023AAF0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2456,12 +2543,14 @@ L23ABB4:
 }
 DECOMP_PORT(0023AAF0, 0)
 
+// SoundStaticInit2
 static void decomp_0023AC98(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x23ACAC, 0x4965A8));
 }
 DECOMP_PORT(0023AC98, 0)
 
+// SoundManagerAskFree
 static void decomp_0023ACB8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2489,6 +2578,7 @@ static void decomp_0023ACB8(void) {
 }
 DECOMP_PORT(0023ACB8, kDiffNoResult)
 
+// SoundManagerAskWait
 static void decomp_0023AD98(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2512,6 +2602,7 @@ static void decomp_0023AD98(void) {
 }
 DECOMP_PORT(0023AD98, 0)
 
+// SoundManagerMakeDevice
 static void decomp_0023AE10(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2571,6 +2662,7 @@ L23AEC0:
 }
 DECOMP_PORT(0023AE10, 0)
 
+// SoundManagerPause
 static void decomp_0023AF50(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2601,6 +2693,7 @@ static void decomp_0023AF50(void) {
 }
 DECOMP_PORT(0023AF50, kDiffNoResult)
 
+// SoundClassIs3D
 static void decomp_0023AFF0(void) {
     const int32_t b = arg(1);
     if (b >= 3 && (b < 7 || b == 8)) return ret(1);
@@ -2608,6 +2701,7 @@ static void decomp_0023AFF0(void) {
 }
 DECOMP_PORT(0023AFF0, 0)
 
+// SoundManagerLoudest
 static void decomp_0023B020(void) {
     const int32_t self = arg(0);
     int32_t v6;
@@ -2648,6 +2742,7 @@ static void decomp_0023B020(void) {
 }
 DECOMP_PORT(0023B020, 0)
 
+// SoundHeapSink
 static void decomp_0023B0C0(void) {
     Frame frame(0xA0);
     const int32_t b = arg(1);
@@ -2727,6 +2822,7 @@ L23B1C4:
 }
 DECOMP_PORT(0023B0C0, 0)
 
+// SoundManagerFreeWaiting
 static void decomp_0023B208(void) {
     Frame frame(0x50);
     int32_t v22 = result();
@@ -2754,6 +2850,7 @@ static void decomp_0023B208(void) {
 }
 DECOMP_PORT(0023B208, 0)
 
+// SoundManagerResume
 static void decomp_0023B290(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2784,6 +2881,7 @@ static void decomp_0023B290(void) {
 }
 DECOMP_PORT(0023B290, kDiffNoResult)
 
+// SoundOrderByPriority
 static void decomp_0023B330(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2794,6 +2892,7 @@ static void decomp_0023B330(void) {
 }
 DECOMP_PORT(0023B330, kDiffFloatRet)
 
+// SoundManagerWaitStep
 static void decomp_0023B360(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2808,6 +2907,7 @@ static void decomp_0023B360(void) {
 }
 DECOMP_PORT(0023B360, kDiffNoResult)
 
+// SoundManagerSetListeners
 static void decomp_0023B398(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2817,6 +2917,7 @@ static void decomp_0023B398(void) {
 }
 DECOMP_PORT(0023B398, kDiffNoResult)
 
+// SoundManagerSetListener
 static void decomp_0023B3A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2842,6 +2943,7 @@ static void decomp_0023B3A0(void) {
 }
 DECOMP_PORT(0023B3A0, kDiffNoResult)
 
+// SoundManagerHas
 static void decomp_0023B440(void) {
     int32_t v4 = result();
     const int32_t self = arg(0);
@@ -2866,6 +2968,7 @@ static void decomp_0023B440(void) {
 }
 DECOMP_PORT(0023B440, 0)
 
+// SoundThreadStop
 static void decomp_0023B490(void) {
     Frame frame(0x40);
     int32_t v30;
@@ -2885,6 +2988,7 @@ static void decomp_0023B490(void) {
 }
 DECOMP_PORT(0023B490, 0)
 
+// SoundThreadStart
 static void decomp_0023B538(void) {
     Frame frame(0x50);
     int32_t v37;
@@ -2905,6 +3009,7 @@ static void decomp_0023B538(void) {
 }
 DECOMP_PORT(0023B538, kDiffNoResult)
 
+// SoundRequestInit
 static void decomp_0023B5F8(void) {
     const int32_t self = arg(0);
     i32(self) = 0;
@@ -2913,6 +3018,7 @@ static void decomp_0023B5F8(void) {
 }
 DECOMP_PORT(0023B5F8, 0)
 
+// SoundThreadRun
 static void decomp_0023B608(void) {
     Frame frame(0x30);
     int32_t v21;
@@ -2933,6 +3039,7 @@ static void decomp_0023B608(void) {
 }
 DECOMP_PORT(0023B608, 0)
 
+// SoundSettingsLoad
 static void decomp_0023B690(void) {
     Frame frame(0x40);
     call(f_00137940, 0x23B6BC, 4, 0x40A298 /* "effects_volume" */, 0x3D2278);
@@ -2944,6 +3051,7 @@ static void decomp_0023B690(void) {
 }
 DECOMP_PORT(0023B690, 0)
 
+// SoundMixersBegin
 static void decomp_0023B718(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2972,6 +3080,7 @@ static void decomp_0023B718(void) {
 }
 DECOMP_PORT(0023B718, kDiffNoResult)
 
+// SoundMixersEnd
 static void decomp_0023B828(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -3013,6 +3122,7 @@ static void decomp_0023B828(void) {
 }
 DECOMP_PORT(0023B828, kDiffNoResult)
 
+// SoundMixerAdd
 static void decomp_0023B9B8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3052,6 +3162,7 @@ L23BA9C:
 }
 DECOMP_PORT(0023B9B8, kDiffNoResult)
 
+// SoundQualityOptions
 static void decomp_0023BB08(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -3079,6 +3190,7 @@ static void decomp_0023BB08(void) {
 }
 DECOMP_PORT(0023BB08, 0)
 
+// SoundModeSet
 static void decomp_0023BC28(void) {
     const int32_t self = arg(0);
     i32(0x3D2284) = self;
@@ -3086,6 +3198,7 @@ static void decomp_0023BC28(void) {
 }
 DECOMP_PORT(0023BC28, 0)
 
+// SoundStaticInit3
 static void decomp_0023BC48(void) {
     Frame frame(0x10);
     call(f_00119290, 0x23BC5C, 0x4965F8);
@@ -3093,6 +3206,7 @@ static void decomp_0023BC48(void) {
 }
 DECOMP_PORT(0023BC48, 0)
 
+// SoundEffectsVolumeApply
 static void decomp_0023BC78(void) {
     Num r2;
     int32_t v3;
@@ -3155,6 +3269,7 @@ L23BD04:
 }
 DECOMP_PORT(0023BC78, kDiffFloatRet | kDiffNoResult)
 
+// VolumeSourceSet
 static void decomp_0023BD58(void) {
     int32_t v10 = result();
     const int32_t self = arg(0);
@@ -3188,6 +3303,7 @@ static void decomp_0023BD58(void) {
 }
 DECOMP_PORT(0023BD58, 0)
 
+// VolumeSourceRemove
 static void decomp_0023BDE0(void) {
     const int32_t self = arg(0);
     int32_t v32;
@@ -3280,6 +3396,7 @@ L23BF24:
 }
 DECOMP_PORT(0023BDE0, kDiffNoResult)
 
+// VolumeSourceAdd
 static void decomp_0023BF38(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(0x496660);
@@ -3294,6 +3411,7 @@ static void decomp_0023BF38(void) {
 }
 DECOMP_PORT(0023BF38, 0)
 
+// SoundModeName
 static void decomp_0023BF78(void) {
     const int32_t self = arg(0);
     if (self == 1) return ret(0x40A420 /* "Stereo" */);
@@ -3304,16 +3422,19 @@ static void decomp_0023BF78(void) {
 }
 DECOMP_PORT(0023BF78, 0)
 
+// SoundModeGet
 static void decomp_0023BFD0(void) {
     return ret(i32(0x3D2284));
 }
 DECOMP_PORT(0023BFD0, 0)
 
+// SoundQualityGet
 static void decomp_0023BFE0(void) {
     return ret(i32(0x3D2280));
 }
 DECOMP_PORT(0023BFE0, 0)
 
+// SoundQualitySet
 static void decomp_0023BFF0(void) {
     const int32_t self = arg(0);
     if ((uint32_t)self >= (uint32_t)3) {
@@ -3325,6 +3446,7 @@ static void decomp_0023BFF0(void) {
 }
 DECOMP_PORT(0023BFF0, 0)
 
+// SoundEffectsVolumeSet
 static void decomp_0023C010(void) {
     Frame frame(0x20);
     const Num x0 = arg_f(0);
@@ -3351,11 +3473,13 @@ static void decomp_0023C010(void) {
 }
 DECOMP_PORT(0023C010, 0)
 
+// SoundMasterVolume
 static void decomp_0023C0C0(void) {
     return ret_f(f32(0x3D227C), 0x3D0000);
 }
 DECOMP_PORT(0023C0C0, kDiffFloatRet | kDiffNoResult)
 
+// SoundRateOfQuality
 static void decomp_0023C0D0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3366,11 +3490,13 @@ static void decomp_0023C0D0(void) {
 }
 DECOMP_PORT(0023C0D0, 0)
 
+// SoundMixerCurrent
 static void decomp_0023C110(void) {
     return ret(i32(0x49661C));
 }
 DECOMP_PORT(0023C110, 0)
 
+// SoundMixerSelect
 static void decomp_0023C120(void) {
     const int32_t self = arg(0);
     i32(0x49661C) = self;
@@ -3378,17 +3504,20 @@ static void decomp_0023C120(void) {
 }
 DECOMP_PORT(0023C120, kDiffNoResult)
 
+// SoundMixerGet
 static void decomp_0023C130(void) {
     const int32_t self = arg(0);
     return ret(i32(self * 4 + 0x496600));
 }
 DECOMP_PORT(0023C130, 0)
 
+// SoundMixerCount
 static void decomp_0023C148(void) {
     return ret(i32(0x496618));
 }
 DECOMP_PORT(0023C148, 0)
 
+// NullMixerCreateSound
 static void decomp_0023C158(void) {
     Frame frame(0x10);
     int32_t v6 = call(f_0012E870, 0x23C170, 0xC, 0x40A288 /* "Null Sound" */);
@@ -3398,34 +3527,40 @@ static void decomp_0023C158(void) {
 }
 DECOMP_PORT(0023C158, 0)
 
+// NullMixerEnd
 static void decomp_0023C198(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C198, 0)
 
+// NullMixerUpdate
 static void decomp_0023C1A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C1A0, 0)
 
+// NullMixerBegin
 static void decomp_0023C1A8(void) {
     return ret(1);
 }
 DECOMP_PORT(0023C1A8, 0)
 
+// NullMixerIsReady
 static void decomp_0023C1B0(void) {
     return ret(1);
 }
 DECOMP_PORT(0023C1B0, 0)
 
+// NullMixerName
 static void decomp_0023C1B8(void) {
     const int32_t self = arg(0);
     return ret(self + 4);
 }
 DECOMP_PORT(0023C1B8, 0)
 
+// NullMixerGetName
 static void decomp_0023C1C0(void) {
     Frame frame(0x20);
     call(f_0010B830, 0x23C1DC, 0x4965E8);
@@ -3433,6 +3568,7 @@ static void decomp_0023C1C0(void) {
 }
 DECOMP_PORT(0023C1C0, 0)
 
+// NullMixerDestroy
 static void decomp_0023C1F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3440,42 +3576,49 @@ static void decomp_0023C1F0(void) {
 }
 DECOMP_PORT(0023C1F0, 0)
 
+// MixerNothing1
 static void decomp_0023C1F8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C1F8, 0)
 
+// MixerNothing2
 static void decomp_0023C200(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C200, 0)
 
+// MixerNothing3
 static void decomp_0023C208(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C208, 0)
 
+// MixerNothing4
 static void decomp_0023C210(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C210, 0)
 
+// MixerNothing5
 static void decomp_0023C218(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C218, 0)
 
+// MixerNothing6
 static void decomp_0023C220(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C220, 0)
 
+// MixerDestroy
 static void decomp_0023C228(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3485,6 +3628,7 @@ static void decomp_0023C228(void) {
 }
 DECOMP_PORT(0023C228, 0)
 
+// SoundFileStringFree
 static void decomp_0023C250(void) {
     const int32_t self = arg(0);
     if (i32(self + 8) == i32(0x3CD008)) return ret(0x3D0000);
@@ -3492,53 +3636,62 @@ static void decomp_0023C250(void) {
 }
 DECOMP_PORT(0023C250, 0)
 
+// NullSoundNothing1
 static void decomp_0023C278(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C278, 0)
 
+// NullSoundNothing2
 static void decomp_0023C280(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C280, 0)
 
+// NullSoundNothing3
 static void decomp_0023C288(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C288, 0)
 
+// NullSoundZero
 static void decomp_0023C290(void) {
     return ret(0);
 }
 DECOMP_PORT(0023C290, 0)
 
+// NullSoundNothing4
 static void decomp_0023C298(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C298, 0)
 
+// NullSoundNothing5
 static void decomp_0023C2A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C2A0, 0)
 
+// NullSoundNothing6
 static void decomp_0023C2A8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C2A8, 0)
 
+// NullSoundNothing7
 static void decomp_0023C2B0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C2B0, 0)
 
+// NullSoundGetState
 static void decomp_0023C2B8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3553,6 +3706,7 @@ static void decomp_0023C2B8(void) {
 }
 DECOMP_PORT(0023C2B8, kDiffFloatRet)
 
+// NullSoundResume
 static void decomp_0023C300(void) {
     const int32_t self = arg(0);
     i32(self + 8) = 1;
@@ -3560,6 +3714,7 @@ static void decomp_0023C300(void) {
 }
 DECOMP_PORT(0023C300, 0)
 
+// NullSoundPause
 static void decomp_0023C310(void) {
     const int32_t self = arg(0);
     i32(self + 8) = 2;
@@ -3567,6 +3722,7 @@ static void decomp_0023C310(void) {
 }
 DECOMP_PORT(0023C310, 0)
 
+// NullSoundStop
 static void decomp_0023C320(void) {
     const int32_t self = arg(0);
     i32(self + 8) = 3;
@@ -3574,6 +3730,7 @@ static void decomp_0023C320(void) {
 }
 DECOMP_PORT(0023C320, 0)
 
+// NullSoundPlayOnce
 static void decomp_0023C330(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3588,6 +3745,7 @@ static void decomp_0023C330(void) {
 }
 DECOMP_PORT(0023C330, kDiffFloatRet)
 
+// NullSoundPlayLoop
 static void decomp_0023C360(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3602,11 +3760,13 @@ static void decomp_0023C360(void) {
 }
 DECOMP_PORT(0023C360, kDiffFloatRet)
 
+// NullSoundIsLoaded
 static void decomp_0023C390(void) {
     return ret(1);
 }
 DECOMP_PORT(0023C390, 0)
 
+// NullSoundDestroy
 static void decomp_0023C398(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3614,35 +3774,41 @@ static void decomp_0023C398(void) {
 }
 DECOMP_PORT(0023C398, 0)
 
+// MixerSoundZeroVolume
 static void decomp_0023C3A0(void) {
     // reads register 2 on entry: v1
     return ret_f(0.0f);
 }
 DECOMP_PORT(0023C3A0, kDiffFloatRet)
 
+// MixerSoundNothing1
 static void decomp_0023C3B0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C3B0, 0)
 
+// MixerSoundNothing2
 static void decomp_0023C3B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C3B8, 0)
 
+// MixerSoundNothing3
 static void decomp_0023C3C0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(0023C3C0, 0)
 
+// MixerSoundRebind
 static void decomp_0023C3C8(void) {
     return ret(0);
 }
 DECOMP_PORT(0023C3C8, 0)
 
+// MixerSoundDestroy
 static void decomp_0023C3D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3652,11 +3818,13 @@ static void decomp_0023C3D0(void) {
 }
 DECOMP_PORT(0023C3D0, 0)
 
+// MixerZero
 static void decomp_0023C3F8(void) {
     return ret(0);
 }
 DECOMP_PORT(0023C3F8, 0)
 
+// SoundStaticInit4
 static void decomp_0023C878(void) {
     Frame frame(0x10);
     call(f_00119290, 0x23C88C, 0x496688);
@@ -3672,6 +3840,7 @@ static void decomp_0023C878(void) {
 }
 DECOMP_PORT(0023C878, kDiffFloatRet)
 
+// EngineSoundSourceDestroy
 static void decomp_0023CB10(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -3696,6 +3865,7 @@ static void decomp_0023CB10(void) {
 }
 DECOMP_PORT(0023CB10, 0)
 
+// CarSoundSourceDestroy
 static void decomp_0023CBB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3705,6 +3875,7 @@ static void decomp_0023CBB0(void) {
 }
 DECOMP_PORT(0023CBB0, 0)
 
+// SoundStaticInit5
 static void decomp_0023CBD8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x23CBEC, 0x496698);
@@ -3715,6 +3886,7 @@ static void decomp_0023CBD8(void) {
 }
 DECOMP_PORT(0023CBD8, kDiffFloatRet)
 
+// TireSoundMake
 static void decomp_0023CC10(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3728,6 +3900,7 @@ static void decomp_0023CC10(void) {
 }
 DECOMP_PORT(0023CC10, 0)
 
+// TireSoundUpdate
 static void decomp_0023CC90(void) {
     const int32_t self = arg(0);
     int32_t v1;
@@ -3786,6 +3959,7 @@ L23CD3C:
 }
 DECOMP_PORT(0023CC90, kDiffFloatRet)
 
+// TireSoundDestroy
 static void decomp_0023CDE8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3800,6 +3974,7 @@ static void decomp_0023CDE8(void) {
 }
 DECOMP_PORT(0023CDE8, 0)
 
+// TireSoundSourceDestroy
 static void decomp_0023CE48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3809,12 +3984,14 @@ static void decomp_0023CE48(void) {
 }
 DECOMP_PORT(0023CE48, 0)
 
+// MenuMusicSetName
 static void decomp_0023CE70(void) {
     const int32_t self = arg(0);
     return tail(f_003A778C, 0x4966B0, self);
 }
 DECOMP_PORT(0023CE70, kDiffNoResult)
 
+// MenuMusicStart
 static void decomp_0023CE80(void) {
     Frame frame(0x120);
     call(f_0023CF80, 0x23CE90);
@@ -3843,23 +4020,27 @@ static void decomp_0023CE80(void) {
 }
 DECOMP_PORT(0023CE80, 0)
 
+// MenuMusicGetName
 static void decomp_0023CF40(void) {
     const int32_t self = arg(0);
     return tail(f_003A778C, self, 0x4966B0);
 }
 DECOMP_PORT(0023CF40, kDiffNoResult)
 
+// SoundStaticInit6
 static void decomp_0023CF50(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x23CF64, 0x4966A0));
 }
 DECOMP_PORT(0023CF50, 0)
 
+// MenuMusicIsPlaying
 static void decomp_0023CF70(void) {
     return ret(i32(0x4966F0));
 }
 DECOMP_PORT(0023CF70, 0)
 
+// MenuMusicStop
 static void decomp_0023CF80(void) {
     Frame frame(0x20);
     int32_t v5 = i32(0x4966A8);
@@ -3878,6 +4059,7 @@ static void decomp_0023CF80(void) {
 }
 DECOMP_PORT(0023CF80, kDiffNoResult)
 
+// MenuMusicSetVolume
 static void decomp_0023CFF0(void) {
     Frame frame(0x20);
     const Num x0 = arg_f(0);
@@ -3905,12 +4087,14 @@ L23D044:
 }
 DECOMP_PORT(0023CFF0, 0)
 
+// MenuMusicVolume
 static void decomp_0023D080(void) {
     if (i32(0x4966F4) != 0) return ret_f(f32(0x4966AC), 0x490000);
     return ret_f(0.0f, 0x490000);
 }
 DECOMP_PORT(0023D080, kDiffFloatRet | kDiffNoResult)
 
+// MenuMusicEnd
 static void decomp_0023D0A8(void) {
     Frame frame(0x20);
     call(f_0023CF80, 0x23D0BC);
@@ -3920,6 +4104,7 @@ static void decomp_0023D0A8(void) {
 }
 DECOMP_PORT(0023D0A8, kDiffNoResult)
 
+// MenuMusicBegin
 static void decomp_0023D0E8(void) {
     Frame frame(0x20);
     f32(0x4966AC) = 1.0f;
@@ -3935,6 +4120,7 @@ static void decomp_0023D0E8(void) {
 }
 DECOMP_PORT(0023D0E8, kDiffNoResult)
 
+// MenuMusicReadVolume
 static void decomp_0023D180(void) {
     Frame frame(0x20);
     f32(frame.sp) = call_f(f_0023D080, 0x23D190);

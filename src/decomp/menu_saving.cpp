@@ -6,6 +6,7 @@
 // State: 0x4A8218, 0x4A8220, 0x4A8210, 0x4A8244, 0x4A8230, 0x4A823C, 0x3D7564, 0x3D7568, 0x3D7560, 0x4A8240.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_00119290(void), f_0011F9A0(void), f_0012E870(void), f_00270C10(void), f_00271420(void), f_00271490(void), f_00271D50(void);
@@ -17,6 +18,7 @@ void f_003A78A0(void);
 
 using namespace decomp_lang;
 
+// SavingBoxShow
 static void decomp_002B3C80(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -130,6 +132,7 @@ static void decomp_002B3C80(void) {
 }
 DECOMP_PORT(002B3C80, 0)
 
+// SavingShowError
 static void decomp_002B4048(void) {
     Frame frame(0x380);
     const int32_t self = arg(0);
@@ -537,6 +540,7 @@ L2B456C:
 }
 DECOMP_PORT(002B4048, 0)
 
+// SavingAskCorrupt
 static void decomp_002B4800(void) {
     Frame frame(0x120);
     int32_t v59;
@@ -607,6 +611,7 @@ static void decomp_002B4800(void) {
 }
 DECOMP_PORT(002B4800, 0)
 
+// SavingAskNoRoom
 static void decomp_002B4A20(void) {
     Frame frame(0x130);
     int32_t v68;
@@ -682,6 +687,7 @@ static void decomp_002B4A20(void) {
 }
 DECOMP_PORT(002B4A20, 0)
 
+// SavingAskFormat
 static void decomp_002B4C80(void) {
     Frame frame(0x130);
     int32_t v65;
@@ -755,6 +761,7 @@ static void decomp_002B4C80(void) {
 }
 DECOMP_PORT(002B4C80, 0)
 
+// SavingAskNoCard
 static void decomp_002B4EC8(void) {
     Frame frame(0x130);
     int32_t v67;
@@ -829,6 +836,7 @@ static void decomp_002B4EC8(void) {
 }
 DECOMP_PORT(002B4EC8, 0)
 
+// SavingAskSaveHere
 static void decomp_002B5120(void) {
     Frame frame(0x130);
     int32_t v67;
@@ -902,6 +910,7 @@ static void decomp_002B5120(void) {
 }
 DECOMP_PORT(002B5120, 0)
 
+// SavingAskOverwrite
 static void decomp_002B5370(void) {
     Frame frame(0x130);
     int32_t v67;
@@ -975,11 +984,13 @@ static void decomp_002B5370(void) {
 }
 DECOMP_PORT(002B5370, 0)
 
+// SavingShowChecking
 static void decomp_002B55C0(void) {
     return tail(f_002B55D0, 0x4170B0 /* "*uibig.res/mc_check.img" */);
 }
 DECOMP_PORT(002B55C0, 0)
 
+// SavingShowPicture
 static void decomp_002B55D0(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -988,7 +999,7 @@ static void decomp_002B55D0(void) {
     if (v7 == 0) {
         v94 = call(f_00331DF0, 0x2B56F0, 0x417120 /* "mmemcard: image %s not found" */, self);
     } else {
-        call(f_0033ED98, 0x2B5608, frame.sp, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0033ED98, 0x2B5608, frame.sp, view::screen_width(), view::screen_height());
         call(f_00348C40, 0x2B5610, frame.sp);
         call(f_0033F260, 0x2B561C, u64(0x3DD5B0));
         if (call(f_0033ED00, 0x2B5628, frame.sp + 0x30) != 0) {
@@ -1016,6 +1027,7 @@ static void decomp_002B55D0(void) {
 }
 DECOMP_PORT(002B55D0, 0)
 
+// MenuSavingStaticInit
 static void decomp_002B5708(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2B571C, 0x4A8228);
@@ -1029,6 +1041,7 @@ static void decomp_002B5708(void) {
 }
 DECOMP_PORT(002B5708, 0)
 
+// SavingSetIdleFunction
 static void decomp_002B5758(void) {
     const int32_t self = arg(0);
     i32(0x4A8240) = self;
@@ -1036,12 +1049,14 @@ static void decomp_002B5758(void) {
 }
 DECOMP_PORT(002B5758, 0)
 
+// SavingAskNeverSave
 static void decomp_002B5768(void) {
     Frame frame(0x10);
     return ret(call(f_00271D50, 0x2B5788, 0x417100 /* "Don't Ever Save" */, 0x417110 /* "Are you sure?" */, 0) != 0);
 }
 DECOMP_PORT(002B5768, 0)
 
+// SavingWaitCard
 static void decomp_002B5798(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1064,6 +1079,7 @@ static void decomp_002B5798(void) {
 }
 DECOMP_PORT(002B5798, 0)
 
+// SavingCheckCard
 static void decomp_002B5818(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1078,6 +1094,7 @@ static void decomp_002B5818(void) {
 }
 DECOMP_PORT(002B5818, 0)
 
+// SavingBoxPump
 static void decomp_002B5858(void) {
     Frame frame(0x30);
     int32_t v38;
@@ -1102,18 +1119,21 @@ static void decomp_002B5858(void) {
 }
 DECOMP_PORT(002B5858, 0)
 
+// SavingNothing1
 static void decomp_002B5910(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B5910, 0)
 
+// SavingNothing2
 static void decomp_002B5918(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B5918, 0)
 
+// SavingWaitFull
 static void decomp_002B5920(void) {
     Frame frame(0x40);
     int32_t v17;
@@ -1136,6 +1156,7 @@ static void decomp_002B5920(void) {
 }
 DECOMP_PORT(002B5920, 0)
 
+// SavingWaitNotFound
 static void decomp_002B5998(void) {
     Frame frame(0x20);
     int32_t v21;
@@ -1154,6 +1175,7 @@ static void decomp_002B5998(void) {
 }
 DECOMP_PORT(002B5998, 0)
 
+// SavingSetLayoutKind
 static void decomp_002B59E8(void) {
     const int32_t self = arg(0);
     i32(0x3D7558) = self;
@@ -1161,6 +1183,7 @@ static void decomp_002B59E8(void) {
 }
 DECOMP_PORT(002B59E8, 0)
 
+// SavingTimeIsUp
 static void decomp_002B59F8(void) {
     Frame frame(0x10);
     int32_t v3;
@@ -1172,6 +1195,7 @@ static void decomp_002B59F8(void) {
 }
 DECOMP_PORT(002B59F8, kDiffFloatRet)
 
+// SavingShowGroups
 static void decomp_002B5A20(void) {
     Frame frame(0x30);
     int32_t v20;
@@ -1193,6 +1217,7 @@ static void decomp_002B5A20(void) {
 }
 DECOMP_PORT(002B5A20, 0)
 
+// SavingReadButtons
 static void decomp_002B5A90(void) {
     Frame frame(0xD0);
     const int32_t e = arg(4);

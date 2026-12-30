@@ -7,6 +7,7 @@
 // Called by: career_results, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_0010AFA0(void), f_00115D28(void), f_00119290(void), f_00120CE0(void), f_00125388(void), f_0012C430(void), f_0012C5D8(void);
@@ -27,6 +28,7 @@ void f_003A7C70(void);
 
 using namespace decomp_lang;
 
+// ReplayPageOpen
 static void decomp_003742F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -56,6 +58,7 @@ static void decomp_003742F0(void) {
 }
 DECOMP_PORT(003742F0, 0)
 
+// ReplayPageClose
 static void decomp_003743C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -72,6 +75,7 @@ static void decomp_003743C8(void) {
 }
 DECOMP_PORT(003743C8, 0)
 
+// ReplayPageUpdate
 static void decomp_00374440(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -130,6 +134,7 @@ L3744C0:
 }
 DECOMP_PORT(00374440, 0)
 
+// ReplayPageDraw
 static void decomp_00374570(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -144,10 +149,10 @@ static void decomp_00374570(void) {
             v21 = (int32_t)((uint32_t)v20 >> 3);
         }
         call(f_0034E120, 0x3745D8);
-        call(f_0034E198, 0x3745FC, 0, 0, i32(0x3DC978), i32(0x3DC97C), (v21 << 0x18) | 0xFF0000);
+        call(f_0034E198, 0x3745FC, 0, 0, view::screen_width(), view::screen_height(), (v21 << 0x18) | 0xFF0000);
         call(f_0034F670, 0x374608);
-        int32_t v43 = i32(0x3DC978);
-        int32_t v45 = i32(0x3DC97C);
+        int32_t v43 = view::screen_width();
+        int32_t v45 = view::screen_height();
         f32(frame.sp) = 0.0f;
         f32(frame.sp + 4) = 0.0f;
         call(f_002979A8, 0x37463C, frame.sp, frame.sp + 4, (v43 + (int32_t)((uint32_t)v43 >> 0x1F)) >> 1, (v45 + (int32_t)((uint32_t)v45 >> 0x1F)) >> 1);
@@ -157,6 +162,7 @@ static void decomp_00374570(void) {
 }
 DECOMP_PORT(00374570, 0)
 
+// ReplayPageKeyDown
 static void decomp_00374698(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -241,12 +247,14 @@ static void decomp_00374698(void) {
 }
 DECOMP_PORT(00374698, 0)
 
+// ReplayGoBack3
 static void decomp_00374888(void) {
     const int32_t self = arg(0);
     return tail(f_00374BF8, self, 3);
 }
 DECOMP_PORT(00374888, 0)
 
+// ReplayKeyToState
 static void decomp_00374890(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -275,6 +283,7 @@ static void decomp_00374890(void) {
 }
 DECOMP_PORT(00374890, 0)
 
+// ReplayPageKeyToState
 static void decomp_003749C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -303,6 +312,7 @@ static void decomp_003749C8(void) {
 }
 DECOMP_PORT(003749C8, 0)
 
+// CareerPagesStaticInit
 static void decomp_00374AF0(void) {
     Frame frame(0x10);
     call(f_00119290, 0x374B04, 0x4DDB10);
@@ -316,6 +326,7 @@ static void decomp_00374AF0(void) {
 }
 DECOMP_PORT(00374AF0, 0)
 
+// ReplayPauseMusic
 static void decomp_00374B40(void) {
     Frame frame(0x20);
     const int32_t b = arg(1);
@@ -324,6 +335,7 @@ static void decomp_00374B40(void) {
 }
 DECOMP_PORT(00374B40, 0)
 
+// ReplayPageStop
 static void decomp_00374B78(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -336,6 +348,7 @@ static void decomp_00374B78(void) {
 }
 DECOMP_PORT(00374B78, kDiffNoResult)
 
+// ReplayPagePlay
 static void decomp_00374BB8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -347,6 +360,7 @@ static void decomp_00374BB8(void) {
 }
 DECOMP_PORT(00374BB8, kDiffNoResult)
 
+// ReplayPagePause
 static void decomp_00374BF8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -359,6 +373,7 @@ static void decomp_00374BF8(void) {
 }
 DECOMP_PORT(00374BF8, 0)
 
+// ReplayPageInit
 static void decomp_00374C40(void) {
     const int32_t self = arg(0);
     i32(0x3E5B70) = self;
@@ -369,6 +384,7 @@ static void decomp_00374C40(void) {
 }
 DECOMP_PORT(00374C40, kDiffNoResult)
 
+// ReplayScreen
 static void decomp_00374C68(void) {
     Frame frame(0xE0);
     call(f_00374C40, 0x374C7C, frame.sp);
@@ -395,6 +411,7 @@ static void decomp_00374C68(void) {
 }
 DECOMP_PORT(00374C68, kDiffNoResult)
 
+// ReplayIsHeldLong
 static void decomp_00374D50(void) {
     int32_t v1 = i32(0x3E5B70);
     int32_t v4 = 0;
@@ -403,6 +420,7 @@ static void decomp_00374D50(void) {
 }
 DECOMP_PORT(00374D50, 0)
 
+// ReplayPageIsHeldLong
 static void decomp_00374D80(void) {
     const int32_t self = arg(0);
     int32_t v3 = 0;
@@ -411,94 +429,110 @@ static void decomp_00374D80(void) {
 }
 DECOMP_PORT(00374D80, 0)
 
+// CareerPagesUnusedZero1
 static void decomp_00374DA8(void) {
     return ret(0);
 }
 DECOMP_PORT(00374DA8, 0)
 
+// CareerPagesUnusedZero2
 static void decomp_00374DB0(void) {
     return ret(0);
 }
 DECOMP_PORT(00374DB0, 0)
 
+// CareerPagesUnusedNothing1
 static void decomp_00374DB8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DB8, 0)
 
+// CareerPagesUnusedNothing2
 static void decomp_00374DC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DC0, 0)
 
+// CareerPagesUnusedNothing3
 static void decomp_00374DC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DC8, 0)
 
+// CareerPagesUnusedNothing4
 static void decomp_00374DD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DD0, 0)
 
+// CareerPagesUnusedNothing5
 static void decomp_00374DD8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DD8, 0)
 
+// CareerPagesUnusedNothing6
 static void decomp_00374DE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DE0, 0)
 
+// CareerPagesUnusedNothing7
 static void decomp_00374DE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DE8, 0)
 
+// CareerPagesUnusedNothing8
 static void decomp_00374DF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DF0, 0)
 
+// CareerPagesUnusedNothing9
 static void decomp_00374DF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374DF8, 0)
 
+// CareerPagesUnusedNothing10
 static void decomp_00374E00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E00, 0)
 
+// CareerPagesUnusedNothing11
 static void decomp_00374E08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E08, 0)
 
+// CareerPagesUnusedRedraw1
 static void decomp_00374E10(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(00374E10, 0)
 
+// CareerPagesUnusedNothing12
 static void decomp_00374E18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E18, 0)
 
+// PageInit25
 static void decomp_00374E20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -508,35 +542,41 @@ static void decomp_00374E20(void) {
 }
 DECOMP_PORT(00374E20, 0)
 
+// CareerPagesUnusedZero3
 static void decomp_00374E48(void) {
     return ret(0);
 }
 DECOMP_PORT(00374E48, 0)
 
+// CareerPagesUnusedNothing13
 static void decomp_00374E50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E50, 0)
 
+// CareerPagesUnusedNothing14
 static void decomp_00374E58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E58, 0)
 
+// CareerPagesUnusedNothing15
 static void decomp_00374E60(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E60, 0)
 
+// CareerPagesUnusedNothing16
 static void decomp_00374E68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00374E68, 0)
 
+// RepairMoveIn
 static void decomp_00374E70(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -562,6 +602,7 @@ static void decomp_00374E70(void) {
 }
 DECOMP_PORT(00374E70, 0)
 
+// RepairApply
 static void decomp_00374F28(void) {
     Frame frame(0x40);
     const Num x0 = arg_f(0);
@@ -587,11 +628,13 @@ static void decomp_00374F28(void) {
 }
 DECOMP_PORT(00374F28, kDiffNoResult)
 
+// RepairAfterFrame
 static void decomp_00375020(void) {
     return tail(f_00179910);
 }
 DECOMP_PORT(00375020, kDiffNoResult)
 
+// RepairInCareerOnly
 static void decomp_00375028(void) {
     Frame frame(0x10);
     if (call(f_002DE250, 0x375038) == 0) return tail(frame, f_00271420, 0xA);
@@ -599,6 +642,7 @@ static void decomp_00375028(void) {
 }
 DECOMP_PORT(00375028, 0)
 
+// RepairScreen
 static void decomp_00375058(void) {
     Frame frame(0x2C0);
     int32_t v11 = call(f_002E2EC8, 0x375084);
@@ -692,6 +736,7 @@ static void decomp_00375058(void) {
 }
 DECOMP_PORT(00375058, kDiffNoResult)
 
+// GarageDisableRows
 static void decomp_003753E8(void) {
     Frame frame(0x30);
     int32_t i = 1;
@@ -719,6 +764,7 @@ static void decomp_003753E8(void) {
 }
 DECOMP_PORT(003753E8, 0)
 
+// GarageDriveText
 static void decomp_00375470(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -728,6 +774,7 @@ static void decomp_00375470(void) {
 }
 DECOMP_PORT(00375470, kDiffNoResult)
 
+// GarageRepairText
 static void decomp_003754C8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -737,6 +784,7 @@ static void decomp_003754C8(void) {
 }
 DECOMP_PORT(003754C8, kDiffNoResult)
 
+// GarageCarStep
 static void decomp_00375520(void) {
     Frame frame(0x60);
     int32_t v7 = call(f_00271878, 0x37553C);
@@ -761,6 +809,7 @@ static void decomp_00375520(void) {
 }
 DECOMP_PORT(00375520, 0)
 
+// GarageScreen
 static void decomp_00375638(void) {
     Frame frame(0x950);
     const int32_t self = arg(0);
@@ -1259,6 +1308,7 @@ L376120:
 }
 DECOMP_PORT(00375638, 0)
 
+// GarageAskRepair
 static void decomp_003761E8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);

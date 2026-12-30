@@ -30,6 +30,7 @@ void f_003A3CC8(void), f_003A5FD0(void), f_003A7068(void);
 
 using namespace decomp_lang;
 
+// EfxStart
 static void decomp_002E7000(void) {
     Frame frame(0x20);
     call(f_00303280, 0x2E7014);
@@ -43,6 +44,7 @@ static void decomp_002E7000(void) {
 }
 DECOMP_PORT(002E7000, kDiffNoResult)
 
+// EfxFinish
 static void decomp_002E7058(void) {
     Frame frame(0x10);
     call(f_0032A828, 0x2E7068);
@@ -53,6 +55,7 @@ static void decomp_002E7058(void) {
 }
 DECOMP_PORT(002E7058, kDiffNoResult)
 
+// EfxRaceBegin
 static void decomp_002E7090(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -80,6 +83,7 @@ static void decomp_002E7090(void) {
 }
 DECOMP_PORT(002E7090, kDiffNoResult)
 
+// EfxRaceEnd
 static void decomp_002E7160(void) {
     Frame frame(0x10);
     call(f_0032E6A8, 0x2E7170);
@@ -104,6 +108,7 @@ static void decomp_002E7160(void) {
 }
 DECOMP_PORT(002E7160, kDiffNoResult)
 
+// EfxRaceReset
 static void decomp_002E7208(void) {
     Frame frame(0x10);
     call(f_002F0098, 0x2E7218);
@@ -121,6 +126,7 @@ static void decomp_002E7208(void) {
 }
 DECOMP_PORT(002E7208, kDiffNoResult)
 
+// EfxUpdate
 static void decomp_002E7278(void) {
     Frame frame(0x10);
     call(f_002E7748, 0x2E7288);
@@ -141,6 +147,7 @@ static void decomp_002E7278(void) {
 }
 DECOMP_PORT(002E7278, kDiffNoResult)
 
+// EfxDrawBeforeCars
 static void decomp_002E7300(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -157,6 +164,7 @@ static void decomp_002E7300(void) {
 }
 DECOMP_PORT(002E7300, kDiffNoResult)
 
+// EfxDrawAfterCars
 static void decomp_002E7368(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -172,11 +180,13 @@ static void decomp_002E7368(void) {
 }
 DECOMP_PORT(002E7368, kDiffNoResult)
 
+// EfxDrawLast
 static void decomp_002E73E8(void) {
     return tail(f_002EEAD8);
 }
 DECOMP_PORT(002E73E8, kDiffNoResult)
 
+// EfxCarDestroy
 static void decomp_002E73F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -192,6 +202,7 @@ static void decomp_002E73F0(void) {
 }
 DECOMP_PORT(002E73F0, kDiffNoResult)
 
+// EfxReadModels
 static void decomp_002E7450(void) {
     Frame frame(0xD0);
     int32_t v48;
@@ -234,6 +245,7 @@ static void decomp_002E7450(void) {
 }
 DECOMP_PORT(002E7450, kDiffNoResult)
 
+// EfxCarsBegin
 static void decomp_002E75C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -286,6 +298,7 @@ static void decomp_002E75C0(void) {
 }
 DECOMP_PORT(002E75C0, kDiffNoResult)
 
+// EfxCarsUpdate
 static void decomp_002E7748(void) {
     Frame frame(0x110);
     int32_t v130;
@@ -503,6 +516,7 @@ L2E7B38:
 }
 DECOMP_PORT(002E7748, kDiffNoResult)
 
+// EfxTimeRandom
 static void decomp_002E7BB8(void) {
     Frame frame(0x440);
     int32_t v37;
@@ -522,6 +536,7 @@ static void decomp_002E7BB8(void) {
 }
 DECOMP_PORT(002E7BB8, 0)
 
+// EffectsStaticInit
 static void decomp_002E7C98(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2E7CAC, 0x4AE508);
@@ -530,6 +545,7 @@ static void decomp_002E7C98(void) {
 }
 DECOMP_PORT(002E7C98, kDiffFloatRet)
 
+// EfxRandomSeed
 static void decomp_002E7CD0(void) {
     const int32_t self = arg(0);
     i32(0x3D9438) = self;
@@ -537,6 +553,7 @@ static void decomp_002E7CD0(void) {
 }
 DECOMP_PORT(002E7CD0, kDiffNoResult)
 
+// EfxScratchEnd
 static void decomp_002E7CE0(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
@@ -549,6 +566,7 @@ static void decomp_002E7CE0(void) {
 }
 DECOMP_PORT(002E7CE0, kDiffNoResult)
 
+// EfxCarsEnd
 static void decomp_002E7D28(void) {
     Frame frame(0x30);
     int32_t v8 = result();
@@ -562,12 +580,14 @@ static void decomp_002E7D28(void) {
 }
 DECOMP_PORT(002E7D28, kDiffNoResult)
 
+// EfxModelOfCar
 static void decomp_002E7D78(void) {
     const int32_t self = arg(0);
     return ret(i32(0x3D943C) + self * 0x28);
 }
 DECOMP_PORT(002E7D78, 0)
 
+// EfxModelsEnd
 static void decomp_002E7D90(void) {
     Frame frame(0x30);
     int32_t v23 = result();
@@ -594,6 +614,7 @@ static void decomp_002E7D90(void) {
 }
 DECOMP_PORT(002E7D90, kDiffNoResult)
 
+// EfxExhaustOf
 static void decomp_002E7E08(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -601,6 +622,7 @@ static void decomp_002E7E08(void) {
 }
 DECOMP_PORT(002E7E08, 0)
 
+// EfxReadPoint
 static void decomp_002E7E18(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -625,6 +647,7 @@ static void decomp_002E7E18(void) {
 }
 DECOMP_PORT(002E7E18, kDiffNoResult)
 
+// EfxReadPointOr
 static void decomp_002E7EE8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -644,6 +667,7 @@ static void decomp_002E7EE8(void) {
 }
 DECOMP_PORT(002E7EE8, kDiffFloatRet | kDiffNoResult)
 
+// EfxReadNumber
 static void decomp_002E7F90(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -663,6 +687,7 @@ static void decomp_002E7F90(void) {
 }
 DECOMP_PORT(002E7F90, 0)
 
+// EfxReadWhole
 static void decomp_002E8030(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -681,6 +706,7 @@ static void decomp_002E8030(void) {
 }
 DECOMP_PORT(002E8030, 0)
 
+// EfxReadWholeOr
 static void decomp_002E80C0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -700,6 +726,7 @@ static void decomp_002E80C0(void) {
 }
 DECOMP_PORT(002E80C0, 0)
 
+// EfxReadSwitch
 static void decomp_002E8160(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -718,6 +745,7 @@ static void decomp_002E8160(void) {
 }
 DECOMP_PORT(002E8160, 0)
 
+// EfxReadSwitchOr
 static void decomp_002E81F0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -737,6 +765,7 @@ static void decomp_002E81F0(void) {
 }
 DECOMP_PORT(002E81F0, 0)
 
+// EfxReadText
 static void decomp_002E8290(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -755,6 +784,7 @@ static void decomp_002E8290(void) {
 }
 DECOMP_PORT(002E8290, 0)
 
+// EfxReadTextOr
 static void decomp_002E8320(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -774,6 +804,7 @@ static void decomp_002E8320(void) {
 }
 DECOMP_PORT(002E8320, 0)
 
+// EfxReadTable
 static void decomp_002E83C0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -792,6 +823,7 @@ static void decomp_002E83C0(void) {
 }
 DECOMP_PORT(002E83C0, 0)
 
+// EfxHasSetting
 static void decomp_002E8450(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -800,6 +832,7 @@ static void decomp_002E8450(void) {
 }
 DECOMP_PORT(002E8450, 0)
 
+// EfxHasTable
 static void decomp_002E8478(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -810,6 +843,7 @@ static void decomp_002E8478(void) {
 }
 DECOMP_PORT(002E8478, 0)
 
+// EfxReadExhausts
 static void decomp_002E84B0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -845,6 +879,7 @@ static void decomp_002E84B0(void) {
 }
 DECOMP_PORT(002E84B0, 0)
 
+// EfxCarRead
 static void decomp_002E8588(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -861,6 +896,7 @@ static void decomp_002E8588(void) {
 }
 DECOMP_PORT(002E8588, 0)
 
+// EfxCarInit
 static void decomp_002E8608(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -871,6 +907,7 @@ static void decomp_002E8608(void) {
 }
 DECOMP_PORT(002E8608, 0)
 
+// RandomFloatBetween
 static void decomp_002E8648(void) {
     Frame frame(0x20);
     const Num x0 = arg_f(0);
@@ -891,6 +928,7 @@ static void decomp_002E8648(void) {
 }
 DECOMP_PORT(002E8648, kDiffFloatRet | kDiffNoResult)
 
+// EfxRandomBetween
 static void decomp_002E86D8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -899,6 +937,7 @@ static void decomp_002E86D8(void) {
 }
 DECOMP_PORT(002E86D8, 0)
 
+// EfxRandomBelow
 static void decomp_002E8718(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -906,12 +945,14 @@ static void decomp_002E8718(void) {
 }
 DECOMP_PORT(002E8718, 0)
 
+// EfxRandom
 static void decomp_002E8748(void) {
     Frame frame(0x10);
     return ret(call(f_002E87C0, 0x2E8758));
 }
 DECOMP_PORT(002E8748, 0)
 
+// EfxCarInfo
 static void decomp_002E8768(void) {
     const int32_t self = arg(0);
     if (i32(0x3D942C) == 0) return ret(i32(0x3D9420) + self * 0x120);
@@ -919,16 +960,19 @@ static void decomp_002E8768(void) {
 }
 DECOMP_PORT(002E8768, 0)
 
+// EfxCarCount
 static void decomp_002E87A0(void) {
     return ret(i32(0x3D9428));
 }
 DECOMP_PORT(002E87A0, 0)
 
+// EfxRacerCount
 static void decomp_002E87B0(void) {
     return ret(i32(0x3D9424));
 }
 DECOMP_PORT(002E87B0, 0)
 
+// EfxRandomStep
 static void decomp_002E87C0(void) {
     int32_t v12 = (i32(0x3D9438) * 0x12B9B0A1 + 0x1CCE8AC1) & 0x7FFFFFFF;
     i32(0x3D9438) = v12;

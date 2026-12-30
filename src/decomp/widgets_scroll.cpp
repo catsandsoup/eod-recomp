@@ -23,6 +23,7 @@ void f_003A5E1C(void), f_003A5FD0(void), f_003A7068(void), f_003A778C(void), f_0
 
 using namespace decomp_lang;
 
+// ScrollBarInit
 static void decomp_00284F98(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -76,6 +77,7 @@ static void decomp_00284F98(void) {
 }
 DECOMP_PORT(00284F98, 0)
 
+// ScrollBarLeftDown
 static void decomp_00285150(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -153,6 +155,7 @@ static void decomp_00285150(void) {
 }
 DECOMP_PORT(00285150, kDiffFloatRet)
 
+// ScrollBarDrawOnCanvas
 static void decomp_002853D8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -232,6 +235,7 @@ static void decomp_002853D8(void) {
 }
 DECOMP_PORT(002853D8, 0)
 
+// ScrollBarDraw
 static void decomp_002858A0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -335,6 +339,7 @@ static void decomp_002858A0(void) {
 }
 DECOMP_PORT(002858A0, 0)
 
+// PageForgetWatched
 static void decomp_00285DA8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -342,6 +347,7 @@ static void decomp_00285DA8(void) {
 }
 DECOMP_PORT(00285DA8, 0)
 
+// PageAddItems
 static void decomp_00285DB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -349,6 +355,7 @@ static void decomp_00285DB0(void) {
 }
 DECOMP_PORT(00285DB0, 0)
 
+// MenuInit
 static void decomp_00285DC0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -394,6 +401,7 @@ static void decomp_00285DC0(void) {
 }
 DECOMP_PORT(00285DC0, 0)
 
+// MenuDrawOnCanvas
 static void decomp_00285FC0(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -473,6 +481,7 @@ L28617C:
 }
 DECOMP_PORT(00285FC0, 0)
 
+// MenuMouseMove
 static void decomp_002861C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -529,6 +538,7 @@ static void decomp_002861C0(void) {
 }
 DECOMP_PORT(002861C0, 0)
 
+// ImageWidgetDestroy
 static void decomp_002862C8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -540,6 +550,7 @@ static void decomp_002862C8(void) {
 }
 DECOMP_PORT(002862C8, 0)
 
+// ImageWidgetMarkChanged
 static void decomp_00286320(void) {
     const int32_t self = arg(0);
     if (i32(self + 0x1C) != 0) i32(self + 0x23C) = 1;
@@ -547,6 +558,7 @@ static void decomp_00286320(void) {
 }
 DECOMP_PORT(00286320, 0)
 
+// TextImageDestroy
 static void decomp_00286338(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -557,6 +569,7 @@ static void decomp_00286338(void) {
 }
 DECOMP_PORT(00286338, 0)
 
+// ArtImageDestroy
 static void decomp_00286380(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -568,6 +581,7 @@ static void decomp_00286380(void) {
 }
 DECOMP_PORT(00286380, 0)
 
+// PictureImageDestroy
 static void decomp_002863D0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -578,6 +592,7 @@ static void decomp_002863D0(void) {
 }
 DECOMP_PORT(002863D0, 0)
 
+// CircleListDestroy
 static void decomp_00286418(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -588,6 +603,7 @@ static void decomp_00286418(void) {
 }
 DECOMP_PORT(00286418, 0)
 
+// CircleListDraw
 static void decomp_00286460(void) {
     Frame frame(0x1B0);
     const int32_t self = arg(0);
@@ -895,6 +911,7 @@ L286AF8:
 }
 DECOMP_PORT(00286460, 0)
 
+// BottomBarInit
 static void decomp_00286B58(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -988,6 +1005,7 @@ static void decomp_00286B58(void) {
 }
 DECOMP_PORT(00286B58, 0)
 
+// BottomBarDestroy
 static void decomp_00286E18(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -999,6 +1017,7 @@ static void decomp_00286E18(void) {
 }
 DECOMP_PORT(00286E18, 0)
 
+// BottomBarDraw
 static void decomp_00286E68(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1107,6 +1126,7 @@ L287018:
 }
 DECOMP_PORT(00286E68, 0)
 
+// BottomBarKeyDown
 static void decomp_00287230(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -1199,6 +1219,7 @@ L287258:
 }
 DECOMP_PORT(00287230, 0)
 
+// BarTabInit
 static void decomp_00287390(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -1245,6 +1266,7 @@ static void decomp_00287390(void) {
 }
 DECOMP_PORT(00287390, 0)
 
+// BarTabOpen
 static void decomp_00287508(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1254,6 +1276,7 @@ static void decomp_00287508(void) {
 }
 DECOMP_PORT(00287508, 0)
 
+// BarTabKeyDown
 static void decomp_00287548(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1346,6 +1369,7 @@ L2876A8:
 }
 DECOMP_PORT(00287548, 0)
 
+// BarTabDraw
 static void decomp_002876C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1359,6 +1383,7 @@ static void decomp_002876C8(void) {
 }
 DECOMP_PORT(002876C8, 0)
 
+// MenuImageDestroy
 static void decomp_00287708(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1372,6 +1397,7 @@ static void decomp_00287708(void) {
 }
 DECOMP_PORT(00287708, 0)
 
+// MenuImageCheckWatched
 static void decomp_00287768(void) {
     const int32_t self = arg(0);
     if (i32(self + 0x254) != i32(i32(self + 0x26C) + 0xC)) {
@@ -1383,6 +1409,7 @@ static void decomp_00287768(void) {
 }
 DECOMP_PORT(00287768, 0)
 
+// MovieWidgetDestroy
 static void decomp_002877A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1394,6 +1421,7 @@ static void decomp_002877A0(void) {
 }
 DECOMP_PORT(002877A0, 0)
 
+// MovieWidgetCheckWatched
 static void decomp_002877F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1428,6 +1456,7 @@ L287880:
 }
 DECOMP_PORT(002877F0, 0)
 
+// DynamicLoadBackgroundDestroy
 static void decomp_002878A8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1440,6 +1469,7 @@ static void decomp_002878A8(void) {
 }
 DECOMP_PORT(002878A8, 0)
 
+// DynamicLoadBackgroundDraw
 static void decomp_00287900(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(self + 0x25C);
@@ -1448,6 +1478,7 @@ static void decomp_00287900(void) {
 }
 DECOMP_PORT(00287900, 0)
 
+// FadeButtonInit
 static void decomp_00287930(void) {
     Frame frame(0x160);
     const int32_t self = arg(0);
@@ -1496,6 +1527,7 @@ static void decomp_00287930(void) {
 }
 DECOMP_PORT(00287930, 0)
 
+// FadeButtonDestroy
 static void decomp_00287AA0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1510,6 +1542,7 @@ static void decomp_00287AA0(void) {
 }
 DECOMP_PORT(00287AA0, 0)
 
+// FadeButtonCheckWatched
 static void decomp_00287B08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1588,6 +1621,7 @@ L287D40:
 }
 DECOMP_PORT(00287B08, 0)
 
+// FadeButtonDraw
 static void decomp_00287D60(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1619,6 +1653,7 @@ static void decomp_00287D60(void) {
 }
 DECOMP_PORT(00287D60, 0)
 
+// TextBoxInit
 static void decomp_00287E68(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1671,6 +1706,7 @@ static void decomp_00287E68(void) {
 }
 DECOMP_PORT(00287E68, 0)
 
+// TextBoxDestroy
 static void decomp_00288058(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1685,6 +1721,7 @@ static void decomp_00288058(void) {
 }
 DECOMP_PORT(00288058, 0)
 
+// TextBoxSetTurned
 static void decomp_002880C8(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -1825,6 +1862,7 @@ static void decomp_002880C8(void) {
 }
 DECOMP_PORT(002880C8, kDiffNoResult)
 
+// TextBoxDraw
 static void decomp_002884E0(void) {
     Frame frame(0x300);
     const int32_t self = arg(0);
@@ -2010,6 +2048,7 @@ L2888D4:
 }
 DECOMP_PORT(002884E0, 0)
 
+// ButtonListInit
 static void decomp_00288928(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2101,6 +2140,7 @@ static void decomp_00288928(void) {
 }
 DECOMP_PORT(00288928, 0)
 
+// ButtonListDestroy
 static void decomp_00288BE0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2117,12 +2157,14 @@ static void decomp_00288BE0(void) {
 }
 DECOMP_PORT(00288BE0, 0)
 
+// ButtonListCheckWatched
 static void decomp_00288C50(void) {
     const int32_t self = arg(0);
     return tail(f_0027FD30, self);
 }
 DECOMP_PORT(00288C50, 0)
 
+// ButtonListStep
 static void decomp_00288C58(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2259,6 +2301,7 @@ L288F0C:
 }
 DECOMP_PORT(00288C58, kDiffNoResult)
 
+// ButtonListDraw
 static void decomp_00288F30(void) {
     Frame frame(0x1E0);
     const int32_t self = arg(0);
@@ -2460,6 +2503,7 @@ L288FD4:
 }
 DECOMP_PORT(00288F30, 0)
 
+// ButtonListKeyDown
 static void decomp_002895E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2517,12 +2561,14 @@ static void decomp_002895E0(void) {
 }
 DECOMP_PORT(002895E0, 0)
 
+// MenuBtnLeftUp
 static void decomp_00289720(void) {
     const int32_t self = arg(0);
     return tail(f_0027B7E8, self + 0x26C, 1);
 }
 DECOMP_PORT(00289720, 0)
 
+// RotImageInit
 static void decomp_00289730(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2549,6 +2595,7 @@ static void decomp_00289730(void) {
 }
 DECOMP_PORT(00289730, 0)
 
+// RotImageDestroy
 static void decomp_00289860(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2564,6 +2611,7 @@ static void decomp_00289860(void) {
 }
 DECOMP_PORT(00289860, 0)
 
+// RotImageDraw
 static void decomp_002898C8(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -2716,6 +2764,7 @@ static void decomp_002898C8(void) {
 }
 DECOMP_PORT(002898C8, 0)
 
+// ControlButtonInit
 static void decomp_00289D40(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2784,6 +2833,7 @@ L289E94:
 }
 DECOMP_PORT(00289D40, 0)
 
+// ControlButtonDestroy
 static void decomp_00289F38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2801,6 +2851,7 @@ static void decomp_00289F38(void) {
 }
 DECOMP_PORT(00289F38, 0)
 
+// ControlButtonDraw
 static void decomp_00289FA0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -2832,6 +2883,7 @@ static void decomp_00289FA0(void) {
 }
 DECOMP_PORT(00289FA0, 0)
 
+// RotImageSetTurned
 static void decomp_0028A048(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);

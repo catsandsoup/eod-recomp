@@ -20,6 +20,7 @@ void f_00355290(void), f_0035DF10(void), f_00361708(void), f_00361BC8(void), f_0
 
 using namespace decomp_lang;
 
+// CarFlagsBegin
 static void decomp_0032C348(void) {
     Frame frame(0x20);
     int32_t v9 = call(f_0012E7D0, 0x32C36C, 0x3400, 0x424008 /* "carflag mesh tab" */);
@@ -62,17 +63,20 @@ static void decomp_0032C348(void) {
 }
 DECOMP_PORT(0032C348, kDiffNoResult)
 
+// CarFlagsResetJump
 static void decomp_0032C4C0(void) {
     return tail(f_0032E0D8);
 }
 DECOMP_PORT(0032C4C0, kDiffNoResult)
 
+// CarFlagsUpdate
 static void decomp_0032C4C8(void) {
     if (i32(0x3DC1B4) <= 0) return ret(0x3E0000);
     return tail(f_0032DB08);
 }
 DECOMP_PORT(0032C4C8, kDiffNoResult)
 
+// CarFlagsDraw
 static void decomp_0032C4E8(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00179888, 0x32C4F8);
@@ -88,6 +92,7 @@ static void decomp_0032C4E8(void) {
 }
 DECOMP_PORT(0032C4E8, kDiffNoResult)
 
+// CarFlagsAreWanted
 static void decomp_0032C538(void) {
     Frame frame(0x210);
     const int32_t self = arg(0);
@@ -124,6 +129,7 @@ static void decomp_0032C538(void) {
 }
 DECOMP_PORT(0032C538, 0)
 
+// CarFlagAxes
 static void decomp_0032C5F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -169,6 +175,7 @@ static void decomp_0032C5F8(void) {
 }
 DECOMP_PORT(0032C5F8, kDiffNoResult)
 
+// CarFlagsReadModels
 static void decomp_0032C738(void) {
     Frame frame(0x110);
     int32_t v20;
@@ -212,6 +219,7 @@ static void decomp_0032C738(void) {
 }
 DECOMP_PORT(0032C738, kDiffNoResult)
 
+// CarFlagHang
 static void decomp_0032C918(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -262,6 +270,7 @@ static void decomp_0032C918(void) {
 }
 DECOMP_PORT(0032C918, kDiffNoResult)
 
+// CarFlagsMovePoles
 static void decomp_0032CB88(void) {
     Frame frame(0x60);
     int32_t v5 = i32(0x3DC1B4);
@@ -346,6 +355,7 @@ static void decomp_0032CB88(void) {
 }
 DECOMP_PORT(0032CB88, kDiffNoResult)
 
+// CarFlagsDrawPoles
 static void decomp_0032CFB0(void) {
     Frame frame(0x50);
     int32_t v5 = i32(0x3DC1B4);
@@ -432,6 +442,7 @@ static void decomp_0032CFB0(void) {
 }
 DECOMP_PORT(0032CFB0, kDiffNoResult)
 
+// CarFlagsWind
 static void decomp_0032D3C0(void) {
     Frame frame(0x30);
     call(f_00211460, 0x32D3D0, frame.sp);
@@ -486,6 +497,7 @@ static void decomp_0032D3C0(void) {
 }
 DECOMP_PORT(0032D3C0, kDiffNoResult)
 
+// CarFlagsMoveCloth
 static void decomp_0032D590(void) {
     Frame frame(0x90);
     int32_t v5 = i32(0x3DC1B4);
@@ -595,6 +607,7 @@ static void decomp_0032D590(void) {
 }
 DECOMP_PORT(0032D590, kDiffNoResult)
 
+// CarFlagsStep
 static void decomp_0032DB08(void) {
     Frame frame(0x10);
     if (abs(call_f(f_002114B0, 0x32DB18)) <= 1.1920929e-07f) return ret(1);
@@ -604,6 +617,7 @@ static void decomp_0032DB08(void) {
 }
 DECOMP_PORT(0032DB08, kDiffNoResult)
 
+// CarFlagsDrawCloth
 static void decomp_0032DB68(void) {
     Frame frame(0x110);
     int32_t v128;
@@ -720,12 +734,14 @@ L32DEBC:
 }
 DECOMP_PORT(0032DB68, kDiffNoResult)
 
+// CarFlagsStaticInit
 static void decomp_0032DF18(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x32DF2C, 0x4AF190));
 }
 DECOMP_PORT(0032DF18, 0)
 
+// CarFlagOnBreak
 static void decomp_0032DF38(void) {
     const int32_t self = arg(0);
     int32_t v18;
@@ -753,6 +769,7 @@ static void decomp_0032DF38(void) {
 }
 DECOMP_PORT(0032DF38, 0)
 
+// CarFlagsHideOwn
 static void decomp_0032DFA8(void) {
     Frame frame(0xA0);
     int32_t v32;
@@ -795,6 +812,7 @@ L32E090:
 }
 DECOMP_PORT(0032DFA8, kDiffNoResult)
 
+// CarFlagsReset
 static void decomp_0032E0D8(void) {
     int32_t v1 = i32(0x3DC1B4);
     int32_t i = 0;
@@ -812,6 +830,7 @@ static void decomp_0032E0D8(void) {
 }
 DECOMP_PORT(0032E0D8, kDiffNoResult)
 
+// CarFlagTextureName
 static void decomp_0032E120(void) {
     Frame frame(0x10);
     int32_t v14;
@@ -826,6 +845,7 @@ static void decomp_0032E120(void) {
 }
 DECOMP_PORT(0032E120, 0)
 
+// CarFlagsEnd
 static void decomp_0032E168(void) {
     Frame frame(0x50);
     call(f_0021CAF8, 0x32E19C, 0x32DF38);

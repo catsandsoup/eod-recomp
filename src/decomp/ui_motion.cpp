@@ -12,6 +12,7 @@ void f_002A0D68(void), f_00331E48(void), f_00337718(void), f_0039BB28(void), f_0
 
 using namespace decomp_lang;
 
+// UiTimeStartOver
 static void decomp_0029E560(void) {
     Frame frame(0x10);
     int32_t v9 = 0x989680 < i32(0x4A7E90) - i32(0x4A7E88);
@@ -21,6 +22,7 @@ static void decomp_0029E560(void) {
 }
 DECOMP_PORT(0029E560, kDiffNoResult)
 
+// UiTimeReset
 static void decomp_0029E5B0(void) {
     Frame frame(0x10);
     i32(0x4A7E88) = call(f_00337718, 0x29E5C0);
@@ -28,6 +30,7 @@ static void decomp_0029E5B0(void) {
 }
 DECOMP_PORT(0029E5B0, kDiffNoResult)
 
+// UiTimeResume
 static void decomp_0029E5D8(void) {
     Frame frame(0x20);
     i32(0x3D7454) = 0;
@@ -40,6 +43,7 @@ static void decomp_0029E5D8(void) {
 }
 DECOMP_PORT(0029E5D8, kDiffNoResult)
 
+// UiTimeStaticInit
 static void decomp_0029E638(void) {
     Frame frame(0x10);
     call(f_00119290, 0x29E64C, 0x4A7E80);
@@ -53,6 +57,7 @@ static void decomp_0029E638(void) {
 }
 DECOMP_PORT(0029E638, 0)
 
+// UiTimeUpdate
 static void decomp_0029E688(void) {
     Frame frame(0x20);
     int32_t v0 = 0x3D0000;
@@ -66,18 +71,21 @@ static void decomp_0029E688(void) {
 }
 DECOMP_PORT(0029E688, kDiffNoResult)
 
+// UiTimePause
 static void decomp_0029E6D0(void) {
     i32(0x3D7450) = 1;
     return ret(1);
 }
 DECOMP_PORT(0029E6D0, kDiffNoResult)
 
+// UiTimeSeconds
 static void decomp_0029E6E0(void) {
     int32_t v7 = i32(0x4A7E90) - i32(0x4A7E88);
     return ret_f(to_float(v7) * 0.001f, v7);
 }
 DECOMP_PORT(0029E6E0, kDiffFloatRet)
 
+// MotionTurnIn
 static void decomp_0029E718(void) {
     Frame frame(0x130);
     const Num x0 = arg_f(0);
@@ -239,6 +247,7 @@ static void decomp_0029E718(void) {
 }
 DECOMP_PORT(0029E718, 0)
 
+// MotionTurnOut
 static void decomp_0029EC18(void) {
     Frame frame(0x130);
     const Num x0 = arg_f(0);
@@ -400,6 +409,7 @@ static void decomp_0029EC18(void) {
 }
 DECOMP_PORT(0029EC18, 0)
 
+// MotionTurnAround
 static void decomp_0029F118(void) {
     Frame frame(0x140);
     const Num x0 = arg_f(0);
@@ -564,6 +574,7 @@ static void decomp_0029F118(void) {
 }
 DECOMP_PORT(0029F118, 0)
 
+// MotionScaleIn
 static void decomp_0029F648(void) {
     Frame frame(0x60);
     const Num x0 = arg_f(0);
@@ -615,6 +626,7 @@ static void decomp_0029F648(void) {
 }
 DECOMP_PORT(0029F648, 0)
 
+// MotionStaticInit
 static void decomp_0029F840(void) {
     Frame frame(0x10);
     call(f_00119290, 0x29F854, 0x4A7EA0);
@@ -623,6 +635,7 @@ static void decomp_0029F840(void) {
 }
 DECOMP_PORT(0029F840, 0)
 
+// EaseFirstHalf
 static void decomp_0029F870(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v13
@@ -630,6 +643,7 @@ static void decomp_0029F870(void) {
 }
 DECOMP_PORT(0029F870, kDiffFloatRet)
 
+// EaseSecondHalf
 static void decomp_0029F8A8(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v11
@@ -637,6 +651,7 @@ static void decomp_0029F8A8(void) {
 }
 DECOMP_PORT(0029F8A8, kDiffFloatRet)
 
+// EaseOneMinus
 static void decomp_0029F8D8(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v7
@@ -644,6 +659,7 @@ static void decomp_0029F8D8(void) {
 }
 DECOMP_PORT(0029F8D8, kDiffFloatRet)
 
+// EaseFourthPower
 static void decomp_0029F8F8(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v9
@@ -653,6 +669,7 @@ static void decomp_0029F8F8(void) {
 }
 DECOMP_PORT(0029F8F8, kDiffFloatRet | kDiffNoResult)
 
+// EaseSlowStart
 static void decomp_0029F920(void) {
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v9
@@ -661,6 +678,7 @@ static void decomp_0029F920(void) {
 }
 DECOMP_PORT(0029F920, kDiffFloatRet)
 
+// MotionScale
 static void decomp_0029F948(void) {
     Frame frame(0x40);
     const Num x0 = arg_f(0);
@@ -689,6 +707,7 @@ static void decomp_0029F948(void) {
 }
 DECOMP_PORT(0029F948, 0)
 
+// MotionFade
 static void decomp_0029F9F8(void) {
     Frame frame(0x20);
     const Num x0 = arg_f(0);
@@ -698,6 +717,7 @@ static void decomp_0029F9F8(void) {
 }
 DECOMP_PORT(0029F9F8, 0)
 
+// MotionFadeScale
 static void decomp_0029FA20(void) {
     Frame frame(0x40);
     const Num x0 = arg_f(0);
@@ -717,6 +737,7 @@ static void decomp_0029FA20(void) {
 }
 DECOMP_PORT(0029FA20, 0)
 
+// MotionMoveScale
 static void decomp_0029FA78(void) {
     Frame frame(0x60);
     const Num x0 = arg_f(0);
@@ -747,6 +768,7 @@ static void decomp_0029FA78(void) {
 }
 DECOMP_PORT(0029FA78, 0)
 
+// MotionOfGroup
 static void decomp_0029FB78(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -756,6 +778,7 @@ static void decomp_0029FB78(void) {
 }
 DECOMP_PORT(0029FB78, 0)
 
+// MotionOfGroupSlide
 static void decomp_0029FB98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -806,6 +829,7 @@ static void decomp_0029FB98(void) {
 }
 DECOMP_PORT(0029FB98, 0)
 
+// MotionPathX
 static void decomp_0029FD78(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -816,6 +840,7 @@ static void decomp_0029FD78(void) {
 }
 DECOMP_PORT(0029FD78, kDiffFloatRet)
 
+// MotionPathY
 static void decomp_0029FDC8(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -826,6 +851,7 @@ static void decomp_0029FDC8(void) {
 }
 DECOMP_PORT(0029FDC8, kDiffFloatRet)
 
+// MotionPathScale
 static void decomp_0029FE18(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -836,6 +862,7 @@ static void decomp_0029FE18(void) {
 }
 DECOMP_PORT(0029FE18, kDiffFloatRet)
 
+// MotionPathFade
 static void decomp_0029FE58(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
@@ -846,6 +873,7 @@ static void decomp_0029FE58(void) {
 }
 DECOMP_PORT(0029FE58, kDiffFloatRet)
 
+// MotionPathPush
 static void decomp_0029FE98(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -866,6 +894,7 @@ static void decomp_0029FE98(void) {
 }
 DECOMP_PORT(0029FE98, kDiffFloatRet)
 
+// MotionOfGroupTrain
 static void decomp_0029FFA8(void) {
     Frame frame(0xC40);
     const int32_t self = arg(0);
@@ -1334,6 +1363,7 @@ L2A0874:
 }
 DECOMP_PORT(0029FFA8, 0)
 
+// UiMotionStaticInit
 static void decomp_002A0A90(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2A0AA4, 0x4A7EC0);
@@ -1346,72 +1376,84 @@ static void decomp_002A0A90(void) {
 }
 DECOMP_PORT(002A0A90, 0)
 
+// MotionOff
 static void decomp_002A0AD0(void) {
     i32(0x4A7EC8) = 0;
     return ret(0x4A0000);
 }
 DECOMP_PORT(002A0AD0, kDiffNoResult)
 
+// MotionOn
 static void decomp_002A0AE0(void) {
     i32(0x4A7EC8) = 1;
     return ret(1);
 }
 DECOMP_PORT(002A0AE0, kDiffNoResult)
 
+// MotionNextIsQuick
 static void decomp_002A0AF0(void) {
     i32(0x3D7468) = 1;
     return ret(1);
 }
 DECOMP_PORT(002A0AF0, kDiffNoResult)
 
+// MotionAllowIn
 static void decomp_002A0B00(void) {
     i32(i32(0x3D745C) + 0x78) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B00, kDiffNoResult)
 
+// MotionNextStartsStill
 static void decomp_002A0B10(void) {
     i32(0x3D7464) = 1;
     return ret(1);
 }
 DECOMP_PORT(002A0B10, kDiffNoResult)
 
+// MotionGoBackwards
 static void decomp_002A0B20(void) {
     i32(i32(0x3D745C) + 0x80) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B20, kDiffNoResult)
 
+// MotionLeave
 static void decomp_002A0B38(void) {
     i32(i32(0x3D745C) + 0x78) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B38, kDiffNoResult)
 
+// MotionHoldOutOff
 static void decomp_002A0B50(void) {
     i32(i32(0x3D745C) + 0x74) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B50, 0)
 
+// MotionHoldInOff
 static void decomp_002A0B60(void) {
     i32(i32(0x3D745C) + 0x70) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B60, 0)
 
+// MotionHoldOut
 static void decomp_002A0B70(void) {
     i32(i32(0x3D745C) + 0x74) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B70, 0)
 
+// MotionHoldIn
 static void decomp_002A0B88(void) {
     i32(i32(0x3D745C) + 0x70) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B88, 0)
 
+// MotionUseGroup
 static void decomp_002A0BA0(void) {
     const int32_t self = arg(0);
     int32_t v4 = i32(0x3D745C) + self * 4;
@@ -1420,6 +1462,7 @@ static void decomp_002A0BA0(void) {
 }
 DECOMP_PORT(002A0BA0, kDiffNoResult)
 
+// MotionPop
 static void decomp_002A0BC8(void) {
     Frame frame(0x30);
     int32_t v9;
@@ -1448,6 +1491,7 @@ static void decomp_002A0BC8(void) {
 }
 DECOMP_PORT(002A0BC8, kDiffNoResult)
 
+// MotionPush
 static void decomp_002A0C50(void) {
     Frame frame(0x20);
     int32_t v6;
@@ -1473,6 +1517,7 @@ static void decomp_002A0C50(void) {
 }
 DECOMP_PORT(002A0C50, kDiffNoResult)
 
+// MotionEnd
 static void decomp_002A0CE0(void) {
     i32(0x3D7460) = 0;
     return ret(0x3D0000);

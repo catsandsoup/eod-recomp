@@ -14,6 +14,7 @@ void f_003A6130(void), f_003A72D8(void), f_003A738C(void);
 
 using namespace decomp_lang;
 
+// MeshListBegin
 static void decomp_00357BB8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -111,6 +112,7 @@ static void decomp_00357E60(void) {
 }
 DECOMP_PORT(00357E60, 0)
 
+// MeshListDraw
 static void decomp_00357EC8(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -325,6 +327,7 @@ L358190:
 }
 DECOMP_PORT(00357EC8, 0)
 
+// MeshListFixUp
 static void decomp_00358F50(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -369,6 +372,7 @@ static void decomp_00358F50(void) {
 }
 DECOMP_PORT(00358F50, kDiffNoResult)
 
+// WorldDrawStaticInit
 static void decomp_00359070(void) {
     Frame frame(0x20);
     call(f_00119290, 0x359084, 0x4D2EF8);
@@ -385,6 +389,7 @@ static void decomp_00359070(void) {
 }
 DECOMP_PORT(00359070, kDiffNoResult)
 
+// PointerFixUp1
 static void decomp_003590F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -395,6 +400,7 @@ static void decomp_003590F0(void) {
 }
 DECOMP_PORT(003590F0, kDiffNoResult)
 
+// PointerFixUp2
 static void decomp_00359108(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -405,6 +411,7 @@ static void decomp_00359108(void) {
 }
 DECOMP_PORT(00359108, kDiffNoResult)
 
+// PointerFixUp3
 static void decomp_00359120(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -415,6 +422,7 @@ static void decomp_00359120(void) {
 }
 DECOMP_PORT(00359120, kDiffNoResult)
 
+// PointerFixUp4
 static void decomp_00359138(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -425,6 +433,7 @@ static void decomp_00359138(void) {
 }
 DECOMP_PORT(00359138, kDiffNoResult)
 
+// PointerFixUp5
 static void decomp_00359150(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -435,6 +444,7 @@ static void decomp_00359150(void) {
 }
 DECOMP_PORT(00359150, kDiffNoResult)
 
+// PointerFixUp6
 static void decomp_00359168(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -445,6 +455,7 @@ static void decomp_00359168(void) {
 }
 DECOMP_PORT(00359168, kDiffNoResult)
 
+// PointerFixUp7
 static void decomp_00359180(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -455,6 +466,7 @@ static void decomp_00359180(void) {
 }
 DECOMP_PORT(00359180, kDiffNoResult)
 
+// MeshListPartIsShown
 static void decomp_00359198(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -463,6 +475,7 @@ static void decomp_00359198(void) {
 }
 DECOMP_PORT(00359198, 0)
 
+// MeshListHidePart
 static void decomp_003591D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -472,6 +485,7 @@ static void decomp_003591D0(void) {
 }
 DECOMP_PORT(003591D0, 0)
 
+// MeshListSetMatrix
 static void decomp_003591F8(void) {
     Frame frame(0x20);
     const int32_t b = arg(1);
@@ -482,12 +496,14 @@ static void decomp_003591F8(void) {
 }
 DECOMP_PORT(003591F8, kDiffNoResult)
 
+// MeshListClear
 static void decomp_00359238(void) {
     i32(0x4D6F10) = 0;
     return ret(0x4D0000);
 }
 DECOMP_PORT(00359238, kDiffNoResult)
 
+// MeshListSetSeeThrough
 static void decomp_00359248(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -506,6 +522,7 @@ static void decomp_00359248(void) {
 }
 DECOMP_PORT(00359248, 0)
 
+// MeshListAddLight
 static void decomp_00359280(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -517,6 +534,7 @@ static void decomp_00359280(void) {
 }
 DECOMP_PORT(00359280, 0)
 
+// MeshListForgetTextures
 static void decomp_003592A0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -559,6 +577,7 @@ static void decomp_003592A0(void) {
 }
 DECOMP_PORT(003592A0, kDiffNoResult)
 
+// DrawItemOrder
 static void decomp_00359388(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -570,6 +589,7 @@ static void decomp_00359388(void) {
 }
 DECOMP_PORT(00359388, 0)
 
+// MeshOrderByTexture
 static void decomp_003593D8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);

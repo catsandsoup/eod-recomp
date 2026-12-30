@@ -7,6 +7,7 @@
 // Native code around it: hle_stream.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_0011F4A8(void), f_00125558(void), f_00270C10(void), f_00273790(void), f_00273890(void), f_00273988(void), f_00298900(void);
@@ -18,6 +19,7 @@ void f_003A5FD0(void), f_003A7068(void), f_003A7648(void), f_003A778C(void);
 
 using namespace decomp_lang;
 
+// LoadingTrackScreen
 static void decomp_002C18B8(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -71,7 +73,7 @@ static void decomp_002C1A20(void) {
     if (v31 != 0) {
         call(f_0034D5C0, 0x2C1A88);
         call(f_002C2DA0, 0x2C1AA0, Num(255.0f), Num(0.0f), Num(0.0f));
-        call(f_0034D8A0, 0x2C1AC0, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x2C1AC0, 0, 0, view::screen_width(), view::screen_height());
         int32_t v58 = 1;
         call(f_0034D988, 0x2C1AD4, 3);
         call(f_0034E530, 0x2C1AF8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
@@ -84,7 +86,7 @@ static void decomp_002C1A20(void) {
             v58 -= 2;
             call(f_0034D5C0, 0x2C1B40);
             call(f_002C2DA0, 0x2C1B54, Num(255.0f), Num(0.0f), Num(0.0f));
-            call(f_0034D8A0, 0x2C1B68, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+            call(f_0034D8A0, 0x2C1B68, 0, 0, view::screen_width(), view::screen_height());
             call(f_0034D988, 0x2C1B70, 3);
             call(f_0034E530, 0x2C1B94, Num(1.0f), Num(1000.0f), Num(1.4398968f));
             Num r123 = to_float(i32(0x3DC980));
@@ -94,7 +96,7 @@ static void decomp_002C1A20(void) {
             call(f_0033EC78, 0x2C1BD0);
             call(f_0034D5C0, 0x2C1BD8);
             call(f_002C2DA0, 0x2C1BEC, Num(255.0f), Num(0.0f), Num(0.0f));
-            call(f_0034D8A0, 0x2C1C00, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+            call(f_0034D8A0, 0x2C1C00, 0, 0, view::screen_width(), view::screen_height());
             call(f_0034D988, 0x2C1C08, 3);
             call(f_0034E530, 0x2C1C2C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
             Num r173 = to_float(i32(0x3DC980));
@@ -112,6 +114,7 @@ static void decomp_002C1A20(void) {
 }
 DECOMP_PORT_INSIDE(002C1A20, kDiffNoResult)
 
+// LoadingRaceScreen
 static void decomp_002C1CA8(void) {
     Frame frame(0x450);
     const int32_t self = arg(0);
@@ -216,6 +219,7 @@ static void decomp_002C1CA8(void) {
 }
 DECOMP_PORT(002C1CA8, 0)
 
+// LoadingKioskScreen
 static void decomp_002C2058(void) {
     Frame frame(0xB0);
     call(f_002C27C8, 0x2C206C);
@@ -259,7 +263,7 @@ static void decomp_002C2188(void) {
     call(f_0034D5C0, 0x2C21D8);
     call(f_002C2DA0, 0x2C21F0, Num(0.0f), Num(0.0f), Num(0.0f));
     int32_t v41 = 1;
-    call(f_0034D8A0, 0x2C2214, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+    call(f_0034D8A0, 0x2C2214, 0, 0, view::screen_width(), view::screen_height());
     call(f_0034D988, 0x2C221C, 3);
     call(f_0034E530, 0x2C2240, Num(1.0f), Num(1000.0f), Num(1.4398968f));
     Num r60 = to_float(i32(0x3DC980));
@@ -271,7 +275,7 @@ static void decomp_002C2188(void) {
         v41 -= 2;
         call(f_0034D5C0, 0x2C2288);
         call(f_002C2DA0, 0x2C2298, Num(0.0f), Num(0.0f), Num(0.0f));
-        call(f_0034D8A0, 0x2C22AC, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x2C22AC, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x2C22B4, 3);
         call(f_0034E530, 0x2C22D8, Num(1.0f), Num(1000.0f), Num(1.4398968f));
         Num r109 = to_float(i32(0x3DC980));
@@ -281,7 +285,7 @@ static void decomp_002C2188(void) {
         call(f_0033EC78, 0x2C2314);
         call(f_0034D5C0, 0x2C231C);
         call(f_002C2DA0, 0x2C232C, Num(0.0f), Num(0.0f), Num(0.0f));
-        call(f_0034D8A0, 0x2C2340, 0, 0, i32(0x3DC978), i32(0x3DC97C));
+        call(f_0034D8A0, 0x2C2340, 0, 0, view::screen_width(), view::screen_height());
         call(f_0034D988, 0x2C2348, 3);
         call(f_0034E530, 0x2C236C, Num(1.0f), Num(1000.0f), Num(1.4398968f));
         Num r158 = to_float(i32(0x3DC980));
@@ -294,6 +298,7 @@ static void decomp_002C2188(void) {
 }
 DECOMP_PORT_INSIDE(002C2188, 0)
 
+// LoadingScreenPick
 static void decomp_002C2408(void) {
     const int32_t self = arg(0);
     f32(0x4A8400) = -1.0f;
@@ -301,6 +306,7 @@ static void decomp_002C2408(void) {
 }
 DECOMP_PORT(002C2408, 0)
 
+// LoadingScreenDraw
 static void decomp_002C2420(void) {
     Frame frame(0x290);
     const int32_t self = arg(0);
@@ -383,6 +389,7 @@ static void decomp_002C2420(void) {
 }
 DECOMP_PORT(002C2420, 0)
 
+// LoadingScreenClose
 static void decomp_002C2730(void) {
     return tail(f_002A0B50);
 }

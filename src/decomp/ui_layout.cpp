@@ -9,6 +9,7 @@
 // Native code around it: decomp_hud_audio_cam.cpp, netplay_session.cpp, session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/view.h"
 
 extern "C" {
 void f_0012E870(void), f_0012EA98(void), f_00132548(void), f_00132638(void), f_001326F8(void), f_001347D0(void), f_001D2DC8(void);
@@ -33,6 +34,7 @@ void f_003A5E1C(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_0
 
 using namespace decomp_lang;
 
+// UiRunItems
 static void decomp_0026D148(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -53,11 +55,11 @@ static void decomp_0026D148(void) {
     i32(frame.sp + 0x1C) = i32(frame.sp + 0xC);
     i32(frame.sp + 0x20) = i32(frame.sp + 0x10);
     if (i32(frame.sp + 0x1C) == -999) {
-        int32_t v26 = i32(0x3DC978) - i32(frame.sp + 4);
+        int32_t v26 = view::screen_width() - i32(frame.sp + 4);
         i32(frame.sp + 0x1C) = (v26 + (int32_t)((uint32_t)(v26 >> 0x1F) >> 0x1F)) >> 1;
     }
     if (i32(frame.sp + 0x20) == -999) {
-        int32_t v36 = i32(0x3DC97C) - i32(frame.sp + 8);
+        int32_t v36 = view::screen_height() - i32(frame.sp + 8);
         i32(frame.sp + 0x20) = (v36 + (int32_t)((uint32_t)(v36 >> 0x1F) >> 0x1F)) >> 1;
     }
     i32(frame.sp + 0x24) = call(f_0027F968, 0x26D228, i32(i32(frame.sp) + 4), i32(frame.sp + 0x1C), i32(frame.sp + 0x20), i32(frame.sp + 4), i32(frame.sp + 8), i32(frame.sp + 0x14));
@@ -88,6 +90,7 @@ static void decomp_0026D148(void) {
 }
 DECOMP_PORT(0026D148, 0)
 
+// LayoutFindValue
 static void decomp_0026D3D8(void) {
     Frame frame(0x140);
     const int32_t self = arg(0);
@@ -115,11 +118,13 @@ static void decomp_0026D3D8(void) {
 }
 DECOMP_PORT(0026D3D8, 0)
 
+// LayoutDefaultValues
 static void decomp_0026D508(void) {
     return ret(0x4A191C);
 }
 DECOMP_PORT(0026D508, 0)
 
+// LayoutNothing
 static void decomp_0026D538(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -128,6 +133,7 @@ static void decomp_0026D538(void) {
 }
 DECOMP_PORT(0026D538, 0)
 
+// LayoutRunFree
 static void decomp_0026D568(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -146,6 +152,7 @@ static void decomp_0026D568(void) {
 }
 DECOMP_PORT(0026D568, kDiffNoResult)
 
+// WindowAddLayoutWidget
 static void decomp_0026D5E8(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -1270,6 +1277,7 @@ L2703DC:
 }
 DECOMP_PORT(0026D5E8, kDiffNoResult)
 
+// LayoutBuildWindow
 static void decomp_00270430(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1301,8 +1309,8 @@ static void decomp_00270430(void) {
             call(f_001D2DC8, 0x2704FC, i32(frame.sp + 0x20) + 0x28, 1);
         }
     }
-    i32(frame.sp + 0x24) = i32(0x3DC978);
-    i32(frame.sp + 0x28) = i32(0x3DC97C);
+    i32(frame.sp + 0x24) = view::screen_width();
+    i32(frame.sp + 0x28) = view::screen_height();
     i32(frame.sp + 0x2C) = i32(i32(frame.sp + 4) + 0xC) + 4;
     if (i32(frame.sp + 0x2C) != 0 && call(f_003A7E80, 0x270568, i32(frame.sp + 0x2C), 0x40FDB8 /* ".img" */) != 0 && call(f_001326F8, 0x27057C, i32(frame.sp + 0x2C)) != 0) {
         i32(frame.sp + 0x30) = call(f_00349078, 0x270590, i32(frame.sp + 0x2C));
@@ -1313,11 +1321,11 @@ static void decomp_00270430(void) {
         call(f_00349288, 0x2705E8, i32(frame.sp + 0x30));
     }
     if (i32(frame.sp + 8) == -999) {
-        int32_t v94 = i32(0x3DC978) - i32(frame.sp + 0x24);
+        int32_t v94 = view::screen_width() - i32(frame.sp + 0x24);
         i32(frame.sp + 8) = (v94 + (int32_t)((uint32_t)(v94 >> 0x1F) >> 0x1F)) >> 1;
     }
     if (i32(frame.sp + 0xC) == -999) {
-        int32_t v104 = i32(0x3DC97C) - i32(frame.sp + 0x28);
+        int32_t v104 = view::screen_height() - i32(frame.sp + 0x28);
         i32(frame.sp + 0xC) = (v104 + (int32_t)((uint32_t)(v104 >> 0x1F) >> 0x1F)) >> 1;
     }
     if (i32(frame.sp + 0x14) == 0) {
@@ -1413,6 +1421,7 @@ static void decomp_00270430(void) {
 DECOMP_PORT(00270430, kDiffNoResult)
 
 // MenuRun
+// UiRunLayout
 static void decomp_00270C10(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1443,6 +1452,7 @@ static void decomp_00270C10(void) {
 }
 DECOMP_PORT_INSIDE(00270C10, 0)
 
+// LayoutOpenKept
 static void decomp_00270D58(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1459,6 +1469,7 @@ static void decomp_00270D58(void) {
 }
 DECOMP_PORT(00270D58, 0)
 
+// LayoutCloseKept
 static void decomp_00270DF8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1469,6 +1480,7 @@ static void decomp_00270DF8(void) {
 }
 DECOMP_PORT(00270DF8, 0)
 
+// UiFocusedWindowValue
 static void decomp_00270E70(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_0027FB88, 0x270E88);
@@ -1476,18 +1488,21 @@ static void decomp_00270E70(void) {
 }
 DECOMP_PORT(00270E70, 0)
 
+// UiWindowDraw
 static void decomp_00270EB0(void) {
     Frame frame(0x20);
     return ret(call(f_0027FB58, 0x270EC8));
 }
 DECOMP_PORT(00270EB0, 0)
 
+// UiWindowFocusFirst
 static void decomp_00270EE0(void) {
     Frame frame(0x20);
     return ret(call(f_0027B8E0, 0x270EF8));
 }
 DECOMP_PORT(00270EE0, 0)
 
+// LayoutLoad
 static void decomp_00270F10(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1510,6 +1525,7 @@ static void decomp_00270F10(void) {
 }
 DECOMP_PORT(00270F10, 0)
 
+// LayoutFree
 static void decomp_00271028(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1518,6 +1534,7 @@ static void decomp_00271028(void) {
 }
 DECOMP_PORT(00271028, kDiffNoResult)
 
+// LayoutSave
 static void decomp_00271060(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1553,6 +1570,7 @@ static void decomp_00271060(void) {
 }
 DECOMP_PORT(00271060, 0)
 
+// LayoutRead
 static void decomp_002711B8(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1589,6 +1607,7 @@ static void decomp_002711B8(void) {
 }
 DECOMP_PORT(002711B8, 0)
 
+// UIGroupIsVisible
 static void decomp_00271398(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1604,6 +1623,7 @@ static void decomp_00271398(void) {
 }
 DECOMP_PORT(00271398, 0)
 
+// UIHideGroup
 static void decomp_00271420(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1619,6 +1639,7 @@ static void decomp_00271420(void) {
 }
 DECOMP_PORT(00271420, 0)
 
+// UIShowGroup
 static void decomp_00271490(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1634,6 +1655,7 @@ static void decomp_00271490(void) {
 }
 DECOMP_PORT(00271490, 0)
 
+// UIDisableGroup
 static void decomp_00271500(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1649,6 +1671,7 @@ static void decomp_00271500(void) {
 }
 DECOMP_PORT(00271500, 0)
 
+// UIEnableGroup
 static void decomp_00271570(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1664,6 +1687,7 @@ static void decomp_00271570(void) {
 }
 DECOMP_PORT(00271570, 0)
 
+// UIMoveGroup
 static void decomp_002715E0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1683,6 +1707,7 @@ static void decomp_002715E0(void) {
 }
 DECOMP_PORT(002715E0, kDiffNoResult)
 
+// UIUnfocus
 static void decomp_00271660(void) {
     Frame frame(0x30);
     int32_t v10;
@@ -1696,6 +1721,7 @@ static void decomp_00271660(void) {
 }
 DECOMP_PORT(00271660, 0)
 
+// UIRefocus
 static void decomp_002716C8(void) {
     Frame frame(0x30);
     int32_t v10;
@@ -1709,6 +1735,7 @@ static void decomp_002716C8(void) {
 }
 DECOMP_PORT(002716C8, 0)
 
+// UIPressKey
 static void decomp_00271730(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1718,6 +1745,7 @@ static void decomp_00271730(void) {
 }
 DECOMP_PORT(00271730, 0)
 
+// UIUpdateAnimeContext
 static void decomp_00271790(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1735,6 +1763,7 @@ static void decomp_00271790(void) {
 }
 DECOMP_PORT(00271790, kDiffNoResult)
 
+// UISetMenuIndex
 static void decomp_00271808(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1750,6 +1779,7 @@ static void decomp_00271808(void) {
 }
 DECOMP_PORT(00271808, 0)
 
+// UIGetMenuIndex
 static void decomp_00271878(void) {
     Frame frame(0x30);
     int32_t v14;
@@ -1764,12 +1794,14 @@ static void decomp_00271878(void) {
 }
 DECOMP_PORT(00271878, 0)
 
+// UiStepSeconds
 static void decomp_002718F8(void) {
     // reads register 2 on entry: v10
     return ret_f(f32(0x4A183C));
 }
 DECOMP_PORT(002718F8, kDiffFloatRet)
 
+// UiPlaySound
 static void decomp_00271930(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);

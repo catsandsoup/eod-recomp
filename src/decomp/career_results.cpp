@@ -36,6 +36,7 @@ void f_003A0B28(void), f_003A5FD0(void), f_003A6130(void), f_003A7068(void), f_0
 
 using namespace decomp_lang;
 
+// EveResultsChallenge
 static void decomp_00376348(void) {
     Frame frame(0xBB0);
     int32_t v17;
@@ -518,6 +519,7 @@ L376A98:
 }
 DECOMP_PORT(00376348, 0)
 
+// ResultsRestartCheck
 static void decomp_00376EC8(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_002DE250, 0x376ED8);
@@ -527,6 +529,7 @@ static void decomp_00376EC8(void) {
 }
 DECOMP_PORT(00376EC8, 0)
 
+// EveResultsScreen
 static void decomp_00376F00(void) {
     Frame frame(0x9C0);
     int32_t v256;
@@ -831,6 +834,7 @@ L377304:
 }
 DECOMP_PORT(00376F00, 0)
 
+// EveResultsPodium
 static void decomp_00377600(void) {
     Frame frame(0x730);
     int32_t v259;
@@ -1342,6 +1346,7 @@ L377FD4:
 }
 DECOMP_PORT(00377600, 0)
 
+// StandingsScreen
 static void decomp_00378060(void) {
     Frame frame(0x570);
     int32_t v7;
@@ -1649,6 +1654,7 @@ L37851C:
 }
 DECOMP_PORT(00378060, 0)
 
+// ExitScreen
 static void decomp_00378808(void) {
     Frame frame(0x310);
     int32_t v129;
@@ -1800,6 +1806,7 @@ L3789D4:
 }
 DECOMP_PORT(00378808, 0)
 
+// RaceDayCheckSkip
 static void decomp_00378C00(void) {
     Frame frame(0x10);
     int32_t v3 = call(f_00120DA8, 0x378C10);
@@ -1809,6 +1816,7 @@ static void decomp_00378C00(void) {
 }
 DECOMP_PORT(00378C00, 0)
 
+// RaceDaySkip
 static void decomp_00378C48(void) {
     Frame frame(0x440);
     int32_t v23;
@@ -1900,6 +1908,7 @@ static void decomp_00378C48(void) {
 }
 DECOMP_PORT(00378C48, 0)
 
+// RaceDayScreen
 static void decomp_00378E50(void) {
     Frame frame(0x18E0);
     int32_t v56;
@@ -2213,6 +2222,7 @@ static void decomp_00378E50(void) {
 }
 DECOMP_PORT(00378E50, 0)
 
+// EventListUpdate
 static void decomp_00379640(void) {
     Frame frame(0x40);
     int32_t v8 = call(f_00274FC8, 0x379660, i32(0x3E5BA8));
@@ -2235,6 +2245,7 @@ static void decomp_00379640(void) {
 }
 DECOMP_PORT(00379640, 0)
 
+// EventListScreen
 static void decomp_00379728(void) {
     Frame frame(0x1910);
     int32_t v37;
@@ -2405,6 +2416,7 @@ static void decomp_00379728(void) {
 }
 DECOMP_PORT(00379728, 0)
 
+// RaceDayLoop
 static void decomp_00379CA8(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -2592,6 +2604,7 @@ L37A090:
 }
 DECOMP_PORT(00379CA8, 0)
 
+// CareerResultsStaticInit
 static void decomp_0037A128(void) {
     Frame frame(0x10);
     call(f_00119290, 0x37A13C, 0x4DDB38);
@@ -2605,6 +2618,7 @@ static void decomp_0037A128(void) {
 }
 DECOMP_PORT(0037A128, 0)
 
+// PointsUpdaterClear
 static void decomp_0037A178(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2614,6 +2628,7 @@ static void decomp_0037A178(void) {
 }
 DECOMP_PORT(0037A178, kDiffNoResult)
 
+// RaceDayScreenOfMode
 static void decomp_0037A188(void) {
     Frame frame(0x10);
     int32_t v6;
@@ -2626,6 +2641,7 @@ static void decomp_0037A188(void) {
 }
 DECOMP_PORT(0037A188, 0)
 
+// GroupVisiblePageOpen
 static void decomp_0037A1C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -2642,6 +2658,7 @@ static void decomp_0037A1C8(void) {
 }
 DECOMP_PORT(0037A1C8, 0)
 
+// GroupVisiblePageDestroy
 static void decomp_0037A210(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2649,6 +2666,7 @@ static void decomp_0037A210(void) {
 }
 DECOMP_PORT(0037A210, 0)
 
+// ResultsShowFirst
 static void decomp_0037A218(void) {
     Frame frame(0x10);
     if (call(f_00271878, 0x37A228) == 0) {
@@ -2660,6 +2678,7 @@ static void decomp_0037A218(void) {
 }
 DECOMP_PORT(0037A218, 0)
 
+// OrderByPoints
 static void decomp_0037A258(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2667,6 +2686,7 @@ static void decomp_0037A258(void) {
 }
 DECOMP_PORT(0037A258, 0)
 
+// StandingsTurnPage
 static void decomp_0037A268(void) {
     Frame frame(0x50);
     Num r6 = f32(kRaceClock);
@@ -2686,6 +2706,7 @@ static void decomp_0037A268(void) {
 }
 DECOMP_PORT(0037A268, 0)
 
+// CareerCarDamage
 static void decomp_0037A300(void) {
     Frame frame(0x10);
     Num r17;
@@ -2700,12 +2721,14 @@ static void decomp_0037A300(void) {
 }
 DECOMP_PORT(0037A300, kDiffFloatRet)
 
+// RaceDayMayRestart
 static void decomp_0037A338(void) {
     Frame frame(0x10);
     return ret(call(f_0036E798, 0x37A348) ^ 1);
 }
 DECOMP_PORT(0037A338, 0)
 
+// EveResultsPlayerWon
 static void decomp_0037A358(void) {
     Frame frame(0x2E0);
     int32_t v5 = call(f_002DE250, 0x37A36C);
@@ -2740,6 +2763,7 @@ static void decomp_0037A358(void) {
 }
 DECOMP_PORT(0037A358, 0)
 
+// EveResultsShowWon
 static void decomp_0037A428(void) {
     Frame frame(0x2F0);
     int32_t v6;
@@ -2793,6 +2817,7 @@ L37A504:
 }
 DECOMP_PORT(0037A428, 0)
 
+// EveResultsPlayerPlace
 static void decomp_0037A530(void) {
     Frame frame(0x2E0);
     int32_t v5 = -1;
@@ -2823,11 +2848,13 @@ static void decomp_0037A530(void) {
 }
 DECOMP_PORT(0037A530, 0)
 
+// CareerResultsUnusedZero1
 static void decomp_0037A5E8(void) {
     return ret(0);
 }
 DECOMP_PORT(0037A5E8, 0)
 
+// PointsUpdaterKeyDown
 static void decomp_0037A5F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -2849,6 +2876,7 @@ static void decomp_0037A5F8(void) {
 }
 DECOMP_PORT(0037A5F8, 0)
 
+// PointsUpdaterUpdate
 static void decomp_0037A658(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -2998,6 +3026,7 @@ L37AAD4:
 }
 DECOMP_PORT(0037A658, 0)
 
+// PointsUpdaterClose
 static void decomp_0037AB08(void) {
     Frame frame(0x20);
     int32_t v11 = result();
@@ -3017,6 +3046,7 @@ static void decomp_0037AB08(void) {
 }
 DECOMP_PORT(0037AB08, 0)
 
+// PointsUpdaterOpen
 static void decomp_0037AB68(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3039,6 +3069,7 @@ static void decomp_0037AB68(void) {
 }
 DECOMP_PORT(0037AB68, 0)
 
+// PointsUpdaterDestroy
 static void decomp_0037AC30(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3047,6 +3078,7 @@ static void decomp_0037AC30(void) {
 }
 DECOMP_PORT(0037AC30, 0)
 
+// CareerRankPageClear
 static void decomp_0037AC48(void) {
     const int32_t self = arg(0);
     int32_t v5;
@@ -3085,6 +3117,7 @@ static void decomp_0037AC48(void) {
 }
 DECOMP_PORT(0037AC48, kDiffNoResult)
 
+// CareerRankPageKeyDown
 static void decomp_0037ACD0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3113,6 +3146,7 @@ static void decomp_0037ACD0(void) {
 }
 DECOMP_PORT(0037ACD0, 0)
 
+// CareerRankPageDraw
 static void decomp_0037AD78(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -3213,6 +3247,7 @@ L37AF2C:
 }
 DECOMP_PORT(0037AD78, kDiffFloatRet)
 
+// CareerRankPageClose
 static void decomp_0037B080(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3222,6 +3257,7 @@ static void decomp_0037B080(void) {
 }
 DECOMP_PORT(0037B080, 0)
 
+// CareerRankPageOpen
 static void decomp_0037B0B0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3239,6 +3275,7 @@ static void decomp_0037B0B0(void) {
 }
 DECOMP_PORT(0037B0B0, kDiffFloatRet)
 
+// CareerRankPageDestroy
 static void decomp_0037B128(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3250,6 +3287,7 @@ static void decomp_0037B128(void) {
 }
 DECOMP_PORT(0037B128, 0)
 
+// CareerMoneyPageClear
 static void decomp_0037B178(void) {
     const int32_t self = arg(0);
     int32_t v5;
@@ -3289,6 +3327,7 @@ static void decomp_0037B178(void) {
 }
 DECOMP_PORT(0037B178, kDiffNoResult)
 
+// CareerMoneyPageKeyDown
 static void decomp_0037B208(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -3317,6 +3356,7 @@ static void decomp_0037B208(void) {
 }
 DECOMP_PORT(0037B208, 0)
 
+// CareerMoneyPageDraw
 static void decomp_0037B2B0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -3410,6 +3450,7 @@ L37B424:
 }
 DECOMP_PORT(0037B2B0, kDiffFloatRet)
 
+// CareerMoneyPageClose
 static void decomp_0037B570(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3419,6 +3460,7 @@ static void decomp_0037B570(void) {
 }
 DECOMP_PORT(0037B570, 0)
 
+// CareerMoneyPageOpen
 static void decomp_0037B5A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3448,6 +3490,7 @@ static void decomp_0037B5A0(void) {
 }
 DECOMP_PORT(0037B5A0, kDiffFloatRet)
 
+// CareerMoneyPageDestroy
 static void decomp_0037B688(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3459,6 +3502,7 @@ static void decomp_0037B688(void) {
 }
 DECOMP_PORT(0037B688, 0)
 
+// ReplayPageMoveChoice
 static void decomp_0037B6D8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3477,12 +3521,14 @@ static void decomp_0037B6D8(void) {
 }
 DECOMP_PORT(0037B6D8, 0)
 
+// ReplayPageShowModeJump
 static void decomp_0037B768(void) {
     const int32_t self = arg(0);
     return tail(f_0037C728, self);
 }
 DECOMP_PORT(0037B768, 0)
 
+// CareerResultsChoiceDestroy
 static void decomp_0037B770(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3490,6 +3536,7 @@ static void decomp_0037B770(void) {
 }
 DECOMP_PORT(0037B770, 0)
 
+// PointFromWhole2
 static void decomp_0037B778(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3503,6 +3550,7 @@ static void decomp_0037B778(void) {
 }
 DECOMP_PORT(0037B778, kDiffFloatRet)
 
+// PointFromMiddle
 static void decomp_0037B7A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3515,6 +3563,7 @@ static void decomp_0037B7A0(void) {
 }
 DECOMP_PORT(0037B7A0, kDiffFloatRet)
 
+// CoolTextStart
 static void decomp_0037B7F8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -3534,6 +3583,7 @@ static void decomp_0037B7F8(void) {
 }
 DECOMP_PORT(0037B7F8, kDiffNoResult)
 
+// CoolTextStartOnce
 static void decomp_0037B850(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3545,6 +3595,7 @@ static void decomp_0037B850(void) {
 }
 DECOMP_PORT(0037B850, kDiffNoResult)
 
+// CoolTextSetText
 static void decomp_0037B8B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

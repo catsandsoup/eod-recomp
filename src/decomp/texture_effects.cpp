@@ -19,6 +19,7 @@ void f_00359540(void), f_003596F0(void), f_00359898(void), f_00359908(void), f_0
 
 using namespace decomp_lang;
 
+// TextureEffectCopyPalette
 static void decomp_00311178(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -27,6 +28,7 @@ static void decomp_00311178(void) {
 }
 DECOMP_PORT(00311178, 0)
 
+// TextureEffectSetUp
 static void decomp_00311198(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -58,6 +60,7 @@ static void decomp_00311198(void) {
 }
 DECOMP_PORT(00311198, 0)
 
+// TextureEffectBlend
 static void decomp_00311288(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -101,6 +104,7 @@ static void decomp_00311288(void) {
 }
 DECOMP_PORT(00311288, 0)
 
+// PaletteUnpack
 static void decomp_00311480(void) {
     const int32_t self = arg(0);
     int32_t b = arg(1);
@@ -131,6 +135,7 @@ static void decomp_00311480(void) {
 }
 DECOMP_PORT(00311480, kDiffNoResult)
 
+// TextureEffectPutBack
 static void decomp_00311510(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -294,6 +299,7 @@ L311858:
 }
 DECOMP_PORT(00311510, kDiffNoResult)
 
+// TextureHalve
 static void decomp_00311888(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -401,6 +407,7 @@ L31198C:
 }
 DECOMP_PORT(00311888, 0)
 
+// PaletteEffectInit
 static void decomp_00311A50(void) {
     Frame frame(0x4C0);
     const int32_t self = arg(0);
@@ -592,6 +599,7 @@ static void decomp_00311A50(void) {
 }
 DECOMP_PORT(00311A50, kDiffNoResult)
 
+// IndexEffectInit
 static void decomp_00311E18(void) {
     Frame frame(0x4E0);
     const int32_t self = arg(0);
@@ -681,6 +689,7 @@ static void decomp_00311E18(void) {
 }
 DECOMP_PORT(00311E18, 0)
 
+// TextureEffectCopyLevels
 static void decomp_003120A0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -715,6 +724,7 @@ static void decomp_003120A0(void) {
 }
 DECOMP_PORT(003120A0, 0)
 
+// PaletteEffectBlend
 static void decomp_00312218(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -915,6 +925,7 @@ L312408:
 }
 DECOMP_PORT(00312218, kDiffNoResult)
 
+// PaletteEffectPaste
 static void decomp_003125B0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -1003,6 +1014,7 @@ static void decomp_003125B0(void) {
 }
 DECOMP_PORT(003125B0, kDiffNoResult)
 
+// PaletteEffectBlendJump
 static void decomp_00312860(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1016,6 +1028,7 @@ static void decomp_00312860(void) {
 }
 DECOMP_PORT(00312860, kDiffNoResult)
 
+// IndexEffectPaste
 static void decomp_00312868(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -1086,6 +1099,7 @@ static void decomp_00312868(void) {
 }
 DECOMP_PORT(00312868, 0)
 
+// IndexEffectBlend
 static void decomp_00312A48(void) {
     Frame frame(0x250);
     const int32_t self = arg(0);
@@ -1254,6 +1268,7 @@ static void decomp_00312A48(void) {
 }
 DECOMP_PORT(00312A48, kDiffNoResult)
 
+// PaletteEffectBlendAny
 static void decomp_00312F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1270,6 +1285,7 @@ static void decomp_00312F38(void) {
 }
 DECOMP_PORT(00312F38, kDiffNoResult)
 
+// BlockUnpack
 static void decomp_00312F88(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1305,6 +1321,7 @@ static void decomp_00312F88(void) {
 }
 DECOMP_PORT(00312F88, kDiffNoResult)
 
+// BlockPickColours
 static void decomp_00313180(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -1509,6 +1526,7 @@ static void decomp_00313180(void) {
 }
 DECOMP_PORT(00313180, kDiffNoResult)
 
+// BlockPack
 static void decomp_00313898(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1554,6 +1572,7 @@ static void decomp_00313898(void) {
 }
 DECOMP_PORT(00313898, kDiffNoResult)
 
+// ColourEffectInit
 static void decomp_003139C0(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
@@ -1677,16 +1696,19 @@ L313C34:
 }
 DECOMP_PORT(003139C0, kDiffNoResult)
 
+// ColourEffectNoDxt3
 static void decomp_00313C68(void) {
     return tail(f_00331DF0, 0x4222C8 /* "DXT3" */);
 }
 DECOMP_PORT(00313C68, kDiffNoResult)
 
+// ColourEffectNoDxt3Again
 static void decomp_00313C78(void) {
     return tail(f_00331DF0, 0x4222C8 /* "DXT3" */);
 }
 DECOMP_PORT(00313C78, 0)
 
+// ColourEffectPaste
 static void decomp_00313C88(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -1955,11 +1977,13 @@ L314230:
 }
 DECOMP_PORT(00313C88, kDiffNoResult)
 
+// ColourEffectNotSupported1
 static void decomp_00314370(void) {
     return tail(f_00331DF0, 0x4222F0 /* "unsupported" */);
 }
 DECOMP_PORT(00314370, kDiffNoResult)
 
+// ColourEffectPasteAny
 static void decomp_00314380(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -2060,16 +2084,19 @@ L314500:
 }
 DECOMP_PORT(00314380, kDiffNoResult)
 
+// ColourEffectNotSupported2
 static void decomp_00314640(void) {
     return tail(f_00331DF0, 0x4222F0 /* "unsupported" */);
 }
 DECOMP_PORT(00314640, kDiffNoResult)
 
+// ColourEffectNotSupported3
 static void decomp_00314650(void) {
     return tail(f_00331DF0, 0x4222F0 /* "unsupported" */);
 }
 DECOMP_PORT(00314650, kDiffNoResult)
 
+// ColourEffectBlendAny
 static void decomp_00314660(void) {
     const int32_t self = arg(0);
     int32_t v1 = i32(self);
@@ -2079,12 +2106,14 @@ static void decomp_00314660(void) {
 }
 DECOMP_PORT(00314660, kDiffNoResult)
 
+// TextureEffectsStaticInit
 static void decomp_003146A0(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x3146B4, 0x4AEF98));
 }
 DECOMP_PORT(003146A0, 0)
 
+// ColourEffectCopyLevels
 static void decomp_003146C0(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -2111,6 +2140,7 @@ static void decomp_003146C0(void) {
 }
 DECOMP_PORT(003146C0, 0)
 
+// RowColumnIndex
 static void decomp_00314790(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2119,6 +2149,7 @@ static void decomp_00314790(void) {
 }
 DECOMP_PORT(00314790, 0)
 
+// TextureEffectIsReady
 static void decomp_003147A0(void) {
     const int32_t self = arg(0);
     int32_t v0 = 0;
@@ -2127,24 +2158,28 @@ static void decomp_003147A0(void) {
 }
 DECOMP_PORT(003147A0, 0)
 
+// TextureKindOf
 static void decomp_003147C0(void) {
     const int32_t self = arg(0);
     return ret(self & 0xF7);
 }
 DECOMP_PORT(003147C0, 0)
 
+// TextureEffectsNothing1
 static void decomp_003147C8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003147C8, kDiffNoResult)
 
+// TextureEffectsNothing2
 static void decomp_003147D0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003147D0, kDiffNoResult)
 
+// FireworksReadFiles
 static void decomp_003147D8(void) {
     Frame frame(0x20);
     if (call(f_001326F8, 0x3147F0, i32(0x3DC0C0)) != 0) i32(0x3DC114) = call(f_00134DD0, 0x314800, i32(0x3DC0C0));
@@ -2157,6 +2192,7 @@ static void decomp_003147D8(void) {
 }
 DECOMP_PORT(003147D8, kDiffNoResult)
 
+// FireworksDraw
 static void decomp_00314860(void) {
     Frame frame(0x10);
     call(f_0034F760, 0x314870);
@@ -2168,6 +2204,7 @@ static void decomp_00314860(void) {
 }
 DECOMP_PORT(00314860, kDiffNoResult)
 
+// FireworksReset
 static void decomp_003148A0(void) {
     Frame frame(0x10);
     call(f_0031A5E8, 0x3148B0);

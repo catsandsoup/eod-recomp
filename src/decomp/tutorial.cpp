@@ -20,6 +20,7 @@ void f_003A3CC8(void), f_003A5FD0(void), f_003A7068(void), f_003A778C(void), f_0
 
 using namespace decomp_lang;
 
+// CareerSaveDialogPoll
 static void decomp_00383040(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -43,6 +44,7 @@ static void decomp_00383040(void) {
 }
 DECOMP_PORT(00383040, 0)
 
+// CareerWonScreen
 static void decomp_003830E0(void) {
     Frame frame(0x460);
     int32_t v121;
@@ -249,6 +251,7 @@ static void decomp_003830E0(void) {
 }
 DECOMP_PORT(003830E0, kDiffNoResult)
 
+// TutorialStaticInit
 static void decomp_003836F8(void) {
     Frame frame(0x10);
     call(f_00119290, 0x38370C, 0x4DDD00);
@@ -261,6 +264,7 @@ static void decomp_003836F8(void) {
 }
 DECOMP_PORT(003836F8, 0)
 
+// InfoTextMarkShown
 static void decomp_00383738(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -270,6 +274,7 @@ static void decomp_00383738(void) {
 }
 DECOMP_PORT(00383738, kDiffNoResult)
 
+// InfoTextBegin
 static void decomp_00383770(void) {
     Frame frame(0xB0);
     if (call(f_001326F8, 0x3837AC, 0x42E950 /* "infotext.val" */) == 0) {
@@ -334,6 +339,7 @@ static void decomp_00383770(void) {
 }
 DECOMP_PORT(00383770, kDiffNoResult)
 
+// InfoTextShowOnce
 static void decomp_00383A98(void) {
     Frame frame(0x260);
     const int32_t self = arg(0);
@@ -429,6 +435,7 @@ L383D00:
 }
 DECOMP_PORT(00383A98, kDiffNoResult)
 
+// InfoTextStep
 static void decomp_00383D30(void) {
     Frame frame(0xC0);
     int32_t v61;
@@ -513,6 +520,7 @@ static void decomp_00383D30(void) {
 }
 DECOMP_PORT(00383D30, kDiffNoResult)
 
+// InfoTextDraw
 static void decomp_00383FC8(void) {
     Frame frame(0x2E0);
     int32_t v0;
@@ -618,6 +626,7 @@ L384288:
 }
 DECOMP_PORT(00383FC8, 0)
 
+// InfoTextFade
 static void decomp_00384380(void) {
     Frame frame(0x20);
     int32_t v5 = call(f_00337718, 0x384394);
@@ -632,6 +641,7 @@ static void decomp_00384380(void) {
 }
 DECOMP_PORT(00384380, kDiffNoResult)
 
+// TutorialStaticInit2
 static void decomp_00384410(void) {
     Frame frame(0x10);
     call(f_00119290, 0x384424, 0x4DDD30);
@@ -648,6 +658,7 @@ static void decomp_00384410(void) {
 }
 DECOMP_PORT(00384410, kDiffFloatRet)
 
+// InfoTextMarkFirstThree
 static void decomp_00384478(void) {
     Frame frame(0x20);
     int32_t v6 = i32(0x42EAF8);
@@ -659,6 +670,7 @@ static void decomp_00384478(void) {
 }
 DECOMP_PORT(00384478, kDiffNoResult)
 
+// InfoTextIsShown
 static void decomp_003844C8(void) {
     Frame frame(0x10);
     int32_t v11;
@@ -673,6 +685,7 @@ static void decomp_003844C8(void) {
 }
 DECOMP_PORT(003844C8, 0)
 
+// InfoTextEnd
 static void decomp_00384510(void) {
     Frame frame(0x20);
     call(f_00381D08, 0x38452C, i32(0x3E65D0));

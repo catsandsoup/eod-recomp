@@ -39,6 +39,7 @@ void f_003A778C(void), f_003A78A0(void), f_003A7E30(void);
 
 using namespace decomp_lang;
 
+// WheelTestToggle
 static void decomp_002AAC58(void) {
     Frame frame(0x20);
     int32_t v30;
@@ -79,6 +80,7 @@ static void decomp_002AAC58(void) {
 }
 DECOMP_PORT(002AAC58, 0)
 
+// WheelTestDefaults
 static void decomp_002AAD48(void) {
     Frame frame(0x20);
     int32_t v5 = i32(0x4A81AC);
@@ -99,6 +101,7 @@ static void decomp_002AAD48(void) {
 }
 DECOMP_PORT(002AAD48, kDiffFloatRet)
 
+// WheelEffectDefaults
 static void decomp_002AADE8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -119,6 +122,7 @@ static void decomp_002AADE8(void) {
 }
 DECOMP_PORT(002AADE8, kDiffNoResult)
 
+// WheelTestReadPage
 static void decomp_002AAE80(void) {
     const int32_t self = arg(0);
     Num r1 = f32(self + 0x20);
@@ -133,6 +137,7 @@ static void decomp_002AAE80(void) {
 }
 DECOMP_PORT(002AAE80, kDiffNoResult)
 
+// WheelTestPageKeyDown
 static void decomp_002AAEE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -152,6 +157,7 @@ static void decomp_002AAEE0(void) {
 }
 DECOMP_PORT(002AAEE0, 0)
 
+// WheelTestPageUpdate
 static void decomp_002AAF30(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -181,12 +187,14 @@ static void decomp_002AAF30(void) {
 }
 DECOMP_PORT(002AAF30, 0)
 
+// WheelTestPageWatchedChanged
 static void decomp_002AB020(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002AB020, 0)
 
+// WheelTestPageDraw
 static void decomp_002AB028(void) {
     Frame frame(0x100);
     const int32_t self = arg(0);
@@ -330,6 +338,7 @@ static void decomp_002AB028(void) {
 }
 DECOMP_PORT(002AB028, 0)
 
+// WheelTestPageOpen
 static void decomp_002AB480(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -340,6 +349,7 @@ static void decomp_002AB480(void) {
 }
 DECOMP_PORT(002AB480, 0)
 
+// WheelTestPageDestroy
 static void decomp_002AB4E8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -352,6 +362,7 @@ static void decomp_002AB4E8(void) {
 }
 DECOMP_PORT(002AB4E8, 0)
 
+// WheelLayoutTexts
 static void decomp_002AB540(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -405,24 +416,28 @@ static void decomp_002AB540(void) {
 }
 DECOMP_PORT(002AB540, 0)
 
+// WheelLayoutTextsJump
 static void decomp_002AB830(void) {
     const int32_t self = arg(0);
     return tail(f_002AB540, self);
 }
 DECOMP_PORT(002AB830, 0)
 
+// WheelLayoutWatch
 static void decomp_002AB838(void) {
     const int32_t self = arg(0);
     return tail(f_0028D640, self, 0, i32(self + 0x18), 4);
 }
 DECOMP_PORT(002AB838, 0)
 
+// WheelLayoutNothing
 static void decomp_002AB848(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB848, 0)
 
+// CarViewerChoiceDestroy
 static void decomp_002AB850(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -430,18 +445,21 @@ static void decomp_002AB850(void) {
 }
 DECOMP_PORT(002AB850, 0)
 
+// WheelChoiceWord
 static void decomp_002AB858(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 4) * 4 + i32(self + 8)));
 }
 DECOMP_PORT(002AB858, 0)
 
+// WheelChoiceGetText
 static void decomp_002AB870(void) {
     const int32_t self = arg(0);
     return ret(i32(i32(self + 4) * 4 + i32(self + 0xC)));
 }
 DECOMP_PORT(002AB870, 0)
 
+// WheelChoiceNext
 static void decomp_002AB888(void) {
     const int32_t self = arg(0);
     i32(self + 4) = modulo(i32(self + 4) + 1, i32(self + 0x10));
@@ -449,6 +467,7 @@ static void decomp_002AB888(void) {
 }
 DECOMP_PORT(002AB888, 0)
 
+// WheelChoicePrevious
 static void decomp_002AB8A8(void) {
     const int32_t self = arg(0);
     int32_t v3 = i32(self + 0x10);
@@ -457,6 +476,7 @@ static void decomp_002AB8A8(void) {
 }
 DECOMP_PORT(002AB8A8, 0)
 
+// WheelChoiceDestroy
 static void decomp_002AB8D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -465,6 +485,7 @@ static void decomp_002AB8D0(void) {
 }
 DECOMP_PORT(002AB8D0, 0)
 
+// ChoiceInit4
 static void decomp_002AB8E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -474,111 +495,130 @@ static void decomp_002AB8E8(void) {
 }
 DECOMP_PORT(002AB8E8, 0)
 
+// CarViewerUnusedZero1
 static void decomp_002AB910(void) {
     return ret(0);
 }
 DECOMP_PORT(002AB910, 0)
 
+// CarViewerUnusedZero2
 static void decomp_002AB918(void) {
     return ret(0);
 }
 DECOMP_PORT(002AB918, 0)
 
+// CarViewerUnusedZero3
 static void decomp_002AB920(void) {
     return ret(0);
 }
 DECOMP_PORT(002AB920, 0)
 
+// CarViewerUnusedNothing1
 static void decomp_002AB928(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB928, 0)
 
+// CarViewerUnusedNothing2
 static void decomp_002AB930(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB930, 0)
 
+// CarViewerUnusedNothing3
 static void decomp_002AB938(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB938, 0)
 
+// CarViewerUnusedNothing4
 static void decomp_002AB940(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB940, 0)
 
+// CarViewerUnusedNothing5
 static void decomp_002AB948(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB948, 0)
 
+// CarViewerUnusedNothing6
 static void decomp_002AB950(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB950, 0)
 
+// CarViewerUnusedNothing7
 static void decomp_002AB958(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB958, 0)
 
+// CarViewerUnusedNothing8
 static void decomp_002AB960(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB960, 0)
 
+// CarViewerUnusedNothing9
 static void decomp_002AB968(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB968, 0)
 
+// CarViewerUnusedNothing10
 static void decomp_002AB970(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB970, 0)
 
+// CarViewerUnusedNothing11
 static void decomp_002AB978(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB978, 0)
 
+// CarViewerUnusedNothing12
 static void decomp_002AB980(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB980, 0)
 
+// CarViewerUnusedNothing13
 static void decomp_002AB988(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB988, 0)
 
+// CarViewerUnusedNothing14
 static void decomp_002AB990(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB990, 0)
 
+// CarViewerUnusedNothing15
 static void decomp_002AB998(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB998, 0)
 
+// PageInit7
 static void decomp_002AB9A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -588,6 +628,7 @@ static void decomp_002AB9A0(void) {
 }
 DECOMP_PORT(002AB9A0, 0)
 
+// WheelChoiceStore
 static void decomp_002AB9C8(void) {
     const int32_t self = arg(0);
     int32_t v5 = i32(self + 4) * 4 + i32(self + 8);
@@ -596,18 +637,21 @@ static void decomp_002AB9C8(void) {
 }
 DECOMP_PORT(002AB9C8, 0)
 
+// CarViewerUnusedRedraw1
 static void decomp_002AB9E8(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002AB9E8, 0)
 
+// CarViewerUnusedNothing16
 static void decomp_002AB9F0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002AB9F0, 0)
 
+// PointsScreenShow
 static void decomp_002AB9F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -616,6 +660,7 @@ static void decomp_002AB9F8(void) {
 }
 DECOMP_PORT(002AB9F8, kDiffNoResult)
 
+// PointsScreenTexts
 static void decomp_002ABA08(void) {
     Frame frame(0x610);
     int32_t v31;
@@ -841,11 +886,13 @@ static void decomp_002ABA08(void) {
 }
 DECOMP_PORT(002ABA08, kDiffNoResult)
 
+// PointsScreenHideKeys
 static void decomp_002AC208(void) {
     return tail(f_00271420, 0x1F);
 }
 DECOMP_PORT(002AC208, 0)
 
+// PointsScreenLoop
 static void decomp_002AC210(void) {
     Frame frame(0x6E0);
     const int32_t self = arg(0);
@@ -1256,6 +1303,7 @@ static void decomp_002AC210(void) {
 }
 DECOMP_PORT(002AC210, kDiffNoResult)
 
+// CarViewerStaticInit
 static void decomp_002ACE08(void) {
     Frame frame(0x20);
     call(f_00119290, 0x2ACE24, 0x4A81D0);
@@ -1271,6 +1319,7 @@ static void decomp_002ACE08(void) {
 }
 DECOMP_PORT(002ACE08, 0)
 
+// CareerCarPageKeyDown
 static void decomp_002ACE68(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -1510,6 +1559,7 @@ L2AD258:
 }
 DECOMP_PORT(002ACE68, 0)
 
+// CareerCarPageDraw
 static void decomp_002AD278(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1564,6 +1614,7 @@ L2AD418:
 }
 DECOMP_PORT(002AD278, 0)
 
+// CareerCarPageClose
 static void decomp_002AD500(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -1577,6 +1628,7 @@ static void decomp_002AD500(void) {
 }
 DECOMP_PORT(002AD500, 0)
 
+// CareerCarPageOpen
 static void decomp_002AD548(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1601,6 +1653,7 @@ static void decomp_002AD548(void) {
 }
 DECOMP_PORT(002AD548, 0)
 
+// CareerCarPageWatchedChanged
 static void decomp_002AD690(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1749,6 +1802,7 @@ L2AD7A0:
 }
 DECOMP_PORT(002AD690, 0)
 
+// CareerCarPageDestroy
 static void decomp_002ADA88(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1762,94 +1816,110 @@ static void decomp_002ADA88(void) {
 }
 DECOMP_PORT(002ADA88, 0)
 
+// CarViewerUnusedZero4
 static void decomp_002ADAB0(void) {
     return ret(0);
 }
 DECOMP_PORT(002ADAB0, 0)
 
+// CarViewerUnusedZero5
 static void decomp_002ADAB8(void) {
     return ret(0);
 }
 DECOMP_PORT(002ADAB8, 0)
 
+// CarViewerUnusedNothing17
 static void decomp_002ADAC0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAC0, 0)
 
+// CarViewerUnusedNothing18
 static void decomp_002ADAC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAC8, 0)
 
+// CarViewerUnusedNothing19
 static void decomp_002ADAD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAD0, 0)
 
+// CarViewerUnusedNothing20
 static void decomp_002ADAD8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAD8, 0)
 
+// CarViewerUnusedNothing21
 static void decomp_002ADAE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAE0, 0)
 
+// CarViewerUnusedNothing22
 static void decomp_002ADAE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAE8, 0)
 
+// CarViewerUnusedNothing23
 static void decomp_002ADAF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAF0, 0)
 
+// CarViewerUnusedNothing24
 static void decomp_002ADAF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADAF8, 0)
 
+// CarViewerUnusedNothing25
 static void decomp_002ADB00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB00, 0)
 
+// CarViewerUnusedNothing26
 static void decomp_002ADB08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB08, 0)
 
+// CarViewerUnusedNothing27
 static void decomp_002ADB10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB10, 0)
 
+// CarViewerUnusedNothing28
 static void decomp_002ADB18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB18, 0)
 
+// CarViewerUnusedNothing29
 static void decomp_002ADB20(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB20, 0)
 
+// PageInit8
 static void decomp_002ADB28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1859,35 +1929,41 @@ static void decomp_002ADB28(void) {
 }
 DECOMP_PORT(002ADB28, 0)
 
+// CarViewerUnusedZero6
 static void decomp_002ADB50(void) {
     return ret(0);
 }
 DECOMP_PORT(002ADB50, 0)
 
+// CarViewerUnusedNothing30
 static void decomp_002ADB58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB58, 0)
 
+// CarViewerUnusedRedraw2
 static void decomp_002ADB60(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002ADB60, 0)
 
+// CarViewerUnusedNothing31
 static void decomp_002ADB68(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB68, 0)
 
+// CarViewerUnusedNothing32
 static void decomp_002ADB70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002ADB70, 0)
 
+// MatrixTurnAbout
 static void decomp_002ADB78(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -1957,6 +2033,7 @@ static void decomp_002ADB78(void) {
 }
 DECOMP_PORT(002ADB78, kDiffFloatRet)
 
+// ModelControlInit
 static void decomp_002ADDC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -2061,6 +2138,7 @@ static void decomp_002ADDC8(void) {
 }
 DECOMP_PORT(002ADDC8, 0)
 
+// ModelControlDestroy
 static void decomp_002AE178(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -2093,12 +2171,14 @@ static void decomp_002AE178(void) {
 }
 DECOMP_PORT(002AE178, 0)
 
+// ModelControlWatchedChanged
 static void decomp_002AE248(void) {
     const int32_t self = arg(0);
     return tail(f_002AFB18, self);
 }
 DECOMP_PORT(002AE248, 0)
 
+// ModelControlDraw
 static void decomp_002AE250(void) {
     Frame frame(0x1C0);
     const int32_t self = arg(0);
@@ -3231,11 +3311,13 @@ L2AF5F0:
 }
 DECOMP_PORT(002AE250, 0)
 
+// ModelControlKeyDown
 static void decomp_002AFA90(void) {
     return ret(0);
 }
 DECOMP_PORT(002AFA90, 0)
 
+// CarViewFree
 static void decomp_002AFA98(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -3253,6 +3335,7 @@ static void decomp_002AFA98(void) {
 }
 DECOMP_PORT(002AFA98, 0)
 
+// CarViewLoad
 static void decomp_002AFB18(void) {
     Frame frame(0x510);
     const int32_t self = arg(0);
@@ -3440,6 +3523,7 @@ L2AFC30:
 }
 DECOMP_PORT(002AFB18, 0)
 
+// CarViewMoveTo
 static void decomp_002B0060(void) {
     Frame frame(0x1A0);
     const int32_t self = arg(0);
@@ -3778,6 +3862,7 @@ static void decomp_002B0060(void) {
 }
 DECOMP_PORT(002B0060, 0)
 
+// CarViewPickNames
 static void decomp_002B0BC0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -3837,6 +3922,7 @@ L2B0CE0:
 }
 DECOMP_PORT(002B0BC0, kDiffNoResult)
 
+// CarViewLoadSizes
 static void decomp_002B0D20(void) {
     Frame frame(0x1C0);
     const int32_t self = arg(0);
@@ -3881,12 +3967,14 @@ static void decomp_002B0D20(void) {
 }
 DECOMP_PORT(002B0D20, kDiffNoResult)
 
+// CarViewDriverStepJump
 static void decomp_002B0FB0(void) {
     const int32_t self = arg(0);
     return tail(f_002B18A0, self);
 }
 DECOMP_PORT(002B0FB0, 0)
 
+// CarViewDrawWheel
 static void decomp_002B0FB8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -3973,6 +4061,7 @@ static void decomp_002B0FB8(void) {
 }
 DECOMP_PORT(002B0FB8, kDiffNoResult)
 
+// CarViewDrawWheels
 static void decomp_002B1270(void) {
     Frame frame(0x160);
     const int32_t self = arg(0);
@@ -4228,6 +4317,7 @@ L2B1380:
 }
 DECOMP_PORT(002B1270, kDiffNoResult)
 
+// CarViewAttachDriver
 static void decomp_002B17F8(void) {
     Frame frame(0x30);
     int32_t v10 = result();
@@ -4269,6 +4359,7 @@ static void decomp_002B17F8(void) {
 }
 DECOMP_PORT(002B17F8, kDiffNoResult)
 
+// CarViewFreeParts
 static void decomp_002B18A0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4319,6 +4410,7 @@ static void decomp_002B18A0(void) {
 }
 DECOMP_PORT(002B18A0, 0)
 
+// CarViewStep
 static void decomp_002B1948(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4511,6 +4603,7 @@ L2B19BC:
 }
 DECOMP_PORT(002B1948, kDiffNoResult)
 
+// CarViewInit
 static void decomp_002B1E78(void) {
     Frame frame(0x180);
     const int32_t self = arg(0);
@@ -5521,6 +5614,7 @@ L2B2FA0:
 }
 DECOMP_PORT(002B1E78, kDiffNoResult)
 
+// CarViewerStaticInit2
 static void decomp_002B3640(void) {
     Frame frame(0x10);
     call(f_00119290, 0x2B3654, 0x4A8208);
@@ -5538,6 +5632,7 @@ static void decomp_002B3640(void) {
 }
 DECOMP_PORT(002B3640, kDiffFloatRet)
 
+// CarViewNextCar
 static void decomp_002B36B0(void) {
     Frame frame(0x170);
     const int32_t self = arg(0);
@@ -5568,6 +5663,7 @@ static void decomp_002B36B0(void) {
 }
 DECOMP_PORT(002B36B0, kDiffNoResult)
 
+// CarViewSpinTime
 static void decomp_002B3778(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5587,6 +5683,7 @@ static void decomp_002B3778(void) {
 }
 DECOMP_PORT(002B3778, 0)
 
+// CarViewSpinStop
 static void decomp_002B37E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5597,6 +5694,7 @@ static void decomp_002B37E0(void) {
 }
 DECOMP_PORT(002B37E0, kDiffFloatRet)
 
+// CarViewCameraFinish
 static void decomp_002B3810(void) {
     const int32_t self = arg(0);
     Num r11;
@@ -5621,6 +5719,7 @@ static void decomp_002B3810(void) {
 }
 DECOMP_PORT(002B3810, kDiffFloatRet)
 
+// CarViewTurnOn
 static void decomp_002B38A8(void) {
     const int32_t self = arg(0);
     i32(self + 0x1AC) = 1;
@@ -5628,6 +5727,7 @@ static void decomp_002B38A8(void) {
 }
 DECOMP_PORT(002B38A8, 0)
 
+// CarViewTurnOff
 static void decomp_002B38B8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
@@ -5636,6 +5736,7 @@ static void decomp_002B38B8(void) {
 }
 DECOMP_PORT(002B38B8, 0)
 
+// CarViewIsThere
 static void decomp_002B38C0(void) {
     const int32_t self = arg(0);
     int32_t v9 = 0;
@@ -5644,12 +5745,14 @@ static void decomp_002B38C0(void) {
 }
 DECOMP_PORT(002B38C0, 0)
 
+// CarViewNothing
 static void decomp_002B38F8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B38F8, 0)
 
+// CarViewClose
 static void decomp_002B3900(void) {
     Frame frame(0x30);
     int32_t v13 = result();
@@ -5668,6 +5771,7 @@ static void decomp_002B3900(void) {
 }
 DECOMP_PORT(002B3900, 0)
 
+// ModelControlUpdate
 static void decomp_002B3958(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5686,6 +5790,7 @@ static void decomp_002B3958(void) {
 }
 DECOMP_PORT(002B3958, 0)
 
+// CarViewCallUpdate
 static void decomp_002B39C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
@@ -5693,6 +5798,7 @@ static void decomp_002B39C8(void) {
 }
 DECOMP_PORT(002B39C8, 0)
 
+// CarViewSet34
 static void decomp_002B39F0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5702,6 +5808,7 @@ static void decomp_002B39F0(void) {
 }
 DECOMP_PORT(002B39F0, kDiffNoResult)
 
+// ModelControlClose
 static void decomp_002B39F8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5729,6 +5836,7 @@ static void decomp_002B39F8(void) {
 }
 DECOMP_PORT(002B39F8, 0)
 
+// ModelControlOpen
 static void decomp_002B3A78(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5741,6 +5849,7 @@ static void decomp_002B3A78(void) {
 }
 DECOMP_PORT(002B3A78, 0)
 
+// ModelControlInit2
 static void decomp_002B3AF8(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -5758,6 +5867,7 @@ static void decomp_002B3AF8(void) {
 }
 DECOMP_PORT(002B3AF8, 0)
 
+// CarViewSetTarget
 static void decomp_002B3B90(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5767,6 +5877,7 @@ static void decomp_002B3B90(void) {
 }
 DECOMP_PORT(002B3B90, 0)
 
+// CarViewSetFullSize
 static void decomp_002B3B98(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
@@ -5775,93 +5886,109 @@ static void decomp_002B3B98(void) {
 }
 DECOMP_PORT(002B3B98, kDiffFloatRet)
 
+// CarViewerUnusedZero7
 static void decomp_002B3BA8(void) {
     return ret(0);
 }
 DECOMP_PORT(002B3BA8, 0)
 
+// ModelControlDrawOnCanvas
 static void decomp_002B3BB0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BB0, 0)
 
+// CarViewerUnusedZero8
 static void decomp_002B3BB8(void) {
     return ret(0);
 }
 DECOMP_PORT(002B3BB8, 0)
 
+// CarViewerUnusedZero9
 static void decomp_002B3BC0(void) {
     return ret(0);
 }
 DECOMP_PORT(002B3BC0, 0)
 
+// CarViewerUnusedNothing33
 static void decomp_002B3BC8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BC8, 0)
 
+// CarViewerUnusedNothing34
 static void decomp_002B3BD0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BD0, 0)
 
+// CarViewerUnusedNothing35
 static void decomp_002B3BD8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BD8, 0)
 
+// CarViewerUnusedNothing36
 static void decomp_002B3BE0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BE0, 0)
 
+// CarViewerUnusedNothing37
 static void decomp_002B3BE8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BE8, 0)
 
+// CarViewerUnusedNothing38
 static void decomp_002B3BF0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BF0, 0)
 
+// CarViewerUnusedNothing39
 static void decomp_002B3BF8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3BF8, 0)
 
+// CarViewerUnusedNothing40
 static void decomp_002B3C00(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C00, 0)
 
+// CarViewerUnusedNothing41
 static void decomp_002B3C08(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C08, 0)
 
+// CarViewerUnusedNothing42
 static void decomp_002B3C10(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C10, 0)
 
+// CarViewerUnusedNothing43
 static void decomp_002B3C18(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C18, 0)
 
+// PageInit9
 static void decomp_002B3C20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5871,41 +5998,48 @@ static void decomp_002B3C20(void) {
 }
 DECOMP_PORT(002B3C20, 0)
 
+// CarViewerUnusedZero10
 static void decomp_002B3C48(void) {
     return ret(0);
 }
 DECOMP_PORT(002B3C48, 0)
 
+// CarViewerUnusedNothing44
 static void decomp_002B3C50(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C50, 0)
 
+// CarViewerUnusedNothing45
 static void decomp_002B3C58(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C58, 0)
 
+// CarViewerUnusedNothing46
 static void decomp_002B3C60(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C60, 0)
 
+// CarViewerUnusedRedraw3
 static void decomp_002B3C68(void) {
     const int32_t self = arg(0);
     return tail(f_0028D6E8, self);
 }
 DECOMP_PORT(002B3C68, 0)
 
+// CarViewerUnusedNothing47
 static void decomp_002B3C70(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002B3C70, 0)
 
+// CarViewerUnusedNothing48
 static void decomp_002B3C78(void) {
     // reads register 2 on entry: v0
     return;

@@ -16,6 +16,7 @@ void f_003A5E1C(void), f_003A5FD0(void), f_003AFE60(void);
 
 using namespace decomp_lang;
 
+// MoviePictureStart
 static void decomp_003557D8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -84,6 +85,7 @@ L3559E4:
 }
 DECOMP_PORT(003557D8, kDiffNoResult)
 
+// MoviePictureMakeTextures
 static void decomp_00355A68(void) {
     Frame frame(0xB0);
     const int32_t self = arg(0);
@@ -207,12 +209,14 @@ L355D20:
 }
 DECOMP_PORT(00355A68, kDiffNoResult)
 
+// MovieImagesStaticInit
 static void decomp_00355D88(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x355D9C, 0x4D2D50));
 }
 DECOMP_PORT(00355D88, 0)
 
+// MovieUnitReset
 static void decomp_00355DA8(void) {
     Frame frame(0x30);
     i32(0x10002000) = 0x40000000;
@@ -225,6 +229,7 @@ static void decomp_00355DA8(void) {
 }
 DECOMP_PORT(00355DA8, 0)
 
+// MovieUnitReceive
 static void decomp_00355E20(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -237,6 +242,7 @@ static void decomp_00355E20(void) {
 }
 DECOMP_PORT(00355E20, kDiffNoResult)
 
+// MovieUnitSend
 static void decomp_00355E90(void) {
     const int32_t self = arg(0);
     i32(0x1000B430) = self & 0xFFFFFFF;
@@ -246,6 +252,7 @@ static void decomp_00355E90(void) {
 }
 DECOMP_PORT(00355E90, kDiffNoResult)
 
+// ChainTagWrite
 static void decomp_00355ED0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -270,6 +277,7 @@ static void decomp_00355ED0(void) {
 }
 DECOMP_PORT(00355ED0, kDiffNoResult)
 
+// PictureUploadWait
 static void decomp_00355F60(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -281,6 +289,7 @@ static void decomp_00355F60(void) {
 }
 DECOMP_PORT(00355F60, kDiffNoResult)
 
+// PictureUploadPlain
 static void decomp_00355F80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -292,6 +301,7 @@ static void decomp_00355F80(void) {
 }
 DECOMP_PORT(00355F80, 0)
 
+// PictureUpload
 static void decomp_00355FA0(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -357,12 +367,14 @@ static void decomp_00355FA0(void) {
 }
 DECOMP_PORT(00355FA0, 0)
 
+// MovieImagesStaticInit2
 static void decomp_00356208(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x35621C, 0x4D2D58));
 }
 DECOMP_PORT(00356208, 0)
 
+// PictureUploadChain
 static void decomp_00356228(void) {
     const int32_t self = arg(0);
     i32(0x1000A030) = self & 0xFFFFFFF;
@@ -372,6 +384,7 @@ static void decomp_00356228(void) {
 }
 DECOMP_PORT(00356228, 0)
 
+// ChipUploadEnd
 static void decomp_00356268(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -383,6 +396,7 @@ static void decomp_00356268(void) {
 }
 DECOMP_PORT(00356268, kDiffNoResult)
 
+// ChipUploadDirection
 static void decomp_00356290(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -396,6 +410,7 @@ static void decomp_00356290(void) {
 }
 DECOMP_PORT(00356290, kDiffNoResult)
 
+// ChipUploadPlace
 static void decomp_003562C8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -409,6 +424,7 @@ static void decomp_003562C8(void) {
 }
 DECOMP_PORT(003562C8, kDiffNoResult)
 
+// ChipUploadTarget
 static void decomp_003562F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -422,6 +438,7 @@ static void decomp_003562F8(void) {
 }
 DECOMP_PORT(003562F8, kDiffNoResult)
 
+// ChipUploadTag
 static void decomp_00356328(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -440,6 +457,7 @@ static void decomp_00356328(void) {
 }
 DECOMP_PORT(00356328, kDiffNoResult)
 
+// ChipTagWrite
 static void decomp_00356378(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -25,6 +25,7 @@ void f_00331E48(void), f_0034FC68(void), f_00351320(void), f_00355290(void), f_0
 
 using namespace decomp_lang;
 
+// WaterCellNew
 static void decomp_0031C3D0(void) {
     Frame frame(0x40);
     if (i32(0x3DC13C) == 0) {
@@ -38,6 +39,7 @@ static void decomp_0031C3D0(void) {
 }
 DECOMP_PORT(0031C3D0, 0)
 
+// WaterCellInit
 static void decomp_0031C460(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -76,6 +78,7 @@ static void decomp_0031C460(void) {
 }
 DECOMP_PORT(0031C460, 0)
 
+// WaterCellInitIn
 static void decomp_0031C5A8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -116,6 +119,7 @@ static void decomp_0031C5A8(void) {
 }
 DECOMP_PORT(0031C5A8, 0)
 
+// WaterCellDestroy
 static void decomp_0031C6F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -168,12 +172,14 @@ static void decomp_0031C6F0(void) {
 }
 DECOMP_PORT(0031C6F0, 0)
 
+// WaterCellStep
 static void decomp_0031C7E0(void) {
     const int32_t self = arg(0);
     return tail(f_0031DE40, self);
 }
 DECOMP_PORT(0031C7E0, kDiffNoResult)
 
+// WaterCellPush
 static void decomp_0031C7E8(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -227,6 +233,7 @@ static void decomp_0031C7E8(void) {
 }
 DECOMP_PORT(0031C7E8, 0)
 
+// WaterCellPushDeep
 static void decomp_0031CA30(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -311,6 +318,7 @@ L31CAF0:
 }
 DECOMP_PORT(0031CA30, 0)
 
+// WaterCellFillFromParent
 static void decomp_0031CC40(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -367,6 +375,7 @@ static void decomp_0031CC40(void) {
 }
 DECOMP_PORT(0031CC40, kDiffNoResult)
 
+// WaterCellSetNeighbour
 static void decomp_0031CE58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -444,6 +453,7 @@ L31CF30:
 }
 DECOMP_PORT(0031CE58, 0)
 
+// WaterCellForgetDependent
 static void decomp_0031CFE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -479,6 +489,7 @@ static void decomp_0031CFE0(void) {
 }
 DECOMP_PORT(0031CFE0, kDiffNoResult)
 
+// WaterCellJoin
 static void decomp_0031D078(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -569,6 +580,7 @@ static void decomp_0031D078(void) {
 }
 DECOMP_PORT(0031D078, kDiffNoResult)
 
+// WaterCellPart
 static void decomp_0031D288(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -604,6 +616,7 @@ static void decomp_0031D288(void) {
 }
 DECOMP_PORT(0031D288, kDiffNoResult)
 
+// WaterCellPartAll
 static void decomp_0031D380(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -654,6 +667,7 @@ L31D434:
 }
 DECOMP_PORT(0031D380, kDiffNoResult)
 
+// WaterCellPlaceChildren
 static void decomp_0031D458(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
@@ -718,6 +732,7 @@ static void decomp_0031D458(void) {
 }
 DECOMP_PORT(0031D458, kDiffNoResult)
 
+// WaterCellFindNeighbour
 static void decomp_0031D688(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -801,6 +816,7 @@ L31D7CC:
 }
 DECOMP_PORT(0031D688, kDiffNoResult)
 
+// WaterCellSplit
 static void decomp_0031D810(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -858,6 +874,7 @@ static void decomp_0031D810(void) {
 }
 DECOMP_PORT(0031D810, kDiffNoResult)
 
+// WaterCellFlipSwap
 static void decomp_0031D9D0(void) {
     const int32_t self = arg(0);
     i32(self + 0x1A0) = i32(self + 0x1A0) ^ 8;
@@ -865,6 +882,7 @@ static void decomp_0031D9D0(void) {
 }
 DECOMP_PORT(0031D9D0, kDiffNoResult)
 
+// WaterCellSwap
 static void decomp_0031D9E8(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -935,6 +953,7 @@ L31DB34:
 }
 DECOMP_PORT(0031D9E8, kDiffNoResult)
 
+// WaterCellLinkChild
 static void decomp_0031DB68(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -1020,6 +1039,7 @@ L31DC84:
 }
 DECOMP_PORT(0031DB68, kDiffNoResult)
 
+// WaterCellCopyEdge
 static void decomp_0031DD28(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1063,6 +1083,7 @@ static void decomp_0031DD28(void) {
 }
 DECOMP_PORT(0031DD28, 0)
 
+// WaterCellSimulate
 static void decomp_0031DE40(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1182,6 +1203,7 @@ static void decomp_0031DE40(void) {
 }
 DECOMP_PORT(0031DE40, kDiffFloatRet | kDiffNoResult)
 
+// WaterCellNormal
 static void decomp_0031E5B8(void) {
     Frame frame(0xC0);
     const int32_t self = arg(0);
@@ -1248,6 +1270,7 @@ static void decomp_0031E5B8(void) {
 }
 DECOMP_PORT(0031E5B8, kDiffNoResult)
 
+// WaterCellShine
 static void decomp_0031E7E0(void) {
     Frame frame(0x50);
     const int32_t b = arg(1);
@@ -1282,6 +1305,7 @@ static void decomp_0031E7E0(void) {
 }
 DECOMP_PORT(0031E7E0, 0)
 
+// WaterCellTakeEdges
 static void decomp_0031E908(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
@@ -1642,6 +1666,7 @@ L31F3F8:
 }
 DECOMP_PORT(0031E908, kDiffFloatRet | kDiffNoResult)
 
+// WaterCellDrawInside
 static void decomp_0031F4A0(void) {
     Frame frame(0x3A0);
     const int32_t self = arg(0);
@@ -1908,6 +1933,7 @@ static void decomp_0031F4A0(void) {
 }
 DECOMP_PORT(0031F4A0, kDiffNoResult)
 
+// WaterCellDrawLeft
 static void decomp_0031FFD8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -2048,6 +2074,7 @@ static void decomp_0031FFD8(void) {
 }
 DECOMP_PORT(0031FFD8, 0)
 
+// WaterCellDrawTop
 static void decomp_003205D8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -2187,6 +2214,7 @@ static void decomp_003205D8(void) {
 }
 DECOMP_PORT(003205D8, kDiffNoResult)
 
+// WaterCellDrawLeftCoarse
 static void decomp_00320BC8(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -2359,6 +2387,7 @@ static void decomp_00320BC8(void) {
 }
 DECOMP_PORT(00320BC8, 0)
 
+// WaterCellDrawTopCoarse
 static void decomp_00321328(void) {
     Frame frame(0x130);
     const int32_t self = arg(0);
@@ -2536,6 +2565,7 @@ static void decomp_00321328(void) {
 }
 DECOMP_PORT(00321328, kDiffNoResult)
 
+// WaterCellDrawStrip
 static void decomp_00321A90(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -2983,6 +3013,7 @@ L3227CC:
 }
 DECOMP_PORT(00321A90, 0)
 
+// WaterCellDrawCorner
 static void decomp_00322828(void) {
     Frame frame(0x150);
     const int32_t self = arg(0);
@@ -3435,6 +3466,7 @@ L3234F0:
 }
 DECOMP_PORT(00322828, kDiffNoResult)
 
+// WaterCellDrawRow
 static void decomp_00323550(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -3719,6 +3751,7 @@ L323CE8:
 }
 DECOMP_PORT(00323550, 0)
 
+// WaterCellDrawColumn
 static void decomp_00323E20(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -4005,6 +4038,7 @@ L3245B0:
 }
 DECOMP_PORT(00323E20, kDiffNoResult)
 
+// WaterCellDrawLeftAny
 static void decomp_003246E8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4037,6 +4071,7 @@ static void decomp_003246E8(void) {
 }
 DECOMP_PORT(003246E8, 0)
 
+// WaterCellDrawTopAny
 static void decomp_00324808(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4069,6 +4104,7 @@ static void decomp_00324808(void) {
 }
 DECOMP_PORT(00324808, kDiffNoResult)
 
+// WaterCellDrawAll
 static void decomp_00324928(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -4150,6 +4186,7 @@ static void decomp_00324928(void) {
 }
 DECOMP_PORT(00324928, 0)
 
+// WaterCellDrawLines
 static void decomp_00324B20(void) {
     Frame frame(0x1D0);
     const int32_t self = arg(0);
@@ -4337,6 +4374,7 @@ L324CB8:
 }
 DECOMP_PORT(00324B20, 0)
 
+// WaterCellPrint
 static void decomp_00324FB0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -4364,6 +4402,7 @@ static void decomp_00324FB0(void) {
 }
 DECOMP_PORT(00324FB0, 0)
 
+// WaterInit
 static void decomp_00325110(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -4535,6 +4574,7 @@ static void decomp_00325110(void) {
 }
 DECOMP_PORT(00325110, 0)
 
+// WaterFreeCells
 static void decomp_003256A0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4559,6 +4599,7 @@ static void decomp_003256A0(void) {
 }
 DECOMP_PORT(003256A0, kDiffNoResult)
 
+// WaterMakeRipple
 static void decomp_00325910(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -4601,6 +4642,7 @@ static void decomp_00325910(void) {
 }
 DECOMP_PORT(00325910, kDiffNoResult)
 
+// WaterRemoveCell
 static void decomp_00325A50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4633,6 +4675,7 @@ static void decomp_00325A50(void) {
 }
 DECOMP_PORT(00325A50, 0)
 
+// WaterStepDepths
 static void decomp_00325AD0(void) {
     Frame frame(0xA0);
     const int32_t self = arg(0);
@@ -4919,6 +4962,7 @@ static void decomp_00326188(void) {
 }
 DECOMP_PORT_INSIDE(00326188, kDiffNoResult)
 
+// WaterStaticInit
 static void decomp_00326338(void) {
     Frame frame(0x10);
     call(f_00119290, 0x32634C, 0x4AEFB8);
@@ -4929,6 +4973,7 @@ static void decomp_00326338(void) {
 }
 DECOMP_PORT(00326338, kDiffFloatRet)
 
+// WaterSourceUse
 static void decomp_00326380(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -4952,12 +4997,14 @@ static void decomp_00326380(void) {
 }
 DECOMP_PORT(00326380, 0)
 
+// WaterUnusedNothing1
 static void decomp_00326460(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(00326460, 0)
 
+// WaterDestroy
 static void decomp_00326468(void) {
     Frame frame(0x20);
     int32_t v8 = result();
@@ -4970,18 +5017,21 @@ static void decomp_00326468(void) {
 }
 DECOMP_PORT(00326468, kDiffNoResult)
 
+// WaterNothing
 static void decomp_003264A0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(003264A0, kDiffNoResult)
 
+// WaterForgetSource
 static void decomp_003264A8(void) {
     i32(0x3DC134) = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(003264A8, kDiffNoResult)
 
+// WaterAddCell
 static void decomp_003264B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -4999,6 +5049,7 @@ static void decomp_003264B8(void) {
 }
 DECOMP_PORT(003264B8, kDiffNoResult)
 
+// WaterPushAll
 static void decomp_003264F0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -5028,6 +5079,7 @@ static void decomp_003264F0(void) {
 }
 DECOMP_PORT(003264F0, 0)
 
+// WaterPushOne
 static void decomp_00326580(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5050,6 +5102,7 @@ static void decomp_00326580(void) {
 }
 DECOMP_PORT(00326580, 0)
 
+// WaterSwapAll
 static void decomp_003265F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5100,6 +5153,7 @@ static void decomp_003265F0(void) {
 }
 DECOMP_PORT(003265F0, 0)
 
+// WaterStep
 static void decomp_003266D0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5132,6 +5186,7 @@ static void decomp_003266D0(void) {
 }
 DECOMP_PORT(003266D0, 0)
 
+// WaterSwitch
 static void decomp_00326760(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5141,6 +5196,7 @@ static void decomp_00326760(void) {
 }
 DECOMP_PORT(00326760, 0)
 
+// WaterSamePlace
 static void decomp_00326768(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5158,6 +5214,7 @@ static void decomp_00326768(void) {
 }
 DECOMP_PORT(00326768, kDiffFloatRet)
 
+// WaterCellHeightBelow
 static void decomp_003267F8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5168,6 +5225,7 @@ static void decomp_003267F8(void) {
 }
 DECOMP_PORT(003267F8, 0)
 
+// WaterCellHeightAbove
 static void decomp_00326888(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5178,6 +5236,7 @@ static void decomp_00326888(void) {
 }
 DECOMP_PORT(00326888, 0)
 
+// WaterCellHeightLeft
 static void decomp_00326918(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5188,6 +5247,7 @@ static void decomp_00326918(void) {
 }
 DECOMP_PORT(00326918, 0)
 
+// WaterCellHeightRight
 static void decomp_003269A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5198,6 +5258,7 @@ static void decomp_003269A8(void) {
 }
 DECOMP_PORT(003269A8, 0)
 
+// WaterCellPointAt
 static void decomp_00326A38(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -5223,6 +5284,7 @@ static void decomp_00326A38(void) {
 }
 DECOMP_PORT(00326A38, 0)
 
+// WaterCellPointAtDepth
 static void decomp_00326B80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5244,6 +5306,7 @@ static void decomp_00326B80(void) {
 }
 DECOMP_PORT(00326B80, kDiffNoResult)
 
+// WaterCellReadyToStep
 static void decomp_00326C40(void) {
     Frame frame(0x30);
     int32_t v10 = result();
@@ -5299,6 +5362,7 @@ L326C84:
 }
 DECOMP_PORT(00326C40, 0)
 
+// WaterCellSwapChildren
 static void decomp_00326D10(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
@@ -5346,6 +5410,7 @@ L326E00:
 }
 DECOMP_PORT(00326D10, 0)
 
+// WaterCellSetFlags
 static void decomp_00326E38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5372,6 +5437,7 @@ static void decomp_00326E38(void) {
 }
 DECOMP_PORT(00326E38, kDiffNoResult)
 
+// WaterCellClearFlags
 static void decomp_00326EC8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5398,6 +5464,7 @@ static void decomp_00326EC8(void) {
 }
 DECOMP_PORT(00326EC8, kDiffNoResult)
 
+// WaterCellHasFlags
 static void decomp_00326F58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5405,6 +5472,7 @@ static void decomp_00326F58(void) {
 }
 DECOMP_PORT(00326F58, 0)
 
+// WaterCellAddDependent
 static void decomp_00326F70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5415,6 +5483,7 @@ static void decomp_00326F70(void) {
 }
 DECOMP_PORT(00326F70, 0)
 
+// WaterCellEdgeSigns
 static void decomp_00326F90(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5443,6 +5512,7 @@ static void decomp_00326F90(void) {
 }
 DECOMP_PORT(00326F90, kDiffNoResult)
 
+// WaterQuadrantOf
 static void decomp_00327098(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
@@ -5451,6 +5521,7 @@ static void decomp_00327098(void) {
 }
 DECOMP_PORT(00327098, 0)
 
+// WaterCellSideAcross
 static void decomp_003270C8(void) {
     Frame frame(0x20);
     const int32_t b = arg(1);
@@ -5470,6 +5541,7 @@ static void decomp_003270C8(void) {
 }
 DECOMP_PORT(003270C8, 0)
 
+// WaterCellIsOnSide
 static void decomp_00327140(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -5491,6 +5563,7 @@ static void decomp_00327140(void) {
 }
 DECOMP_PORT(00327140, 0)
 
+// WaterSideOpposite
 static void decomp_003271B0(void) {
     Frame frame(0x10);
     const int32_t b = arg(1);
@@ -5501,6 +5574,7 @@ static void decomp_003271B0(void) {
 }
 DECOMP_PORT(003271B0, 0)
 
+// WaterCellDrawLinesAll
 static void decomp_003271F0(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5539,6 +5613,7 @@ static void decomp_003271F0(void) {
 }
 DECOMP_PORT(003271F0, 0)
 
+// WaterCellNeedsSplit
 static void decomp_003272B0(void) {
     Frame frame(0x80);
     const int32_t self = arg(0);
@@ -5571,6 +5646,7 @@ static void decomp_003272B0(void) {
 }
 DECOMP_PORT(003272B0, 0)
 
+// WaterCellPoolEnd
 static void decomp_00327450(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
@@ -5582,6 +5658,7 @@ static void decomp_00327450(void) {
 }
 DECOMP_PORT(00327450, 0)
 
+// WaterCellDelete
 static void decomp_00327498(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -5601,6 +5678,7 @@ static void decomp_00327498(void) {
 }
 DECOMP_PORT(00327498, 0)
 
+// WaterCellNew2
 static void decomp_003274F8(void) {
     Frame frame(0x40);
     if (i32(0x3DC13C) == 0) {

@@ -16,6 +16,7 @@ void f_0034F8D0(void), f_00351320(void), f_00355290(void), f_0035DF10(void), f_0
 
 using namespace decomp_lang;
 
+// SkidMarksBegin
 static void decomp_002EEB80(void) {
     Frame frame(0x20);
     int32_t v9 = call(f_0012E7D0, 0x2EEBA4, 0x4800, 0x41FF50 /* "skid tab" */);
@@ -33,6 +34,7 @@ static void decomp_002EEB80(void) {
 }
 DECOMP_PORT(002EEB80, kDiffNoResult)
 
+// SkidMarksReset
 static void decomp_002EEC20(void) {
     Frame frame(0x20);
     i32(0x4AE6B0) = -1;
@@ -42,6 +44,7 @@ static void decomp_002EEC20(void) {
 }
 DECOMP_PORT(002EEC20, kDiffNoResult)
 
+// SkidMarksDraw
 static void decomp_002EEC70(void) {
     Frame frame(0x30);
     int32_t v44;
@@ -80,6 +83,7 @@ static void decomp_002EEC70(void) {
 }
 DECOMP_PORT(002EEC70, kDiffNoResult)
 
+// SkidMarkStart
 static void decomp_002EED80(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -124,6 +128,7 @@ static void decomp_002EED80(void) {
 }
 DECOMP_PORT(002EED80, 0)
 
+// SkidMarkCorners
 static void decomp_002EEE90(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -183,6 +188,7 @@ static void decomp_002EEE90(void) {
 }
 DECOMP_PORT(002EEE90, kDiffNoResult)
 
+// SkidMarksForgetOld
 static void decomp_002EF010(void) {
     const Num x0 = arg_f(0);
     int32_t v53;
@@ -219,6 +225,7 @@ static void decomp_002EF010(void) {
 }
 DECOMP_PORT(002EF010, kDiffNoResult)
 
+// SkidMarksOfCar
 static void decomp_002EF128(void) {
     Frame frame(0x120);
     const int32_t self = arg(0);
@@ -399,12 +406,14 @@ L2EF674:
 }
 DECOMP_PORT(002EF128, kDiffNoResult)
 
+// SkidMarkSelf
 static void decomp_002EF6D8(void) {
     const int32_t self = arg(0);
     return ret(self);
 }
 DECOMP_PORT(002EF6D8, 0)
 
+// SkidMarksStaticInit
 static void decomp_002EFDF8(void) {
     Frame frame(0x20);
     Num r17;
@@ -420,6 +429,7 @@ static void decomp_002EFDF8(void) {
 }
 DECOMP_PORT(002EFDF8, kDiffFloatRet)
 
+// SkidMarksUpdate
 static void decomp_002EFE58(void) {
     Frame frame(0x30);
     int32_t v13;
@@ -441,6 +451,7 @@ static void decomp_002EFE58(void) {
 }
 DECOMP_PORT(002EFE58, kDiffNoResult)
 
+// SkidMarksEnd
 static void decomp_002EFEF8(void) {
     Frame frame(0x30);
     call(f_00351320, 0x2EFF18, i32(0x4AE6B8));

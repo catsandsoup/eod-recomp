@@ -18,6 +18,7 @@ void f_003A738C(void), f_003A74B8(void), f_003A778C(void), f_003A78A0(void);
 
 using namespace decomp_lang;
 
+// ImageLoad
 static void decomp_00349078(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -40,6 +41,7 @@ static void decomp_00349078(void) {
 }
 DECOMP_PORT(00349078, 0)
 
+// ImageDrawFormat
 static void decomp_00349138(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -107,6 +109,7 @@ static void decomp_00349138(void) {
 }
 DECOMP_PORT(00349138, 0)
 
+// ImageFree
 static void decomp_00349288(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v7
@@ -115,6 +118,7 @@ static void decomp_00349288(void) {
 }
 DECOMP_PORT(00349288, 0)
 
+// ImageDraw
 static void decomp_003492A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -127,6 +131,7 @@ static void decomp_003492A8(void) {
 }
 DECOMP_PORT(003492A8, 0)
 
+// gxDrawImage
 static void decomp_003492D0(void) {
     Frame frame(0x140);
     int32_t v41 = result();
@@ -282,6 +287,7 @@ L3494F8:
 }
 DECOMP_PORT(003492D0, 0)
 
+// ImageTextureName
 static void decomp_00349760(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -302,6 +308,7 @@ static void decomp_00349760(void) {
 }
 DECOMP_PORT(00349760, kDiffNoResult)
 
+// ImageUploadPart
 static void decomp_003497F8(void) {
     Frame frame(0xB0);
     int32_t v22 = result();
@@ -399,6 +406,7 @@ L3499D0:
 }
 DECOMP_PORT(003497F8, kDiffNoResult)
 
+// ImageMakeTextures
 static void decomp_00349A18(void) {
     Frame frame(0xF0);
     const int32_t self = arg(0);
@@ -477,6 +485,7 @@ static void decomp_00349A18(void) {
 }
 DECOMP_PORT(00349A18, kDiffNoResult)
 
+// ImageFixUp
 static void decomp_00349C18(void) {
     const int32_t self = arg(0);
     int32_t v2 = i32(self + 8);
@@ -501,6 +510,7 @@ static void decomp_00349C18(void) {
 }
 DECOMP_PORT(00349C18, kDiffNoResult)
 
+// ImageUnpack
 static void decomp_00349CA8(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
@@ -627,6 +637,7 @@ L349E2C:
 }
 DECOMP_PORT(00349CA8, kDiffNoResult)
 
+// ImagesStaticInit
 static void decomp_00349F90(void) {
     Frame frame(0x10);
     call(f_00119290, 0x349FA4, 0x4C9690);
@@ -635,6 +646,7 @@ static void decomp_00349F90(void) {
 }
 DECOMP_PORT(00349F90, 0)
 
+// gxImageHitTest
 static void decomp_00349FC0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -675,6 +687,7 @@ static void decomp_00349FC0(void) {
 }
 DECOMP_PORT(00349FC0, 0)
 
+// ImageHeight
 static void decomp_0034A080(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -682,6 +695,7 @@ static void decomp_0034A080(void) {
 }
 DECOMP_PORT(0034A080, 0)
 
+// ImageWidth
 static void decomp_0034A098(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -689,6 +703,7 @@ static void decomp_0034A098(void) {
 }
 DECOMP_PORT(0034A098, 0)
 
+// ImageStillCount
 static void decomp_0034A0B0(void) {
     const int32_t self = arg(0);
     if (self == 0) return ret(0);
@@ -696,6 +711,7 @@ static void decomp_0034A0B0(void) {
 }
 DECOMP_PORT(0034A0B0, 0)
 
+// ImageDrawSized
 static void decomp_0034A0C8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -710,6 +726,7 @@ static void decomp_0034A0C8(void) {
 }
 DECOMP_PORT(0034A0C8, 0)
 
+// ImageLoad2
 static void decomp_0034A0F8(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -735,6 +752,7 @@ static void decomp_0034A0F8(void) {
 }
 DECOMP_PORT(0034A0F8, 0)
 
+// ImageFromMemory
 static void decomp_0034A198(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -744,6 +762,7 @@ static void decomp_0034A198(void) {
 }
 DECOMP_PORT(0034A198, 0)
 
+// TextureSizeFor
 static void decomp_0034A1D0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -770,6 +789,7 @@ static void decomp_0034A1D0(void) {
 }
 DECOMP_PORT(0034A1D0, 0)
 
+// PixelsConvert
 static void decomp_0034A258(void) {
     Frame frame(0x50);
     int32_t self = arg(0);
@@ -1089,6 +1109,7 @@ static void decomp_0034A258(void) {
 }
 DECOMP_PORT(0034A258, kDiffNoResult)
 
+// PixelsConvertJump
 static void decomp_0034AF70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1101,6 +1122,7 @@ static void decomp_0034AF70(void) {
 }
 DECOMP_PORT(0034AF70, kDiffNoResult)
 
+// ImagesStaticInit2
 static void decomp_0034AF78(void) {
     Frame frame(0x10);
     return ret(call(f_00119290, 0x34AF8C, 0x4C9698));

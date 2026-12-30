@@ -20,6 +20,7 @@ void f_0039BD68(void), f_0039C628(void), f_003A5FD0(void);
 
 using namespace decomp_lang;
 
+// DriverModelMakeSeated
 static void decomp_00234470(void) {
     Frame frame(0x880);
     const int32_t self = arg(0);
@@ -276,6 +277,7 @@ static void decomp_00234470(void) {
 }
 DECOMP_PORT(00234470, 0)
 
+// DriverModelMakeByNeck
 static void decomp_00234E28(void) {
     Frame frame(0x850);
     const int32_t self = arg(0);
@@ -483,6 +485,7 @@ static void decomp_00234E28(void) {
 }
 DECOMP_PORT(00234E28, 0)
 
+// DriverModelFree
 static void decomp_00235640(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
@@ -499,6 +502,7 @@ static void decomp_00235640(void) {
 }
 DECOMP_PORT(00235640, kDiffNoResult)
 
+// DriverModelMovePoints
 static void decomp_002356B0(void) {
     Frame frame(0x190);
     int32_t v33 = result();
@@ -731,6 +735,7 @@ static void decomp_002356B0(void) {
 }
 DECOMP_PORT(002356B0, kDiffNoResult)
 
+// DriverModelPose
 static void decomp_00235D98(void) {
     Frame frame(0x10F0);
     int32_t v1091 = result();
@@ -1709,6 +1714,7 @@ L237410:
 }
 DECOMP_PORT(00235D98, kDiffNoResult)
 
+// DriverModelStaticInit
 static void decomp_00237580(void) {
     Frame frame(0x10);
     call(f_00119290, 0x237594, 0x496550);
@@ -1719,18 +1725,21 @@ static void decomp_00237580(void) {
 }
 DECOMP_PORT(00237580, kDiffFloatRet)
 
+// DriverModelNothing3
 static void decomp_002375B8(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002375B8, kDiffNoResult)
 
+// DriverModelNothing4
 static void decomp_002375C0(void) {
     // reads register 2 on entry: v0
     return;
 }
 DECOMP_PORT(002375C0, kDiffNoResult)
 
+// DriverModelHelperPlace
 static void decomp_002375C8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1746,6 +1755,7 @@ static void decomp_002375C8(void) {
 }
 DECOMP_PORT(002375C8, 0)
 
+// SoundBegin
 static void decomp_00237620(void) {
     Frame frame(0x40);
     int32_t v58;
@@ -1774,6 +1784,7 @@ static void decomp_00237620(void) {
 }
 DECOMP_PORT(00237620, kDiffNoResult)
 
+// DronesEnd
 static void decomp_00237708(void) {
     Frame frame(0x20);
     call(f_0023D0A8, 0x23771C);
@@ -1784,24 +1795,28 @@ static void decomp_00237708(void) {
 }
 DECOMP_PORT(00237708, kDiffNoResult)
 
+// DronesDraw
 static void decomp_00237750(void) {
     const int32_t d = arg(3);
     return tail(f_0023AF50, i32(0x3D21B8), kKeep, kKeep, d);
 }
 DECOMP_PORT(00237750, kDiffNoResult)
 
+// DronesDrawShadows
 static void decomp_00237760(void) {
     const int32_t d = arg(3);
     return tail(f_0023B360, i32(0x3D21B8), kKeep, kKeep, d);
 }
 DECOMP_PORT(00237760, kDiffNoResult)
 
+// DronesUpdate
 static void decomp_00237770(void) {
     const int32_t self = arg(0);
     return tail(f_0023B398, i32(0x3D21B8), self);
 }
 DECOMP_PORT(00237770, kDiffNoResult)
 
+// DroneGet
 static void decomp_00237780(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1809,6 +1824,7 @@ static void decomp_00237780(void) {
 }
 DECOMP_PORT(00237780, kDiffNoResult)
 
+// DronesReset
 static void decomp_00237798(void) {
     const int32_t self = arg(0);
     return tail(f_0023B440, i32(0x3D21B8), self);
