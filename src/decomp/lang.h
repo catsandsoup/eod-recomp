@@ -50,6 +50,9 @@ inline Num to_float(int32_t n) { return static_cast<float>(n); }
 inline int32_t to_int(Num a) { return fcvtw_ps2(a.v); }
 inline int32_t quotient(int32_t n, int32_t d) { return d == 0 ? (n < 0 ? 1 : -1) : d == -1 ? static_cast<int32_t>(0u - static_cast<uint32_t>(n)) : n / d; }
 inline int32_t modulo(int32_t n, int32_t d) { return d == 0 ? n : d == -1 ? 0 : n % d; }
+// The same without a sign. Never a bare / or % on a number from the game: a Windows PC stops at a division by 0, a Mac with an M chip does not.
+inline int32_t quotientu(int32_t n, int32_t d) { return d == 0 ? -1 : static_cast<int32_t>(static_cast<uint32_t>(n) / static_cast<uint32_t>(d)); }
+inline int32_t modulou(int32_t n, int32_t d) { return d == 0 ? n : static_cast<int32_t>(static_cast<uint32_t>(n) % static_cast<uint32_t>(d)); }
 inline int32_t mulh(int32_t a, int32_t b) { return static_cast<int32_t>((static_cast<int64_t>(a) * b) >> 32); }
 inline int32_t mulhu(int32_t a, int32_t b) { return static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(a)) * static_cast<uint32_t>(b)) >> 32); }
 

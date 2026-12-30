@@ -74,7 +74,7 @@ static void decomp_00293218(void) {
         if (v40 != 0) v24 = call(f_0034A0B0, 0x2932AC, v40);
     } else {
         v28 = call(f_00348688, 0x293274, v26);
-        v24 = call(f_00347948, 0x293290, i32(v25 + 0x54), b, v11, (int32_t)((uint32_t)e % (uint32_t)v28), 0);
+        v24 = call(f_00347948, 0x293290, i32(v25 + 0x54), b, v11, modulou(e, v28), 0);
     }
     if (d != 0) {
         v24 = i32(v25 + 8);
@@ -343,14 +343,14 @@ L293640:
             r120 = f32(i32(0x3CD0CC) + 0x3C);
             r124 = call_f(f_0029DC50, 0x2936AC, i32(v37 + 0x5C), 0);
             v127 = call(f_0029DC10, 0x2936B8, i32(v37 + 0x5C));
-            v61 = call(f_0029E138, 0x2936E4, i32(v37 + 0x5C), (int32_t)((uint32_t)h % (uint32_t)v127), -1, r112, r113, Num(0.0f), Num(r116 + r120), r124);
+            v61 = call(f_0029E138, 0x2936E4, i32(v37 + 0x5C), modulou(h, v127), -1, r112, r113, Num(0.0f), Num(r116 + r120), r124);
         }
     } else {
         call(f_002979A8, 0x293588, frame.sp + 0x400, frame.sp + 0x404, i32(frame.sp + 0x420), v14);
         r49 = f32(frame.sp + 0x400);
         r50 = f32(frame.sp + 0x404);
         v51 = call(f_0034A0B0, 0x293598, i32(v37 + 0x58));
-        v61 = call(f_003492A8, 0x2935B4, i32(v37 + 0x58), (int32_t)((uint32_t)h % (uint32_t)v51), r49, r50, Num(0.0f));
+        v61 = call(f_003492A8, 0x2935B4, i32(v37 + 0x58), modulou(h, v51), r49, r50, Num(0.0f));
     }
     if (v17 != 0) {
         v198 = i32(v37 + 8);

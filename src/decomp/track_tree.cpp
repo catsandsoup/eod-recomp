@@ -171,8 +171,8 @@ static void decomp_001BE2F8(void) {
     i32(b) = 0x5000;
     i32(c) = 0x32;
     int32_t v30 = i32(b);
-    int32_t v42 = 0x7E8F < (int32_t)((uint32_t)d / (uint32_t)(drivers * 0x40 + 0x4C));
-    int32_t v43 = v42 == 0 ? (int32_t)((uint32_t)d / (uint32_t)(drivers * 0x40 + 0x4C)) : 0x7E90;
+    int32_t v42 = 0x7E8F < quotientu(d, drivers * 0x40 + 0x4C);
+    int32_t v43 = v42 == 0 ? quotientu(d, drivers * 0x40 + 0x4C) : 0x7E90;
     return tail(frame, f_00331E48, 0x3FE428 /* "replay: Allocing %d:%2.2ds (%dK) frames and %dK data (%dK av" */, quotient(v43, 0x21C), modulo(quotient(v43, 9), 0x3C), 0, (-1 < v30 ? v30 : v30 + 0x3FF) >> 0xA, (int32_t)((uint32_t)d >> 0xA), quotient(v43, 9), v42);
 }
 DECOMP_PORT(001BE2F8, kDiffNoResult)

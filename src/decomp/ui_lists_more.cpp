@@ -1224,7 +1224,7 @@ static void decomp_0027AF18(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    i32(frame.sp) = (int32_t)((uint32_t)d % (uint32_t)i32(self + 0xC));
+    i32(frame.sp) = modulou(d, i32(self + 0xC));
     int32_t v21 = i32(self + 4);
     if (v21 != 0) v21 = call(f_00342830, 0x27AF88, i32(self + 4), b, c - i32(self + 8) * i32(frame.sp));
     return ret(v21);

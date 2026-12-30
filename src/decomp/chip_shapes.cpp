@@ -835,12 +835,12 @@ static void decomp_00362E70(void) {
         for (;;) {
             int32_t v145 = v134 + 1;
             u64(v137 + 8) = 3;
-            u64(v137) = (v134 * (int32_t)((uint32_t)(v30 * 0x10) / (uint32_t)v31)) & 0x3FFF;
+            u64(v137) = (v134 * quotientu(v30 * 0x10, v31)) & 0x3FFF;
             i32(v137 + 0x10) = (v44 + v134 * 0x20) * 0x10;
             i32(v137 + 0x14) = to_int(r29) * 0x10;
             u64(v137 + 0x18) = 0;
             v134 = v145;
-            u64(v137 + 0x20) = ((v145 * (int32_t)((uint32_t)(v30 * 0x10) / (uint32_t)v31)) & 0x3FFF) | (((v41 * 0x10) & 0x3FFF) << 0x10);
+            u64(v137 + 0x20) = ((v145 * quotientu(v30 * 0x10, v31)) & 0x3FFF) | (((v41 * 0x10) & 0x3FFF) << 0x10);
             u64(v137 + 0x28) = 3;
             i32(v137 + 0x30) = (v44 + v145 * 0x20) * 0x10;
             i32(v137 + 0x34) = to_int(r29 + to_float(bits_of(r32))) * 0x10;

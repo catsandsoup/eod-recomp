@@ -934,7 +934,7 @@ static void decomp_002E86D8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    return ret(self + (int32_t)((uint32_t)call(f_002E87C0, 0x2E86F4) % (uint32_t)(b - self)));
+    return ret(self + modulou(call(f_002E87C0, 0x2E86F4), b - self));
 }
 DECOMP_PORT(002E86D8, 0)
 
@@ -942,7 +942,7 @@ DECOMP_PORT(002E86D8, 0)
 static void decomp_002E8718(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    return ret((int32_t)((uint32_t)call(f_002E87C0, 0x2E872C) % (uint32_t)self));
+    return ret(modulou(call(f_002E87C0, 0x2E872C), self));
 }
 DECOMP_PORT(002E8718, 0)
 

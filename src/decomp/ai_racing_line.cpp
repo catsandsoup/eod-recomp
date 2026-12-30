@@ -2281,7 +2281,7 @@ static void decomp_0013A3A0(void) {
             v39 = i32(self);
         } else {
             v34 = i32(i32(self + 0x2C) + 0x1C);
-            v38 = (int32_t)((uint32_t)(v30 - v29 + v34) % (uint32_t)v34);
+            v38 = modulou(v30 - v29 + v34, v34);
             v39 = i32(self);
         }
         v40 = i32(v39 + 0x10);
@@ -2290,7 +2290,7 @@ static void decomp_0013A3A0(void) {
             v48 = i32(self + 0x6C);
         } else {
             v43 = i32(i32(self + 0x2C) + 0x1C);
-            v47 = (int32_t)((uint32_t)(v40 - v29 + v43) % (uint32_t)v43);
+            v47 = modulou(v40 - v29 + v43, v43);
             v48 = i32(self + 0x6C);
         }
         v49 = 0;
@@ -2376,7 +2376,7 @@ L13A64C:
                     v110 = i32(v109 + 0x10);
                     if (v29 != 0) {
                         v113 = i32(i32(self + 0x2C) + 0x1C);
-                        v110 = (int32_t)((uint32_t)(v110 - v29 + v113) % (uint32_t)v113);
+                        v110 = modulou(v110 - v29 + v113, v113);
                     }
                     if ((uint32_t)v38 < (uint32_t)v110) {
                         r100 += 1.0f;
@@ -2477,11 +2477,11 @@ L13A798:
                 v157 = i32(v39 + 0x10);
             } else {
                 v151 = i32(i32(self + 0x2C) + 0x1C);
-                v156 = (int32_t)((uint32_t)(v147 - v29 + v151) % (uint32_t)v151) >> 0x10;
+                v156 = modulou(v147 - v29 + v151, v151) >> 0x10;
                 v157 = i32(v39 + 0x10);
                 if (v29 != 0) {
                     v160 = i32(i32(self + 0x2C) + 0x1C);
-                    v157 = (int32_t)((uint32_t)(v157 - v29 + v160) % (uint32_t)v160);
+                    v157 = modulou(v157 - v29 + v160, v160);
                 }
             }
             v164 = v157 >> 0x10;
@@ -2494,7 +2494,7 @@ L13A798:
             v167 = i32(self + 0x58);
             for (;;) {
                 f32(v165 * 4 + v166) = r148;
-                v165 = (int32_t)((uint32_t)(v165 + 1) % (uint32_t)v167);
+                v165 = modulou(v165 + 1, v167);
                 if (v165 == v164) break;
             }
         }
@@ -2639,7 +2639,7 @@ static void decomp_0013AAE8(void) {
                         v22 = v15 >> 0x10;
                     } else {
                         int32_t v16 = i32(v2 + 0x1C);
-                        v22 = (int32_t)((uint32_t)(v15 - v14 + v16) % (uint32_t)v16) >> 0x10;
+                        v22 = modulou(v15 - v14 + v16, v16) >> 0x10;
                     }
                     int32_t v24 = i32(b + 0x54);
                     int32_t v25 = v22 + (v12 != 0 ? -2 : -1);
@@ -2771,7 +2771,7 @@ static void decomp_0013AF20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     int32_t v1 = i32(self + 0x2C);
-    return ret(i32(v1 + 0x20) + (int32_t)((uint32_t)b % (uint32_t)u16(v1 + 0x1E)) * 0x3C);
+    return ret(i32(v1 + 0x20) + modulou(b, u16(v1 + 0x1E)) * 0x3C);
 }
 DECOMP_PORT(0013AF20, 0)
 
@@ -3041,7 +3041,7 @@ static void decomp_0013B3B0(void) {
     } else {
         int32_t v4 = i32(self + 0x2C);
         int32_t v6 = i32(v4 + 0x1C);
-        v10 = (int32_t)((uint32_t)(v3 - v2 + v6) % (uint32_t)v6);
+        v10 = modulou(v3 - v2 + v6, v6);
         v11 = i32(v4 + 0x1C);
     }
     int32_t v15 = (uint32_t)v10 >= (uint32_t)(int32_t)((uint32_t)v11 >> 1);
@@ -3370,7 +3370,7 @@ static void decomp_0013B910(void) {
     int32_t v2 = i32(self + 0x38);
     if (v2 == 0) return ret(b);
     int32_t v7 = i32(i32(self + 0x2C) + 0x1C);
-    return ret((int32_t)((uint32_t)(b - v2 + v7) % (uint32_t)v7));
+    return ret(modulou(b - v2 + v7, v7));
 }
 DECOMP_PORT(0013B910, 0)
 
