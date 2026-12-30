@@ -135,5 +135,7 @@ bool load_or_migrate_profile(const std::string &profile_file, const std::string 
 bool has_valid_save();
 bool load_into_ee();
 bool save_from_ee();
+// Why the player's save was not loaded, in plain words; empty when all is well. Said once.
+std::string take_load_problem();
 
 }  // namespace native_save

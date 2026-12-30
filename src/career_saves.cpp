@@ -105,6 +105,14 @@ void read_all() {
         s.current = c.value("current", false) && std::none_of(saves.begin(), saves.end(), [](const Save &o) { return o.current; });
         saves.push_back(s);
     }
+    else {  // the list is damaged or missing: the Careers themselves are still there
+        std::error_code ec;
+        for (const auto &e : fs::directory_iterator(folder(), ec)) {
+            const std::string id = host_path_utf8(e.path().stem());
+            if (e.path().extension() == ".json" && !id.empty() && id.find_first_not_of("0123456789") == std::string::npos) saves.push_back({.id = id, .name = "Career " + id});
+        }
+        std::sort(saves.begin(), saves.end(), [](const Save &a, const Save &b) { return std::atoi(a.id.c_str()) < std::atoi(b.id.c_str()); });
+    }
     if (std::none_of(saves.begin(), saves.end(), [](const Save &s) { return s.current; })) {
         int n = 1;
         for (const auto &s : saves) n = std::max(n, std::atoi(s.id.c_str()) + 1);
