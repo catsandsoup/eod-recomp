@@ -202,6 +202,14 @@ class RacePages final : public ScreenPage {
         open({.title = "Quit race?", .text = quick_eve::stage() == quick_eve::Stage::Racing ? "This ends the Eve. You lose your points." : "Choose where to go.",
               .options = {{"Cancel", "", {}}, {"Quick Race", "", [this] { leave_to(2); }}, {"Home", "", [this] { leave_to(0); }}}, .back = "Cancel"});
     }
+    void ask_quit_game() {
+        const bool career = !online() && (s_.ee_state == CareerHub || s_.ee_state == CareerRoam || s_.ee_state == CareerEve);
+        const std::string text = online() ? s_.is_host ? "You leave this race. Another player becomes the host." : "You leave this race."
+                               : career ? s_.ee_state == CareerEve ? "Your Career is saved first. You lose this race." : "Your Career is saved first."
+                               : quick_eve::stage() == quick_eve::Stage::Racing ? "You lose this race and your Eve points." : "You lose this race.";
+        open({.title = "Quit game?", .text = text,
+              .options = {{"Cancel", "", {}}, {"Quit", "", [this, career] { if (!career || save_now()) menu_->quit_game(); }, true}}, .back = "Cancel"});
+    }
     void ask_leave_career() {
         const auto &save = career_saves::current();
         open({.title = "Leave Career?", .text = save.played ? "Last saved " + when(save.played) + "." : "This Career is not saved yet.",
@@ -254,6 +262,7 @@ class RacePages final : public ScreenPage {
         }, true));
         else if (career) g.items.push_back(line("leave", "Leave Career", [this] { ask_leave_career(); }, true));
         else g.items.push_back(line("leave", "Quit race", [this] { ask_leave_race(); }, true));
+        g.items.push_back(line("quit_game", "Quit game", [this] { ask_quit_game(); }, true));
         s.columns = {{g}};
         const auto me = mine();
         standings(s, me ? ordinal(me->place) : "Drivers", plural(int(board_.entries.size()), "car", "cars"), false);
@@ -296,7 +305,9 @@ class RacePages final : public ScreenPage {
             if (menu_->network()) menu_->network()->submit(std::move(w));
             go_on();
         }));
-        s.columns = {{g, town}};
+        Group end;
+        end.items.push_back(tile("quit_game", "Quit", "Quit game", "Saves first", 2, "", "Save your Career and close the game.", [this] { ask_quit_game(); }));
+        s.columns = {{g, town, end}};
         s.hero = [this, c](const Item *it) { return Words{.kicker = c.name + ", ranked " + ordinal(career_saves::rank()), .title = "Paused", .text = it ? it->help : "", .meta = dollars(career_saves::money()) + " in the bank"}; };
         s.on[Key::X] = [this] { ask_stuck(); };
         s.back = [this] { go_on(); };

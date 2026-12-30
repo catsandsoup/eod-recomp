@@ -716,6 +716,12 @@ void Menu::leave_online() {
     sub_screen_ = SubScreen::MultiplayerHub;
     if (net_) net_->submit({game_frontend::Command::Kind::Disconnect});
 }
+void Menu::quit_game() {
+    using namespace std::chrono_literals;
+    const bool told = net_busy_;
+    if (told) leave_online();
+    quit_at_ = std::chrono::steady_clock::now() + (told ? 600ms : 0ms);  // the goodbye is sent a few times
+}
 void Menu::choose_for_lobby(SubScreen s) {
     if (!net_) return;
     const auto snap = net_->snapshot();
@@ -1316,6 +1322,7 @@ void Menu::press(const std::string &id, Effects &fx) {
 // Back, Start and Esc uncover only something that is being driven. With nothing behind the menu they lead to Home.
 Effects Menu::update(const Input &in) {
     Effects fx = update_page(in);
+    if (quit_at_ && std::chrono::steady_clock::now() >= *quit_at_) { quit_at_.reset(); fx.quit = true; }
     if (own_setup_ && sub_screen_ != SubScreen::MapBrowser && sub_screen_ != SubScreen::ModeBrowser && sub_screen_ != SubScreen::RulesDrawer) {
         const auto own = std::exchange(own_setup_, nullptr);
         offline_track_ = own->track; offline_event_ = own->event; offline_custom_map_ = own->map; offline_preset_ = own->preset;

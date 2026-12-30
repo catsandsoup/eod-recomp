@@ -41,6 +41,8 @@ You need your own copy of the original North American game. No game content is i
 - W A S D or the arrows drive, Space is the handbrake, Shift is turbo, F shoots a chicken, C changes the view.
 - **Extra camera views:** far chase, rear, overhead and TV. They are off at first, so the view button goes through the original racing views only. Turn them on or off in **Settings, Picture**, also during a race.
 
+- **Quit game** is on Home and at the bottom of the pause page. It asks once, and a Career is saved first.
+
 ## Career and saves
 
 - **Safer saves.** A new save only replaces the old one once it is completely written. If the computer loses power, you still have a whole save.
