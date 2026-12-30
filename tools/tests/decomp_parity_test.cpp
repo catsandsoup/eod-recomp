@@ -110,6 +110,11 @@ struct Run {
 Run g_original, g_port, *g_run = nullptr;
 uint32_t g_steps = 0;
 std::jmp_buf g_out;
+#ifdef _WIN32  // no frame: longjmp puts the registers back as elsewhere, instead of unwinding through frames without unwind data
+#define COME_BACK() _setjmp(g_out, nullptr)
+#else
+#define COME_BACK() setjmp(g_out)
+#endif
 std::vector<uint64_t> g_homes;  // what the registers a function must keep held on entry
 bool g_inside = false;
 
@@ -575,6 +580,7 @@ std::set<uint32_t> float_results() {
 }
 
 int main(int argc, char **argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a crash must not take the lines before it along
     const uint64_t rounds = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 400;
     unsigned part = 0, parts = 0;
     if (argc > 2 && std::strchr(argv[2], '/')) std::sscanf(argv[2], "%u/%u", &part, &parts);
@@ -609,7 +615,7 @@ int main(int argc, char **argv) {
             for (Run *run : {&g_original, &g_port}) {
                 begin(*run, g_round);
                 if (run == &g_original) g_unfair = false;
-                if (setjmp(g_out)) run->gave_up = true;
+                if (COME_BACK()) run->gave_up = true;
                 else (run == &g_original ? port.original : g_replacement)();
                 run->after = g_ee;
                 if (run == &g_original && run->gave_up) break;
