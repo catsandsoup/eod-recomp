@@ -287,6 +287,28 @@ int main() {
         for (uint32_t t = 60; t < 120; ++t) { if (t % 2 == 0) live.push(t, make(6, 0, 0, 0, 0)); shown = live.advance(); if (t == 70) require(shown.pose[9] < 5.9f, "correction is not an instant teleport"); }
         require(std::fabs(shown.pose[9] - 6.f) < 0.2f, "correction converges");
     }
+    // On a bend the nose turns with the way: a car guessed ahead or eased along once turned against it and drove sideways.
+    {
+        const auto bend = [](uint32_t t) {   // 25 m/s round 50 m, the nose along the way
+            const float a = t / 120.f; State s = make(50 * std::sin(a), 50 * std::cos(a), 0, 25 * std::cos(a), -25 * std::sin(a));
+            const float m[9] = {-std::sin(a), 0, -std::cos(a), 0, 1, 0, std::cos(a), 0, -std::sin(a)};
+            std::memcpy(s.pose, m, sizeof m); s.ang[1] = .5f;
+            return s;
+        };
+        const auto off = [](const State &a, const State &b) { return std::hypot(a.pose[6] - b.pose[6], a.pose[8] - b.pose[8]); };
+        require(off(extrapolate(bend(0), .2f), bend(12)) < .01f, "a guess turns the car the way it is turning");
+        for (const float proximity : {0.f, 1.f}) {
+            Remote live; State before; float sideways = 0;
+            for (uint32_t t = 0; t < 600; ++t) {
+                if (t % 2 == 0) live.push(t, bend(t));
+                const State s = live.advance(100, proximity, 100);
+                const float x = s.pose[9] - before.pose[9], z = s.pose[11] - before.pose[11];
+                if (t > 120) sideways = std::max(sideways, std::fabs(std::remainder(std::atan2(s.pose[6], s.pose[8]) - std::atan2(x, z), 6.2831853f)));
+                before = s;
+            }
+            require(sideways < .03f, "a remote car drives a bend nose first");
+        }
+    }
     // A car on a bend, through late and lost updates, must not shake from step to step.
     {
         Remote live; std::vector<State> path; std::vector<std::pair<uint32_t, uint32_t>> flying;  // arrival, tick

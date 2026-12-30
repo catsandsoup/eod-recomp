@@ -19,5 +19,15 @@ struct Clock { uint32_t steps = 0, late = 0, doubled = 0, skipped = 0; float wor
 const Car &car(uint32_t slot);
 const Clock &clock();
 void reset();
+// One car on one step as this computer has it. EOD_ONLINE_PATHS=1 writes them all to race_paths.bin beside the player's
+// saves, for online_qa: it holds the file of the car's owner against the file of everyone who watched it.
+struct PathStep {
+    uint32_t tick;
+    uint8_t slot, remote, hit_by, stage;   // hit_by: the car it touched on this step, 255 none
+    float pos[3], quat[4], vel[3], ang[3];
+    float impulse;
+};
+static_assert(sizeof(PathStep) == 64);
+void touched(uint32_t body, uint32_t other_slot, float impulse);
 void put_back(uint32_t slot);   // it returned to the race somewhere else: no hop, however short the way
 }

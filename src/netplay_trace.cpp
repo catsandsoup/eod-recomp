@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 namespace {
 FILE *trace() {
@@ -233,6 +234,7 @@ extern "C" void f_00189648(void) {
         }
         if (R[7].uw[0] == 0x6D && other && !(other & 3) && other <= EE_RAM_SIZE - 0x1E0) {
             const float strength2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+            motion_watch::touched(victim, ee_r32(other + 0x1DC), std::sqrt(strength2));
             // Only a hit that dents hands the car over. Each computer works out leaning and rubbing by itself:
             // handing over on every touch shook the players' cars back and forth for as long as they touched.
             if (strength2 > 300.f * 300.f)
@@ -252,6 +254,42 @@ Clock g_clock;
 uint32_t g_tick = 0;
 uint64_t g_at = 0;
 }  // namespace
+struct Touch { uint32_t body = 0; uint8_t other = 255; float impulse = 0; };
+Touch g_touch[battle_layout::kMaxCars];
+static const char *paths_folder() {
+    static const char *const folder = std::getenv("EOD_ONLINE_PATHS") ? std::getenv("EOD_USER_DATA_DIR") : nullptr;
+    return folder;
+}
+void touched(uint32_t body, uint32_t other_slot, float impulse) {
+    if (!paths_folder()) return;
+    for (uint32_t slot = 0; slot < netplay_car::slot_count(); ++slot) if (netplay_car::car_of_slot(slot) == body) {
+        if (impulse > g_touch[slot].impulse) g_touch[slot] = {body, uint8_t(std::min(other_slot, 255u)), impulse};
+        return;
+    }
+}
+static void write_paths(uint32_t tick, bool fresh) {
+    if (!paths_folder()) return;
+    static FILE *file = nullptr;
+    if (fresh || !file) {
+        if (file) std::fclose(file);
+        file = std::fopen((std::string(paths_folder()) + "/race_paths.bin").c_str(), "wb");
+    }
+    if (!file) return;
+    for (uint32_t slot = 0; slot < netplay_car::slot_count(); ++slot) {
+        const uint32_t body = netplay_car::car_of_slot(slot);
+        netplay_car::State s;
+        if (!body || !netplay_car::read(body, s)) continue;
+        PathStep row{};
+        row.tick = tick; row.slot = uint8_t(slot); row.remote = netplay_car::is_puppet(body); row.stage = uint8_t(s.damage_stage);
+        row.hit_by = g_touch[slot].other; row.impulse = g_touch[slot].impulse;
+        std::copy(s.pose + 9, s.pose + 12, row.pos);
+        netplay_car::matrix_to_quat(s.pose, row.quat);
+        std::copy(s.vel, s.vel + 3, row.vel); std::copy(s.ang, s.ang + 3, row.ang);
+        std::fwrite(&row, sizeof row, 1, file);
+        g_touch[slot] = {};
+    }
+    if (tick % 60 == 0) std::fflush(file);
+}
 const Car &car(uint32_t slot) { return g_cars[slot]; }
 const Clock &clock() { return g_clock; }
 void put_back(uint32_t slot) { if (slot < std::size(g_last)) { ++g_cars[slot].placed; g_last[slot] = {}; } }
@@ -264,6 +302,7 @@ void reset() {
 static void step() {
     const uint32_t tick = ee_r32(0x3CDA8C);
     const uint64_t now = platform_time_us();
+    write_paths(tick, tick <= g_tick);
     if (tick <= g_tick) reset();   // the next race
     if (g_at) {
         const float ms = float(now - g_at) / 1000.f;

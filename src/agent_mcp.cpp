@@ -767,6 +767,7 @@ A BUG FOUND: play the same track, mode, cars and connection three times before a
 CONNECTIONS, one pass (two passes player to player, four in a ping): good 5+0..2 ms, 0 % (ping 24). typical 12+0..4, 0.2 % (56). bad 20+0..8, 1 % (96). awful 45+0..20, 3 %, silent 120 ms every 5 s (220). none: the games talk directly. The same for online_start; every game that joins later is on it too.
 LIMITS good to bad: hop 3 cm, turn 2 degrees, no car frozen for 4 steps, 8 % mean difference between a car's speed and its movement. awful: 15 cm, 8 degrees, 15 %, frozen is a note. Always: 55 frames a second, 2 % late world steps, no crash, standings and wrecks the same on every screen within 3 s plus two pings, a standing car within 1 m of the same place, every results row equal (place, name, laps, state, time to 0.01 s), back in the lobby within 25 s of the host.
 READ players.NAME: worst_hop_at names car and tick, search it in game_log {"console":true,"match":"tick"}. shown_behind_steps 6 to 12 is the smoothing buffer (60 steps a second); more means it grew to hide jitter. clock_gap_steps over 3: the clocks drift. late_steps with a low fps is this computer, not the network: several games share it. while_racing.longest: what one player saw and the host did not, how long, from which tick. results.differences: row by row.
+WAYS (players.NAME.ways, close = within 50 m of his own car, far = the rest; host: all far): every car watched against its owner's own file, race_paths.bin beside each game's saves. sideways: degrees between nose and travel that the owner's car did not have at that place, limit 1 % of the time over 8 degrees. off_path: metres beside the owner's way, limit 0.6 m for 95 of 100 steps. awful: 4 % and 1.5 m. behind and apart_now: the delay in steps and metres. hits_only_here: hard hits the other car's owner never had.
 "Test fault" in problems: the tool, not the game. folders has every game's logs until its next two runs.
 BY HAND: online_start {"guests":1,"ai_drives":true,"connection":"bad"}, online_race {"start":true}, then online_state for both, race_measure, game_screenshot. online_race also works between races of one lobby.
 DOES NOT PROVE: two real machines, home routers, Windows against macOS, sound, or how it feels.)"},
@@ -1494,6 +1495,7 @@ private:
 public:
     int qa_main(const fs::path &request) {
         auto host = qa_host();
+        set_env("EOD_ONLINE_PATHS", "1");   // every game writes where the cars were
         const Json report = agent_online_qa::run(read_json(request), host);
         std::printf("%s\n", dump(report).c_str());
         return report.value("ok", false) ? 0 : 1;

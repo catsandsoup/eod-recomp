@@ -2,6 +2,7 @@
 // from what each game shows on its own computer, so a fault only one player sees is found.
 #include "agent_online_qa.h"
 #include "battle_layout.h"
+#include "netplay_trace.h"
 #include "core/host_file.h"
 
 #include <algorithm>
@@ -42,12 +43,13 @@ struct Limits {
     double hop_cm = 3, turn_deg = 2, speed_off = 8;   // percent, mean over a race: people notice a speed change of 5 to 10 %
     double fps = 55, slow_steps = .95, late_share = .02;
     double agree_s = 3;                  // how long two screens may differ before a player notices
+    double sideways_share = 1, off_path_m = .6;   // percent of the time a car slides as its owner's does not; metres beside its way, 95 of 100 steps
     double rest_m = 1;                   // a car that stands still stands in the same place for everyone
 };
 Limits limits_for(const Line &line) {
     Limits l;
     const double ping = line.ping_ms();
-    if (ping > 150 || line.loss_percent > 2 || line.hiccup_ms > 0) { l.hop_cm = 15; l.turn_deg = 8; l.speed_off = 15; }
+    if (ping > 150 || line.loss_percent > 2 || line.hiccup_ms > 0) { l.hop_cm = 15; l.turn_deg = 8; l.speed_off = 15; l.sideways_share = 4; l.off_path_m = 1.5; }
     l.agree_s += 2 * ping / 1000;
     return l;
 }
@@ -168,6 +170,90 @@ struct Player {
     Json last, last_results;
     int silent = 0;
 };
+// ---- the cars' ways ------------------------------------------------------------------------------
+// Every game wrote where each car was on every step (motion_watch::PathStep). The owner's file is the truth about a car:
+// a car watched elsewhere may be late, but it drives the same way, pointing the same way, and touches the same cars.
+constexpr double kSideways = 8;          // degrees between nose and travel that the owner's car did not have there
+constexpr float kTouchHard = 1500.f;     // about 1 m/s for one car
+constexpr float kClose = 50.f;           // metres from the watcher's own car
+struct Paths {
+    using Step = motion_watch::PathStep;
+    std::map<int, std::vector<Step>> cars;
+    int own = -1;                        // of a guest: the car driven there
+    explicit Paths(const fs::path &file) {
+        std::ifstream in(file, std::ios::binary);
+        for (Step s; in.read(reinterpret_cast<char *>(&s), sizeof s);) cars[s.slot].push_back(s);
+        int mine = 0;
+        for (const auto &[slot, steps] : cars) if (!steps.back().remote) { own = slot; ++mine; }
+        if (mine != 1) own = -1;
+    }
+    bool drives(int slot) const { const auto it = cars.find(slot); return it != cars.end() && !it->second.back().remote; }
+    static long at(const std::vector<Step> &v, int64_t tick) {
+        const auto it = std::lower_bound(v.begin(), v.end(), tick, [](const Step &s, int64_t t) { return int64_t(s.tick) < t; });
+        return it != v.end() && int64_t(it->tick) == tick ? long(it - v.begin()) : -1;
+    }
+    static double nose(const Step &s) { return std::atan2(2 * (s.quat[0] * s.quat[2] - s.quat[3] * s.quat[1]), 1 - 2 * (s.quat[0] * s.quat[0] + s.quat[1] * s.quat[1])); }
+    static double up(const Step &s) { return 1 - 2 * (s.quat[0] * s.quat[0] + s.quat[2] * s.quat[2]); }
+    // Angle from travel to nose, over five steps; nothing for a car that stands, tumbles or was put somewhere.
+    static std::optional<double> slide(const std::vector<Step> &v, long n) {
+        if (n < 2 || n + 2 >= long(v.size()) || v[size_t(n + 2)].tick - v[size_t(n - 2)].tick != 4 || up(v[size_t(n)]) < .8) return {};
+        const Step &a = v[size_t(n - 2)], &b = v[size_t(n + 2)];
+        const double x = b.pos[0] - a.pos[0], z = b.pos[2] - a.pos[2], way = std::hypot(x, z);
+        if (way < 8 * 4 / 60. || way > 8) return {};
+        return std::remainder(nose(v[size_t(n)]) - std::atan2(x, z), 6.283185307179586);
+    }
+    // Ticks at which two cars touched, a new one after half a second without.
+    std::vector<uint32_t> touches(int a, int b, float least) const {
+        std::vector<uint32_t> out;
+        uint32_t last = 0;
+        const auto it = cars.find(a), other = cars.find(b);
+        std::vector<uint32_t> all;
+        if (it != cars.end()) for (const Step &s : it->second) if (s.hit_by == b && s.impulse >= least) all.push_back(s.tick);
+        if (other != cars.end()) for (const Step &s : other->second) if (s.hit_by == a && s.impulse >= least) all.push_back(s.tick);
+        std::sort(all.begin(), all.end());
+        for (const uint32_t t : all) { if (out.empty() || t > last + 30) out.push_back(t); last = t; }
+        return out;
+    }
+};
+struct Watched {   // one distance class of one watcher
+    std::vector<double> slide, off, turned, behind, error;
+    double worst = 0; int worst_slot = -1; uint32_t worst_tick = 0;
+    Json tell() const {
+        const auto over = double(std::count_if(slide.begin(), slide.end(), [](double v) { return v > kSideways; }));
+        return {{"steps", slide.size()}, {"sideways_share_pct", slide.empty() ? 0 : std::round(1000 * over / double(slide.size())) / 10}, {"sideways_p95_deg", r1(middle(slide, .95))}, {"sideways_p99_deg", r1(middle(slide, .99))}, {"sideways_worst_deg", r1(worst)},
+                {"off_path_p50_m", std::round(middle(off) * 100) / 100}, {"off_path_p95_m", std::round(middle(off, .95) * 100) / 100}, {"heading_off_p95_deg", r1(middle(turned, .95))},
+                {"behind_p50_steps", r1(middle(behind))}, {"apart_now_p50_m", std::round(middle(error) * 100) / 100}, {"apart_now_p95_m", std::round(middle(error, .95) * 100) / 100}};
+    }
+};
+void watch_car(const Paths &here, const Paths &owner, int slot, Watched &close, Watched &far) {
+    const auto &shown = here.cars.at(slot), &truth = owner.cars.at(slot);
+    const auto mine = here.cars.find(here.own);
+    for (long n = 2; n + 2 < long(shown.size()); ++n) {
+        const auto &s = shown[size_t(n)];
+        const auto slide = Paths::slide(shown, n);
+        const long same = Paths::at(truth, s.tick);
+        if (!slide || same < 0 || truth[size_t(same)].stage >= 10) continue;
+        long best = -1;   // where on its way the owner's car came closest to this place
+        double least = 1e9;
+        for (long k = std::max(0l, same - 45); k <= std::min(long(truth.size()) - 1, same + 15); ++k) {
+            const double d = std::hypot(truth[size_t(k)].pos[0] - s.pos[0], truth[size_t(k)].pos[2] - s.pos[2]);
+            if (d < least) { least = d; best = k; }
+        }
+        if (least > 15) continue;   // put somewhere else a moment ago
+        double odd = 1e9;
+        for (long k = best - 6; k <= best + 6; ++k) if (const auto real = k >= 0 && k < long(truth.size()) ? Paths::slide(truth, k) : std::nullopt) odd = std::min(odd, std::fabs(std::remainder(*slide - *real, 6.283185307179586)) * 57.29578);
+        if (odd > 1e8) continue;
+        bool near = false;
+        if (mine != here.cars.end()) if (const long m = Paths::at(mine->second, s.tick); m >= 0) near = std::hypot(mine->second[size_t(m)].pos[0] - s.pos[0], mine->second[size_t(m)].pos[2] - s.pos[2]) < kClose;
+        Watched &w = near ? close : far;
+        const auto &t = truth[size_t(same)];
+        w.slide.push_back(odd); w.off.push_back(least); w.behind.push_back(double(same - best));
+        w.turned.push_back(std::fabs(std::remainder(Paths::nose(s) - Paths::nose(truth[size_t(best)]), 6.283185307179586)) * 57.29578);
+        w.error.push_back(std::hypot(t.pos[0] - s.pos[0], t.pos[2] - s.pos[2]));
+        if (odd > w.worst) { w.worst = odd; w.worst_slot = slot; w.worst_tick = s.tick; }
+    }
+}
+
 struct Differ { double began = 0, longest = 0; uint32_t tick = 0; std::string here, there; };
 
 std::map<int, Row> order_of(const Json &s) {
@@ -457,6 +543,7 @@ private:
             if (racing && !p.gone && !windows && !p.late) note(p.game + " wrote no [motion] lines: the race was shorter than 10 s");
             if (!line.name.empty() && !ping.empty() && line.ping_ms() > 30 && ping_mid < line.ping_ms() * .6) problem("Test fault: " + p.game + " measured ping " + num(ping_mid) + " ms, the connection should give " + num(line.ping_ms()) + ". The bad connection was not in use");
         }
+        ways();
         // Screens that differed while racing, longest first.
         std::vector<std::pair<std::tuple<std::string, std::string, int>, Differ>> worst(differences.begin(), differences.end());
         std::stable_sort(worst.begin(), worst.end(), [](const auto &x, const auto &y) { return x.second.longest > y.second.longest; });
@@ -471,6 +558,45 @@ private:
         for (const auto &[key, n] : count) counts[key.first][key.second] = n;
         if (racing) report["while_racing"] = {{"comparisons", compared}, {"cars_that_differed", counts}, {"longest", list}};
         results();
+    }
+
+    void ways() {
+        std::map<std::string, Paths> files;
+        std::error_code ec;
+        for (const auto &p : players) {
+            const fs::path file = host_path(h.folder(p.game)) / "data" / "race_paths.bin";
+            if (fs::exists(file, ec)) files.emplace(p.game, Paths(file));
+        }
+        for (const auto &[game, here] : files) {
+            Watched close, far;
+            int touched = 0, alone = 0;
+            Json only = Json::array();
+            for (const auto &[slot, steps] : here.cars) {
+                if (here.drives(slot)) continue;
+                const auto owner = std::find_if(files.begin(), files.end(), [&](const auto &f) { return f.second.drives(slot); });
+                if (owner == files.end()) continue;
+                watch_car(here, owner->second, slot, close, far);
+                // Hits between a car driven here and this one: its owner's game must have them too.
+                for (const auto &[mine, unused] : here.cars) if (here.drives(mine)) {
+                    const auto there = owner->second.touches(mine, slot, 0);
+                    for (const uint32_t t : here.touches(mine, slot, kTouchHard)) {
+                        ++touched;
+                        if (std::any_of(there.begin(), there.end(), [&](uint32_t u) { return u + 60 > t && u < t + 60; })) continue;
+                        ++alone;
+                        if (only.size() < 6) only.push_back({{"tick", t}, {"cars", {mine, slot}}});
+                    }
+                }
+            }
+            Json out = {{"far", far.tell()}, {"hard_hits", touched}, {"hits_only_here", alone}, {"only_here", only}};
+            if (!close.slide.empty()) out["close"] = close.tell();
+            report["players"][game]["ways"] = out;
+            for (const auto &[what, w] : {std::pair{"close to him", &close}, std::pair{"far away", &far}}) {
+                if (w->slide.size() < 600) continue;
+                const double share = 100. * double(std::count_if(w->slide.begin(), w->slide.end(), [](double v) { return v > kSideways; })) / double(w->slide.size());
+                if (share > limit.sideways_share) problem(game + " saw cars " + what + " drive sideways " + num(share) + "% of the time (limit " + num(limit.sideways_share) + "%): worst " + num(w->worst) + " degrees off its travel, " + who(w->worst_slot) + " at tick " + std::to_string(w->worst_tick));
+                if (const double off = middle(w->off, .95); off > limit.off_path_m) problem(game + " saw cars " + what + " " + num(off) + " m beside the way their owner drove (limit " + num(limit.off_path_m) + " m, 95 of 100 steps)");
+            }
+        }
     }
 
     void results() {
