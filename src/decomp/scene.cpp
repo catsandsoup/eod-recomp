@@ -1327,7 +1327,7 @@ static void decomp_002122D0(void) {
     f32(frame.sp + 4) = x1;
     return ret(call(f_00227A18, 0x2122EC, frame.sp, self));
 }
-DECOMP_PORT(002122D0, kDiffFloatRet)
+DECOMP_PORT(002122D0, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_002122F8(void) {
     Frame frame(0x90);
