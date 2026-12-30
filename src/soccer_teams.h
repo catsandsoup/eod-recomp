@@ -8,7 +8,7 @@
 
 namespace soccer_teams {
 constexpr int32_t kInside = 5, kMostPerTeam = 64;
-constexpr int32_t kReferee = 0xF18, kFirstSeat = 0xC4, kTeam = 0x6F0, kSeat = 0x15C;
+constexpr int32_t kReferee = 0xF18, kFirstSeat = 0xC4, kTeam = 0x6F0, kSeat = 0x15C, kTeamGoals = 0x7B0;
 // Inside a seat: +0 driver record, +4 car, +8 start pose (0x44 bytes, -1 at +0x48 while unset), +0x14C goals.
 constexpr int32_t kStart = 8, kGoals = 0x14C;
 

@@ -27,6 +27,7 @@
 #include "netplay_hooks.h"
 #include "netplay_puppet.h"
 #include "session_start.h"
+#include "soccer_teams.h"
 
 extern uint64_t kernel_vblank_count();  // runtime/core/kernel.cpp
 
@@ -93,6 +94,30 @@ bool master_places(std::vector<int> &place, uint32_t cars, bool verdict = false)
         place[i] = hunter == escaped ? 2 : 1;
     }
     return true;
+}
+
+// Who won, where a place alone does not say it: a side, a team, or nobody.
+void judge(unified_results::RaceResults &r) {
+    using unified_results::Verdict;
+    const auto me = std::find_if(r.entries.begin(), r.entries.end(), [](const auto &e) { return e.local; });
+    if (r.kind != unified_results::Kind::Arena || r.aborted || me == r.entries.end() || r.entries.size() < 2) return;
+    const events::Contract &event = events::running();
+    const uint32_t referee = ee_r32(kMasterPtr);
+    if (event.referee == events::Referee::Soccer && ptr_ok(referee, 0x10000)) {
+        const int each = (int)std::min<uint32_t>(ee_r32(referee + 4), soccer_teams::kMostPerTeam);
+        for (int team = 0; team < 2; ++team)
+            for (int i = 0; i < each; ++i)
+                for (auto &e : r.entries)
+                    if (e.slot == (int)ee_r32((uint32_t)soccer_teams::seat((int32_t)referee, team, i) + 4)) e.team = team;
+        if (me->team < 0) return;
+        const auto goals = [&](int team) { return (int)ee_r32(referee + (uint32_t)(team * soccer_teams::kTeam + soccer_teams::kTeamGoals)); };
+        r.goals = goals(me->team);
+        r.goals_against = goals(1 - me->team);
+        r.verdict = r.goals > r.goals_against ? Verdict::Won : r.goals < r.goals_against ? Verdict::Lost : Verdict::Draw;
+        return;
+    }
+    if (event.order == events::Order::Sides) { r.verdict = me->place == 1 ? Verdict::Won : Verdict::Lost; return; }
+    if (event.order == events::Order::Points && std::all_of(r.entries.begin(), r.entries.end(), [](const auto &e) { return e.place == 1; })) r.verdict = Verdict::Draw;
 }
 }  // namespace
 
@@ -189,6 +214,7 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
         return a.place != b.place ? a.place < b.place : a.slot < b.slot;
     });
     if (netplay_hooks::official_results) netplay_hooks::official_results(out);
+    judge(out);
     return out;
 }
 

@@ -1095,7 +1095,7 @@ void decomp_00174860(void) {
     }
 
     const int32_t total_raw = lw(master + 8);
-    const int32_t out_cap = static_cast<int32_t>(battle_layout::kAwardsEntries);
+    const int32_t out_cap = static_cast<int32_t>(battle_layout::kMaxCars);  // as many records as kResultsBytes holds: at 20 every car past them had no place
     sw(out, static_cast<uint32_t>(total_raw > out_cap ? out_cap : total_raw));
     call(f_0012A270, 0x001748A0u);
     sw(out + 4, reg(2));

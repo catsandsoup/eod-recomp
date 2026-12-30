@@ -30,10 +30,13 @@ struct Entry {
     float best_lap_s = -1.0f; // best lap (race classes), < 0 none
     int laps = -1;            // laps completed (race classes), < 0 none
     int flags = -1;           // Capture the Flag: flags brought home, < 0 other events
+    int team = -1;            // Soccer: 0 or 1, < 0 other events
     int eve_place = 0;        // Career Eve standing after this event (0 none)
     int eve_points = -1;      // Career Eve points after this event (< 0 none)
 };
 
+// Events of two sides (Soccer, Gauntlet, Detention, Wrangling, Survival) and events in which nobody was better.
+enum class Verdict : uint8_t { None, Won, Lost, Draw };  // for the first player of this machine
 enum class Kind : uint8_t { Race, Arena };  // Race: times and laps; Arena: derby/battle/special events (place only)
 
 struct RaceResults {
@@ -42,6 +45,8 @@ struct RaceResults {
     int laps_total = 0;
     bool aborted = false;      // quit mid-event: standings at the moment of quitting
     std::vector<Entry> entries;  // sorted by place
+    Verdict verdict = Verdict::None;
+    int goals = -1, goals_against = -1;  // Soccer, < 0 other events
     // Career Eve event (src/session_start.cpp career hooks): the game waits for the choice. Accept = next event
     // (Continue after the last), Reset = quit the Eve (not after the last).
     int eve_event = 0, eve_events = 0;  // "EVENT k OF n"; 0 = not an Eve event
