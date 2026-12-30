@@ -1,4 +1,10 @@
 // Shadows a track paints on the cars: arcs, slanted boxes and ellipses (trkshad).
+// A list of areas (arc, slanted box, ellipse), each with an inner and an outer brightness.
+// Names it looks up (settings, widgets, parts): trkshad_force_brightness, global, brightness, origin, center, perimeter, inner, outer, line0, line1,
+// length, tilt.
+// Memory it takes, bytes: "shadow arc" 64, "shadow pgram" 40, "shadow ellipse" 44.
+// State: 0x3DC18C, 0x3DC190, 0x3DC194, 0x4AF15C, 0x3DC178, 0x4AF158, 0x3DC180, 0x3DC184, 0x3DC188, 0x4AF048.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

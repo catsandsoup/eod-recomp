@@ -1,4 +1,8 @@
 // Movies inside a page.
+// Files: ui_movie.tex.
+// Memory it takes, bytes: "smpegStream" 264, "smpeg pssBuff" 16384, "smpeg ipuBuff" 262144, "MoviePlayInfo" 120.
+// State: 0x4DDEE0, 0x3E6608.
+// Called by: widgets_scroll, town_places, widgets_more, chip_video.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

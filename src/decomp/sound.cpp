@@ -1,4 +1,13 @@
 // Sounds: loading, playing in the world and on the dash, volume, engine and tires.
+// Settings: effects_volume, quality, sound_mode.
+// Limits: 2,048 sounds (8 KB table of pointers); 256 at a time wait to be destroyed when they stop.
+// Files: click.sfx, squeal.sfx.
+// Names it looks up (settings, widgets, parts): heI, effects_volume, quality, sound_mode, mixer, Mixer, Stereo, Surround, Mono, music_enabled,
+// music_volume, Music.
+// Memory it takes, bytes: "Sound3D::pool" 36, "SoundDash" 152, "Sound" 148, "SoundManager::snd_tab" 8192, "Null Mixer" 16, "Null Sound" 12,
+// "tiresnd" 12.
+// State: 0x3D21B8, 0x3D2260, 0x3D2264, 0x496660, 0x496618, 0x4966A8, 0x3D2274, 0x3D2278, 0x49661C, 0x3D2268.
+// Called by: driver_model, menu_settings, race_loop, town, ui_loading, menu_main, voices, race_screens, ui_layout.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

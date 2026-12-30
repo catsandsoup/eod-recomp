@@ -1,4 +1,9 @@
 // Widgets that scroll, slide and show movies.
+// Files: hscroll.img, hthumb.img, vscroll.img, vthumb.img, arialbd.gtx, button_list.gtx, ps2tbutns.img, ps2butns.img.
+// Names it looks up (settings, widgets, parts): button_info.
+// Memory it takes, bytes: "WidgetNotify::old_data" 12, "WidgetNotify::old_data" 4.
+// State: 0x3DD628, 0x3DD5F0, 0x3DD5E8, 0x3DC980, 0x3DC984, 0x3DD5B0, 0x411320, 0x3DD5F8, 0x3DD620, 0x4116F8.
+// Called by: ui_layout, ui_loading, widgets_events, widgets_more, widgets.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

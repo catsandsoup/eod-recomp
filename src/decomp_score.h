@@ -54,6 +54,18 @@ inline const std::vector<Block> &shared() {
         {"Awards and style points", {{0x1F0800, 0x205000}}},
         {"Race loop and setup", {{0x110000, 0x120000}}},
         {"Fire", {{0x30AD28, 0x311100}}},
+        {"Radar", {{0x381D40, 0x382380}}},                       // only in the town of a Career
+        {"Driver's body", {{0x234470, 0x2377A8}}},
+        {"Sound, crowd and race music", {{0x2377A8, 0x23E7B8}, {0x267CB8, 0x2694F0}}},
+        {"Announcer", {{0x23E7B8, 0x267CB8}}},
+        {"Text, widgets and pictures", {{0x2694F0, 0x2A0CF0}}},  // what every original menu is made of
+        {"Menus", {{0x2A0CF0, 0x2CDD08}, {0x2DAAD8, 0x2DC000}}},
+        {"Paint shop", {{0x2CDD08, 0x2DAAD8}}},
+        {"Career", {{0x2DC000, 0x2E7000}, {0x3694D0, 0x381D40}, {0x382380, 0x388800}}},
+        {"Effects", {{0x2E7000, 0x30AD28}, {0x311100, 0x31C2C0}, {0x327588, 0x32E7F8}}},
+        {"Water (never used)", {{0x31C2C0, 0x327588}}},
+        {"Drawing", {{0x33EB30, 0x359F60}}},                     // views, models, textures, canvases, the world
+        {"Packets for the old graphics chip", {{0x359F60, 0x367020}}},  // C++, but to be deleted, not kept
     };
     return all;
 }

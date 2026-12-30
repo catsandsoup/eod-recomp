@@ -1,4 +1,10 @@
 // Effects a track places: lamps, smoke, animals, turning models (trackefx).
+// The track file names each effect and its type (light bugs, system, model, composite ...); distances in the same table choose its detail.
+// Names it looks up (settings, widgets, parts): type, system, dist, random_scalar, period, texture, lod, offset, axis, model, rads_per_sec,
+// limit_to_arc, max_angle, lod%d, off.
+// Memory it takes, bytes: "trackefx effect" 992, "trackefx effect" 128, "trackefx effect" 44, "trackefx effect" 108.
+// State: 0x3DC164, 0x3DC148, 0x3DC154, 0x3DC158, 0x3DC15C, 0x3DC160, 0x3DC16C, 0x3DC168, 0x3DC170, 0x406408.
+// Called by: effects, drones.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

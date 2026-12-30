@@ -1,4 +1,10 @@
 // The picture and the bar while a race or the menus load.
+// Files: loadtrk.lyt, *uibig.res/l-%s.img, arialbi.gtx, loadbth.lyt, loadkiosk.lyt, *uibig.res/load_out.img, c-check1.img, c-main.img, loading.lyt.
+// Names it looks up (settings, widgets, parts): image_name, legal_symbol, scene_name, gold, silver, bronze, track1, track2, LOADING, prev_image,
+// circle_list.
+// State: 0x3DC978, 0x3DC97C, 0x3DC980, 0x3DC984, 0x4A83E8, 0x4A83F0, 0x4A83E0, 0x4A8404, 0x4A8400, 0x419AFC.
+// Called by: menu_main, menu_champion, cheats, career_run, town.
+// Native code around it: hle_stream.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

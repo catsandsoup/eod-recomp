@@ -1,4 +1,8 @@
 // Lens flares of the sun and of lamps (flare.val).
+// Files: flare.val, burst.tex.
+// Names it looks up (settings, widgets, parts): radius, alpha, slide, texture, sun, local.
+// State: 0x3D94F0, 0x3DBB14, 0x3DC978, 0x3DBB30, 0x3DBB24, 0x3DBA48, 0x3DBAEC, 0x3DB978, 0x3DB97C, 0x3DBF74.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

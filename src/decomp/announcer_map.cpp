@@ -1,4 +1,6 @@
 // Which speech sample belongs to which driver, car and track.
+// State: 0x40F460, 0x40F458, 0x3F0FF4, 0x4A15C8, 0x4A15CC.
+// Called by: announcer_facts, announcer_lines, voices, announcer_events, announcer_accidents.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,7 @@
 // Lines and circles drawn on the ground, for arenas and events.
+// Files: efx_line.tex.
+// State: 0x3DC140, 0x4AEFD0, 0x3DC144, 0x4AEFD8, 0x4AEFD4, 0x4AEFC0.
+// Called by: soccer, arena, king_of_the_ring, capture_the_flag, dares, effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

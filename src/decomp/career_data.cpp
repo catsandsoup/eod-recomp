@@ -1,4 +1,11 @@
 // What a Career keeps: money, garage, parts, results.
+// The part of a saved game about the Career. Its byte layout is fixed: old saves must load.
+// Files: buycar.val.
+// Names it looks up (settings, widgets, parts): settings, car_price_multiplier, car, price, chassis, vehicle, foo_vehicle, number.
+// Memory it takes, bytes: "CareerSaveInfo" 3708, "CDBResSaveInfo" 404, "CDBupgr Info" 3176, "ASChassisList" 1040, "ASCarList" 10240.
+// State: 0x3D9398, 0x3D9394, 0x3D9384, 0x3D93C0, 0x3D93C4, 0x3D93B8, 0x3D93BC, 0x3D93C8, 0x4AAFCC, 0x3D93A0.
+// Called by: town, dealer, career_choice, career_run, effects_career, town_pages, career_pages, paint_shop, tutorial.
+// Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

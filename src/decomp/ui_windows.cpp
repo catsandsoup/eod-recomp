@@ -1,4 +1,7 @@
 // Windows of a menu: what is in front, who hears a button.
+// Names it looks up (settings, widgets, parts): dialog.
+// State: 0x4A1AD4, 0x4A1B38, 0x4A1ACC, 0x4A1AD0, 0x3DC978, 0x3DC97C, 0x4A1AC8, 0x4A1AC0, 0x3D7410, 0x4A1AC4.
+// Called by: widgets, ui_layout, widgets_more, widgets_events, town_places, town, career_pages, widgets_scroll, ui_loading.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

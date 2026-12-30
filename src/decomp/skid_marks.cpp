@@ -1,4 +1,9 @@
 // Skid marks and other ribbons laid on the ground.
+// A mark is a list of joints per wheel. The ribbon itself is written by 0x2EF6E0, which stays original: it runs on the console's second processor,
+// and src/native_effects_imm.cpp draws the ribbon natively.
+// Memory it takes, bytes: "skid tab" 18432.
+// State: 0x4AE6B0, 0x3D9480, 0x4AE6B4, 0x3D9484, 0x4AE6B8, 0x4AE6A0, 0x3D947C, 0x4AE6A4.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

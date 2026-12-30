@@ -1,4 +1,10 @@
 // The title page and the choice of a league.
+// Files: start.lyt, alt_start.lyt, leagues.lyt.
+// Names it looks up (settings, widgets, parts): button, cpy, fader, Points, buttons, circle_list, dirt, modified, truck, cup, points, label, player.
+// Memory it takes, bytes: "button_list" 28.
+// State: 0x3D7C08, 0x4A8340, 0x4A8348, 0x4A8338, 0x4A8358, 0x3D7BB8, 0x3D7BBC, 0x3D7BC0, 0x4A8370, 0x4A8378.
+// Called by: menu_main, menu_players, loading_screen.
+// Native code around it: session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

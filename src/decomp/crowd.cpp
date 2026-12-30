@@ -1,4 +1,10 @@
 // The crowd: cheers and boos.
+// Three sounds (cheer.sfx, cheer2.sfx, cheer3.sfx) whose volumes ramp, times effects_volume. Lap rules and the announcer raise them.
+// Files: cheer.sfx, cheer2.sfx, cheer3.sfx.
+// Names it looks up (settings, widgets, parts): effects_volume.
+// Memory it takes, bytes: "Crowd" 36.
+// State: 0x3D72C8, 0x3D72C0, 0x3D72C4, 0x3D72F8, 0x3D72BC, 0x3D7310, 0x3D72FC, 0x3D733C, 0x3D72B8, 0x3C4190.
+// Called by: race_music, lap_rules, announcer_lines, announcer_events, announcer, race_loop, announcer_facts.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

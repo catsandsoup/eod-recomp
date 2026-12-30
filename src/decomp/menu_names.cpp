@@ -1,4 +1,8 @@
 // Typing a name.
+// Files: arialbi.gtx, namebox.img, *overlays.res/overlay.gtx.
+// Names it looks up (settings, widgets, parts): Backspace, Accept.
+// State: 0x419678, 0x4194E0, 0x4A838C, 0x4A8388, 0x4A8394, 0x4A8390, 0x4A83A0, 0x4A8398, 0x4A839C, 0x3D7C1C.
+// Called by: records.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

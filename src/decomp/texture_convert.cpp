@@ -1,4 +1,5 @@
 // Textures from the order of the graphics memory to rows and back.
+// Called by: texture_effects, canvas.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,8 @@
 // Chain-link fences.
+// Files: fencepol.tex.
+// Memory it takes, bytes: "chainlink" 5376.
+// State: 0x4AF170, 0x3DC198, 0x4AF160.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

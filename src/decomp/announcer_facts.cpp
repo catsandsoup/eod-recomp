@@ -1,4 +1,7 @@
 // What the announcer knows about a race, and the sentences for it, first part.
+// One function per question a sentence may ask: who leads, who wrecked last, how many laps remain. All read the race and the Eve.
+// State: 0x4A15C4, 0x3D22D8, 0x3D22B0, 0x3D7220, 0x3D6124, 0x4A15C0, 0x496930, 0x3D6048, 0x3D7224, 0x4A0CED.
+// Called by: announcer_events, announcer, announcer_lines, announcer_accidents.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,10 @@
 // Replays, repairs and the pages between two events.
+// Files: arenacb.gtx, turepair.lyt, tucar.lyt.
+// Names it looks up (settings, widgets, parts): Repair, tablist, repair, cancel, repair_bar, perm_damage, repair_amt, cost, left_arrow, right_arrow,
+// money, is_demo1, status1, back, car0, is_demo0, status_pct0, is_demo2, status2, car3, is_demo3, status3, speed, handling, durability, event_name,
+// status0, car1, status_pct1, car2, status_pct2, status_pct3.
+// State: 0x3E5B70, 0x3DC978, 0x3DC97C, 0x4DDAF8, 0x4DDB08, 0x4DDB00, 0x4DDB28, 0x4DDB30, 0x4DDB20, 0x3E5B98.
+// Called by: career_results, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

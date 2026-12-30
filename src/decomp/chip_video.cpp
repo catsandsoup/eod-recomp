@@ -1,4 +1,12 @@
 // Old graphics chip: start, frames, blocks sent to its vector unit.
+// Builds packets for the old graphics chip, so it is not counted as done: clearing the screen and the depth, start and end of a frame, copying the
+// finished picture to the display, the fade and blur passes over it, and the start and stop of the interrupts. Its data: the display settings at
+// 0x4D7C00-0x4D7CD0 and the two picture buffers at 0x4D8BC8. Waits for the chip let interrupts in through wait_turn().
+// Names it looks up (settings, widgets, parts): vblank, VU1, VIF1, DMAC1, timeout.
+// Memory it takes, bytes: "clear_GS" 262144.
+// State: 0x4D7CCC, 0x4D7C4C, 0x3E57DC, 0x4D7D10, 0x3E57A4, 0x4D7C5C, 0x3E57EC, 0x4D7C04, 0x4D7C28, 0x4D7C2C.
+// Called by: view, textures, model_render, graphics_setup, chip_shapes, flares, menu_settings, race_screens, canvas.
+// Native code around it: render_trace.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

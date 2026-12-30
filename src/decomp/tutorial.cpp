@@ -1,4 +1,9 @@
 // Hints and directions in the town (infotext.val).
+// Files: won.lyt, infotext.val, replayps.art, arenacb.gtx, infotext.lyt.
+// Names it looks up (settings, widgets, parts): section_3, rankupdate, Congratulations, tablist, money, rank, rep, unlock_text, hits, kills, raced,
+// won, percent, time_spent, equiv, rad, cam_name, infotext_bug, cam_jump, msg, Infotext, Tutorial, tab_list, text, demo_car_icon, Directions.
+// State: 0x3E5C70, 0x3E65CC, 0x3E5C68, 0x3E5C64, 0x3E5C78, 0x3E5C6C, 0x3E5C74, 0x3E5C7C, 0x3E65C8, 0x3E65D0.
+// Called by: town, bets, town_places, career_saving, upgrades, career_choice, race_screens, dealer.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

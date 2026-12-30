@@ -1,4 +1,10 @@
 // Challenges and gate races of the town.
+// Files: gate.lyt, gate_finished.lyt, hc_main.lyt, hc_drive.lyt, hc_conf.lyt, locker.lyt.
+// Names it looks up (settings, widgets, parts): tablist, drive, race, money, record, bet, gate2, gate1, hcmain, tab_list, pack, rank, chassis, car1,
+// car2, car3, car4, hometown, eventtype, Confirmation, alone, name, back, prompt, laps, Unranked, buypart, Upgrades, hiwayback, locker_bug, Closed,
+// text_box.
+// State: 0x3E65F8, 0x3E65E0, 0x4DDD68, 0x4DDD70, 0x4DDD60, 0x4DDD80, 0x4DDD48, 0x4DDD50, 0x4DDD40, 0x3E65E4.
+// Called by: town, upgrades, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,10 @@
 // The driver's body: which parts it is made of and how it leans, looks and steers.
+// The body is placed by named helpers of its model (driver01.mod): butt, neck, wheel, Lhand, Rhand, lshoulder, rshoulder.
+// Files: driver01.mod.
+// Names it looks up (settings, widgets, parts): butt, wheel, Lhand, Rhand, hand, neck, lshoulder, rshoulder.
+// Memory it takes, bytes: "drivrmod" 208, "SoundManager" 1420.
+// State: 0x3D21B8, 0x496558, 0x3D21BC, 0x496548, 0x496540, 0x496544.
+// Called by: race_session, town, tyres, race_frame, sound, flyover.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,9 @@
 // Numbers that count up, bars and moving words on the result pages.
+// Files: damagemeter.art, awards.lyt, awardlist.gtx, awardlistfinal.gtx.
+// Names it looks up (settings, widgets, parts): awards3, player3, pnts3, dpnts3, player_info_1, awards1, player1, standings, pnts1, player4, dpnts1,
+// pnts4, place1, dpnts4, player_info_2, awards2, player2, pnts2, dpnts2, place2, player_info_3, player_info_4, place3, awards4, place4, title.
+// State: 0x3E5C10, 0x4DDB78, 0x4DDB80, 0x4DDB70, 0x4DDB74, 0x4DDB68, 0x4DDB7C.
+// Called by: career_results.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

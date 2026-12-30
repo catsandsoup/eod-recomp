@@ -1,4 +1,11 @@
 // The kinds of particles and the memory they live in: smoke, fire, animated, blurred and more.
+// Each kind is a class with the same methods in its table. A kind draws single triangles through ImmediateBegin/Vertex/End, or fills a packet for
+// the particle program of the vector unit (then see chip_shapes).
+// Limits: 32 values shown per particle system in the makers' own editor.
+// Names it looks up (settings, widgets, parts): Type, particles, Shading, Gravity, Drag, #Frames.
+// Memory it takes, bytes: "partsys iface" 400.
+// State: 0x3D94CC, 0x3D94D4, 0x3D94D8, 0x3D94E0, 0x3D94DC, 0x3D94D0.
+// Called by: smoke, particle_systems, textures, fire, fireworks, debris, effects, track_effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 
@@ -6218,9 +6225,9 @@ static void decomp_002FCF08(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r9 = f32(self + 0xA4);
+    Num r11 = x0 - f32(self + 0xA4);
     f32(self + 0xA4) = x0;
-    if (!(abs(x0 - r9) <= 1.1920929e-07f)) {
+    if (!(abs(r11) <= 1.1920929e-07f)) {
         Num r17 = f32(self + 0xC);
         Num r22 = f32(self + 8);
         if (0.9999999f < r17) {
@@ -6229,9 +6236,11 @@ static void decomp_002FCF08(void) {
             r17 = r25;
         }
         int32_t v27 = i32(self + 0xA8);
+        int32_t v28 = i32(self + 0xAC);
+        Num r30 = f32(self + 0xA4);
         f32(self + 0xC) = r17 + r22;
         i32(frame.sp) = 0;
-        v14 = call(f_002F10D0, 0x2FCFB0, v27);
+        v14 = call(f_002F10D0, 0x2FCFB0, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0xAC) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FCFE8, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
@@ -7344,9 +7353,9 @@ static void decomp_002FEAC8(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r9 = f32(self + 0x94);
+    Num r11 = x0 - f32(self + 0x94);
     f32(self + 0x94) = x0;
-    if (!(abs(x0 - r9) <= 1.1920929e-07f)) {
+    if (!(abs(r11) <= 1.1920929e-07f)) {
         Num r17 = f32(self + 0xC);
         Num r22 = f32(self + 8);
         if (0.9999999f < r17) {
@@ -7355,9 +7364,11 @@ static void decomp_002FEAC8(void) {
             r17 = r25;
         }
         int32_t v27 = i32(self + 0x98);
+        int32_t v28 = i32(self + 0x9C);
+        Num r30 = f32(self + 0x94);
         f32(self + 0xC) = r17 + r22;
         i32(frame.sp) = 0;
-        v14 = call(f_002F10D0, 0x2FEB70, v27);
+        v14 = call(f_002F10D0, 0x2FEB70, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0x9C) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FEBA8, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));
@@ -7711,9 +7722,9 @@ static void decomp_002FF3B8(void) {
     const Num x0 = arg_f(0);
     int32_t v14;
     Num r46;
-    Num r9 = f32(self + 0x90);
+    Num r11 = x0 - f32(self + 0x90);
     f32(self + 0x90) = x0;
-    if (!(abs(x0 - r9) <= 1.1920929e-07f)) {
+    if (!(abs(r11) <= 1.1920929e-07f)) {
         Num r17 = f32(self + 0xC);
         Num r22 = f32(self + 8);
         if (0.9999999f < r17) {
@@ -7722,9 +7733,11 @@ static void decomp_002FF3B8(void) {
             r17 = r25;
         }
         int32_t v27 = i32(self + 0x94);
+        int32_t v28 = i32(self + 0x98);
+        Num r30 = f32(self + 0x90);
         f32(self + 0xC) = r17 + r22;
         i32(frame.sp) = 0;
-        v14 = call(f_002F10D0, 0x2FF460, v27);
+        v14 = call(f_002F10D0, 0x2FF460, v27, v27, v28, self + 0x44, frame.sp, r30, r11);
         i32(self + 0x98) = v14;
         if (v14 > 0) {
             call(f_0039C890, 0x2FF498, Num(0.5f / ((f32(frame.sp) * f32(self + 0x78) + f32(self + 0x7C)) * 0.5f)));

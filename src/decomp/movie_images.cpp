@@ -1,4 +1,9 @@
 // Pictures packed like movie frames.
+// Files: IpuImage.tex.
+// Names it looks up (settings, widgets, parts): stex.
+// Memory it takes, bytes: "IPU Buffer Set" 1512256.
+// State: 0x4D2D48.
+// Called by: images.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

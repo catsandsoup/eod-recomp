@@ -1,4 +1,9 @@
 // The page of what was unlocked.
+// Files: *uibig.res/l-hint%d.img, donfont.gtx, chcklock.img, unlock.lyt, feats.lyt, race.res, gensaveprogress.lyt, gensave2.lyt.
+// Names it looks up (settings, widgets, parts): Completed, unlockable_list, downarrow, #rating, status, desc, challenge, name, number, car, track,
+// Track, Midsize, Muscle, Special, Compact, #title, #desc, #progress, #option1, #option2, #option3, #option4.
+// State: 0x3D80D0, 0x3D80E8, 0x3D80EC, 0x3D80F0, 0x3D80F4, 0x3D80F8, 0x3D80FC, 0x4A8400, 0x3D80E0, 0x3D80E4.
+// Called by: loading_screen, menu_extras, career_run, menu_movies, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,7 @@
 // Flat drawing: boxes, pictures and lines on the screen, all through the state of the menu.
+// Memory it takes, bytes: "font name" 64.
+// State: 0x3D743C, 0x3D7430, 0x4137E0, 0x4137D8, 0x4A7E14, 0x4A7E04, 0x4A7E00, 0x4A7E10, 0x4A7E08, 0x4A7E0C.
+// Called by: paint_shop, widgets, widgets_more, pictures, fonts, town_pages, widgets_scroll, backdrops, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

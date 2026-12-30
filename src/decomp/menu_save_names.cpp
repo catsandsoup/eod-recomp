@@ -1,4 +1,8 @@
 // Names of saved games, and the warnings a menu shows.
+// Files: gensaveend.lyt, *uibig.res/backsplt.img, ps2butns.img, donfont.gtx, arialbi.gtx, splash.lyt, techdemo.lyt, home.lyt, dd_legal.lyt.
+// Names it looks up (settings, widgets, parts): Accept, invalid1, invalid2, accept, back, multi, single, Unavailable.
+// State: 0x3D8104, 0x4A84B0, 0x4A84B8, 0x4A84A8, 0x4A84C8, 0x3DC978, 0x3DC97C, 0x4A8470, 0x4A8478, 0x4A8468.
+// Called by: unlocks, menu_main, records.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

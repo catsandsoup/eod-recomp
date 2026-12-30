@@ -1,4 +1,12 @@
 // Choice of an Eve or a track, and an Eve put together by the player.
+// Files: chtrack.lyt, addevent.lyt, remevent.lyt, myoeve.lyt, biglock.art, track4.lyt, track1.lyt, track23.lyt, eves.lyt, mpeves.lyt, carclass.lyt.
+// Names it looks up (settings, widgets, parts): tracks, events, name0, name1, name2, name3, name4, name5, name6, name7, buttons, hidden, yes,
+// until_career_done, last_mp_eve, Dennison, last_mp_event_count, last_mp_ai_strength, ai_vals, ai_labels, #event_count, #track, #ai_strength,
+// #locker, track_movie, fader, last_eve, name11, circle_list, player, name8, name9, name10, name12, name13, event, track.
+// Memory it takes, bytes: "myo_eve_label" 33, "myo_eve_list" 28, "myo_contest_label" 64, "myo_contest_list" 28, "button_list" 28, "contest_labels"
+// 512, "eve_label" 80, "contest_labels" 2048, "track_button_list" 28, "event_button_list" 28, "ai_button_list" 28.
+// State: 0x4A8580, 0x4A84E0, 0x4A84E8, 0x4A84D8, 0x4A8500, 0x3D810C, 0x4A84F8, 0x4A8504, 0x4A8508, 0x4A850C.
+// Called by: menu_movies, menu_settings, menu_main, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,10 @@
 // The flag on a car: cloth of springs, its pole and how it is drawn.
+// A grid of points joined by springs, drawn as strips; efx.val of the car says where the pole stands.
+// Files: %s.car/efx.val.
+// Names it looks up (settings, widgets, parts): carflag, offset, axis.
+// Memory it takes, bytes: "carflag mesh tab" 13312, "carflag tab" 7168, "carflag frame tab" 6144.
+// State: 0x3DC1B4, 0x3DC1AC, 0x3DC1B0, 0x3DC1A8, 0x3DC1B8, 0x3DC1BC, 0x3DC19C, 0x4240A0, 0x4240A8, 0x424098.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

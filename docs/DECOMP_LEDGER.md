@@ -344,20 +344,50 @@ Owner rule: any wild setup must work whenever someone builds it, and the setup s
 `PRESET_BURN_THE_HAY` is built but `preset_offered` hides it. The owner saw it on 2026-12-30: the other drivers circle and do nothing, and it feels thrown together. Cause: all farmers have `survive_passive` or `hunt_role`, no `ai::Want` knows about hay. Wanted: hay to set on fire with chickens and by touch, 3 minutes, builds keyboard control. Needs a design the owner agrees to, drivers with a real job (burn hay, guard hay), and play through the game MCP. Never proven: a chicken lighting hay, a run by keyboard that lights any (`game_key` holds keys while driving since this change; one unfinished script run scored 0).
 
 ## What is still original code
-Of 13,449 functions 3,918 are C++. Of the 4,080 that ran in races of 23 events 1,861 are; 226 of the rest lie below `0x210000`, the game code.
+Below `0x234000` (counted at f4597ed, worked on in a chat of its own):
 
 | Range | Still original | What |
 |---|---|---|
 | `0x100000`-`0x110000` | 242 of 247 | program start, main loop and pads |
 | `0x118000`-`0x138000` | 385 of 774 | setup, Eves, roster, track loading |
 | `0x1E0000`-`0x210000` | 189 of 441 | cars' looks, awards, career |
-| `0x210000`-`0x308000` | nearly all | drawing, effects, menus, camera shake, sound |
-| `0x308000`-`0x320000` | 271 of 385 | effects around fire |
-| `0x320000`-`0x3C0000` | nearly all | console library: maths, files, sound, threads |
 
 - `0x114CE8` stays original: it holds `eod_setup_enter` / `eod_setup_leave` inside the function. `0x20E360` and `0x20EBE8` too: patch sites. `0x1D31E0` and `0x1185D8` too: they pass leftover registers to print-style functions.
 - A port must keep `setup_fix()` wherever the original calls `eod_setup_fix`: it moves the race setup above the original car limit. The parity test does not see it missing.
-- Drawing (`0x210000` up) is to be replaced by native Plume calls, not ported function by function (CLAUDE.md, VU/GS elimination).
+
+From `0x234000` on, everything that is the game's own is C++, except the functions listed here. `src/decomp_score.h` counts each part (`decomp_score` tool), and the head of each file in `src/decomp/` says what it does, which files and settings it reads, its memory, limits, state and callers.
+
+| Part | Range | C++ of all | Files in `src/decomp/` |
+|---|---|---|---|
+| Radar | `381D40-382380` | 5 of 5 | radar |
+| Driver's body | `234470-2377A8` | 16 of 16 | driver_model |
+| Sound, crowd, race music | `2377A8-23E7B8`, `267CB8-2694F0` | 288 of 288 | sound, voices, crowd, race_music |
+| Announcer | `23E7B8-267CB8` | 608 of 608 | announcer, announcer_* |
+| Text, widgets, pictures | `2694F0-2A0CF0` | 1004 of 1004 | ui_*, widgets*, dialogs, fonts, pictures, backdrops, drawing_flat |
+| Menus | `2A0CF0-2CDD08`, `2DAAD8-2DC000` | 1089 of 1089 | menu_*, car_viewer, records, cheats, loading_screen, unlocks, credits |
+| Paint shop | `2CDD08-2DAAD8` | 363 of 363 | paint_shop, custom_cars |
+| Career | `2DC000-2E7000`, `3694D0-381D40`, `382380-388800` | 878 of 878 | career_*, town*, dealer, upgrades, bets, car_parts, tutorial, home_challenges, menu_video, effects_career |
+| Effects | `2E7000-30AD28`, `311100-31C2C0`, `327588-32E7F8` | 953 of 955 | effects, smoke, debris, skid_marks, particle*, flares, effect_*, flipbooks, car_shadows, texture_effects, fireworks, line_draw, track_effects, track_shadows, fences, car_flags, debug_shapes |
+| Water | `31C2C0-327588` | 82 of 82 | water. Never used: nothing calls `0x326188`, which would make it |
+| Drawing | `33EB30-359F60` | 470 of 472 | graphics_setup, canvas, images, model_render, view, textures, movie_images, mesh_strips, world_draw, texture_convert |
+| **Not done: packets for the old graphics chip** | `359F60-367020` | 251 of 257 are C++ | chip_video, chip_textures, chip_shapes, chip_packets. To be deleted with the chip, not kept; each head says what is drawn and from what data |
+
+The score shows 25 more as open in "Text, widgets, pictures" and 1 in "Drawing" (`34656C`): they are second halves of functions the recompiler cut in two, and nothing calls them.
+
+Left original, with the reason:
+- `2EF6E0`: ribbon of a skid mark, runs on the second processor. The drawing is native (`src/native_effects_imm.cpp`).
+- `2EFF68`, `359478`: wait for the chip to finish a transfer. `347364`: one empty word.
+- `35A9A0`, `35AC20`, `35C3F8`, `35EA18`, `35EA70`, `35EA90`: interrupt handlers and switches.
+- Console code, out of scope: `32E7F8-33EB30` (start, memory card, files), `367020-3694D0` (movies, streams), `388800` up (libraries).
+
+Hardly tested by `decomp_parity_test` (a random world seldom reaches their end): announcer 257310, 267188; menus and Career 295370 2955B0 296508 274268 27AEA0 27B078 292890 28CDF0 28D008 28D180 294D68 29FFA8 2C84F0 2C8BB8 2BBDC0 2D3B98 2D6650 2D6748 2DAAD8 2E4560 37C250 37C300 37C8E8 387788 388220; drawing 33FFD8 345E40 3462D0 3465E8 34B818 34B968 34CA70 34CBE8 34CD10 34D088 350210 352D28 352E70 353140 353568 3539B8 353E00 354D90 354EE0 3557D8 355DA8 355E20 355E90 355ED0 356228 356558 356BF8 3591D0; effects 2E7BB8 2EC280 2ECF18 2EF128 2F0B50 2F3060 300728 300828 300B50 300C50 300F78 301078 3013A0 3014A0 3017C8 3018C8 305750 311510 32BF90 32C918; sound 239F18 23A3F8 23A5E0 23A948 23AAF0 23AD98 23B020 23B360 23D1F8 23D3A8 267CB8 267E00 268660; chip 359FC8 35A938 35B278 35C360 35E948 361C98 364A18 3656E0 365A00 365B70 366868.
+
+What the parity test cannot see, and what found it:
+- A callee missing from the argument table (`replace` lines have no original to analyse): `2F10D0` got one value of seven, so particles did not move. `EOD_DIFF` found it.
+- Native hooks that read a caller's private registers or its saved return address. Ports set them with `Shown` / `show_return` (`lang.h`); without it the ground and the cars vanished. When a hook reads `g_ee.r[16]` to `r[23]`, check its callers.
+- Loops that wait for an interrupt need `wait_turn()`; 64-bit writes to chip registers must stay one write.
+- `EOD_DIFF` never ends on a function that waits for a file or runs a menu; leave those out.
+- `EOD_ORIG` with one wide range also turns off older native drawing and is no fair comparison; list only the ports in question.
 
 ## What was checked live (2026-12-30, this Mac, picture seen unless said)
 | Setup | Cars | Result |

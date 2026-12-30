@@ -1,4 +1,7 @@
 // Textures changed while the game runs: blended, recoloured, turned into another format.
+// Names it looks up (settings, widgets, parts): texfx, DXT3, unsupported.
+// State: 0x3DC0C0, 0x3DC0C4, 0x4222B0, 0x3DC0A8, 0x3DC114, 0x3DC118.
+// Called by: effects, fire.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

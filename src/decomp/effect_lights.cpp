@@ -1,4 +1,8 @@
 // Light an effect throws on the ground.
+// Names it looks up (settings, widgets, parts): texture, offset, frequency, radius, min_lap.
+// Memory it takes, bytes: "wob fxlight" 36.
+// State: 0x3DBFCC, 0x3DBFD0, 0x3DBFC8, 0x4AE938.
+// Called by: effects, effect_meshes, race_frame.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

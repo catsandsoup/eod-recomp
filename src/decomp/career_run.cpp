@@ -1,4 +1,7 @@
 // A Career from start to end: which page comes next.
+// Names it looks up (settings, widgets, parts): CareerDoEve.
+// State: 0x3D9374, 0x3D937C, 0x3D9378, 0x41E752, 0x41E750, 0x41E760, 0x4AAF50, 0x4AAF54, 0x4AAF60, 0x4AAF58.
+// Called by: announcer, feats, career_results, roster, eves, paint_shop, announcer_events, ai_skill, race_loop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

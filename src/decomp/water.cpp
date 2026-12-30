@@ -1,4 +1,12 @@
 // Water: a tree of square cells around the cameras, waves that spread between them, and the surface they draw.
+// Unused: nothing in the shipped game calls 0x326188, which would make it, and the effects only reset its pointer (0x3DC134) at the start and free
+// it at the end. The code is a tree of square cells: each has a parent (+0x108), four children (+0x10C), a depth (+0x19C) and neighbours, and named
+// sources disturb it.
+// Limits: one body of water per track; a second stops the game. Cells come from a pool that grows.
+// Memory it takes, bytes: "WaterCell::pool" 36, "water root" 88.
+// State: 0x3DC13C, 0x3DC138, 0x3DC134, 0x406408, 0x4232A0, 0x423298, 0x4232B0, 0x4232A8, 0x423290, 0x423288.
+// Called by: effects.
+// Native code around it: native_world.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

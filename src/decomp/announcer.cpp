@@ -1,4 +1,9 @@
 // The announcer: when to speak, about whom, accidents and the end of a race.
+// A sentence is a walk through a table of nodes: conditions choose the next node, a node names speech pieces. Facts come from announcer_facts and
+// announcer_lines, events from announcer_events, accidents from announcer_accidents.
+// Names it looks up (settings, widgets, parts): spotter_volume, announcer.
+// State: 0x3D22B0, 0x4A15C4, 0x4A0CEC, 0x3D6124, 0x4A15C0, 0x3D7220, 0x4A0CED, 0x3D22C4, 0x4A0CE8, 0x4A0CCC.
+// Called by: announcer_facts, announcer_accidents, lap_rules, announcer_lines, announcer_events, arena, ai_driver.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

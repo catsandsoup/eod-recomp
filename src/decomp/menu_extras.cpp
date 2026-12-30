@@ -1,4 +1,10 @@
 // Movies to watch, rumble, and other pages of the options.
+// Files: %snull.tex, %s%d.tex, extras.lyt, vidrank.val, videos.lyt, setup.lyt, vibration.lyt.
+// Names it looks up (settings, widgets, parts): feats, videos, credits, unlock, video, pss, title, rank, number, challenge, dn_arrow, status,
+// controller, vibration, units, force_feedback, #vib.
+// Memory it takes, bytes: "DynoTex" 24.
+// State: 0x3D8160, 0x3D8164, 0x3D817C, 0x3D74C8, 0x3D8180, 0x3D8168, 0x3D8170, 0x3D8174, 0x4A8B70, 0x3D816C.
+// Called by: menu_main, cheats, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

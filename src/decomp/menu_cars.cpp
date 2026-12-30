@@ -1,4 +1,13 @@
 // Choice of a car for one player.
+// Files: red_leds.img, carchoose.lyt, drivers.lyt, %s.car, %s/physics.val, %snull.tex, %s%d.tex.
+// Names it looks up (settings, widgets, parts): uicar_, car_speed, is_demo, car_image, car_handling, car_durability, car_speed_num,
+// car_handling_num, car_durability_num, #class, #chassis, #paint, #nickname, CarNo, enable_car%d_%d, label_list, ret_vals, exit, back, select,
+// approve, paintkit, options, buttons, carmod, driver, before, name, after, player, mass, power, torque, torque_bal, pSA, PSA, Chassis,
+// EngineNormal, power_max, torque_max, Transmission, torque_balance, UNSET, Knucklehead.
+// Memory it takes, bytes: "label" 64, "UIButtonList" 28, "DynoTex" 24.
+// State: 0x3D74EC, 0x3D74D0, 0x3D74C8, 0x3D74E4, 0x4A8128, 0x4A8130, 0x4A8120, 0x3D74BC, 0x3D74C4, 0x3D74D4.
+// Called by: menu_players, menu_champion, menu_settings.
+// Native code around it: arcade_mod_badges.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

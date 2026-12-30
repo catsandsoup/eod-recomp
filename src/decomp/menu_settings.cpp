@@ -1,4 +1,10 @@
 // Settings: screen and sound.
+// Files: s_adjust.lyt, display.lyt, opdisplay.lyt, imgtest.lyt, opsound.lyt, sound.lyt.
+// Names it looks up (settings, widgets, parts): ctr_adjust_x, ctr_adjust_y, audio, adjust, display, StringMulti, music_enabled, music_volume,
+// fidelity, spotter_volume, effects_volume, quality, tire_volume, video_volume, race_music_enabled, SOUND, sfx_volume, announcer_volume, default,
+// Low, mixer, back, race_music, mixer_name, circle_list.
+// State: 0x3D74B4, 0x4A80B0, 0x4A8060, 0x4A8068, 0x4A8058, 0x4A80B4, 0x4A8098, 0x4A80A0, 0x4A8090, 0x4A807C.
+// Called by: menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

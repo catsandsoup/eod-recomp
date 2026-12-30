@@ -1,4 +1,12 @@
 // Menus: one run of a menu, its layout file, its groups of widgets.
+// A .lyt file lists widgets: class (Title, StaticText, IButton ...), name, place, size, colours, text and what they send when pressed. A menu gives
+// a table of functions; a run ends when one returns a number.
+// Files: back.lyt.
+// Memory it takes, bytes: "Title" 880, "TitleBar" 600, "StyleImage" 12, "MenuBtn" 636, "IButton" 628, "StaticText" 880, "Multi" 716, "Numeric" 700,
+// "IntNumeric" 700, "IntArrowBtn" 620, "IntSlider" 620, "SpinCtl" 708, "SpinSldr" 612, "SpinArrow" 612 and 44 more.
+// State: 0x3D7408, 0x4A1838, 0x3D73FC, 0x3DC978, 0x3DC97C, 0x3D73F8, 0x4A1848, 0x3D7384, 0x3D7388, 0x3D7390.
+// Called by: menu_race, career_results, career_pages, car_viewer, bets, menu_main, dealer, town_places, paint_shop.
+// Native code around it: decomp_hud_audio_cam.cpp, netplay_session.cpp, session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

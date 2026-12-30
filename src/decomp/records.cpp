@@ -1,4 +1,9 @@
 // Records: best times, points, tracks changed by a cheat.
+// Files: beat_times.val, namenter.lyt.
+// Names it looks up (settings, widgets, parts): time%d, foo, Guest, player, namechooser, circle_list.
+// Memory it takes, bytes: "name_chooser" 76.
+// State: 0x3D764C, 0x4A8270, 0x4A8278, 0x4A8268, 0x417598, 0x4A8264, 0x4A8260, 0x4A826C, 0x4A8274.
+// Called by: car_viewer, menu_players, menu_title, menu_race, menu_main, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,8 @@
 // The credits.
+// Limits: 1,024 letters-and-lines entries at a time.
+// Files: *uibig.res/credits.img, donfontsm.gtx, donfont.gtx.
+// State: 0x4AAF18, 0x4AAF1C, 0x3DC978, 0x4A8F0C, 0x4A8F10, 0x4A8F14, 0x4A8F08, 0x4A8EE0, 0x3D8268, 0x3D8270.
+// Called by: menu_extras, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

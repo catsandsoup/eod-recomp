@@ -1,4 +1,8 @@
 // Sparks, feathers, grass and other small pieces that fly off.
+// Files: spark.tex, expseq.val, feather.tex.
+// Names it looks up (settings, widgets, parts): engine, arm, debris, feathers.
+// State: 0x3D9474, 0x3D9470, 0x3D946C, 0x3D9478, 0x4AE688, 0x406408, 0x4AE698, 0x3D9460, 0x4AE540.
+// Called by: effects, smoke, fire, weapon_models.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

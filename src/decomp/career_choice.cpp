@@ -1,4 +1,12 @@
 // The page to choose an Eve in a Career, and the car for it.
+// Files: choose_eve.lyt, chchoose_eve.lyt, tuevedrive.lyt, rank_update.lyt, rank_display.lyt, saveprompt.lyt, endsection.lyt, last_eve.lyt.
+// Names it looks up (settings, widgets, parts): Town, eve3, buttons, min_rank, max_rank, your_rank, purse, visited4, best_finish, tablist, msg,
+// eve2, visited1, eve1, visited2, visited3, eve4, drive, rankupdate, message, opened, money, excite_winnings, winnings, new_hits, hit_eq, kill_eq,
+// total_hits, kills, total_rep, bank, rtt, rank, rank_list, yes, Congratulations, endsection, bullet1, bullet2, bullet3, congrats, title, bullet4,
+// money_won, time, home, eves_raced, eves_won, nge, place, name.
+// State: 0x3E5B54, 0x4DDAB8, 0x4DDAC0, 0x4DDAB0, 0x3E5B68, 0x3E5B50, 0x4DD6C0, 0x4DD6C8, 0x4DD6B8, 0x4DDAA8.
+// Called by: town, career_pages.
+// Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

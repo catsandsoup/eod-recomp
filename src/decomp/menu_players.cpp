@@ -1,4 +1,14 @@
 // Choice of cars and names for several players.
+// Files: rollcall.lyt, mitem_cover.art, biglock.art, %snull.tex, %s%d.tex, c-rset.img, e.img, invisible.img, RaceSet.lyt, RaceSetC.lyt,
+// opcarset.lyt.
+// Names it looks up (settings, widgets, parts): pss, player_1, rollcall, #name_1, #ready_1, #class_1, #is_demo_2, player_3, #name_3, #car_image_3,
+// #car_lock_3, #x_door_3, #is_demo_3, player_4, #ready_4, #class_4, #chassis_4, #car_image_4, #car_lock_4, #is_demo_4, accept_control, #is_demo_1,
+// player_2, #chassis_1, #car_image_1, #car_lock_1, #x_door_1, #car_image_2, #car_lock_2, #x_door_2, #name_2, #ready_2, #class_2, #chassis_2,
+// #ready_3, #class_3, #chassis_3, #name_4, #x_door_4, Knucklehead, uicar_, UNSET, Off, Normal, Best, Manual, Auto, Points, back, race_length,
+// mandatory_pit, laps, ai_strength, custom_strength, opt_terrain, ghost_type, flags, wear_factor, damage_mode, season_type and 15 more.
+// Memory it takes, bytes: "DynoTex" 24.
+// State: 0x3D74D0, 0x3D7BA8, 0x3D74EC, 0x3D74C8, 0x3D74F0, 0x3D74E4, 0x3D7B38, 0x3D74C4, 0x3D7B5C, 0x3D7B80.
+// Called by: town_places, career_counters, menu_race, menu_eves, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

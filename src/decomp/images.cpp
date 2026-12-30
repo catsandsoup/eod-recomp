@@ -1,4 +1,9 @@
 // Pictures: loading, unpacking, drawing and hit tests.
+// Limits: a picture for one texture is at most 512 x 512.
+// Files: ~.tex.
+// Names it looks up (settings, widgets, parts): jpeg, texArray.
+// State: 0x3DC968, 0x4C9688, 0x4282D0, 0x4282C8, 0x4C968C.
+// Called by: widgets, widgets_scroll, widgets_events, widgets_more, car_viewer, menu_save_names, credits, loading_screen, paint_shop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,8 @@
 // Cheats and what they unlock.
+// Unlocks a car, a feat, money or everything (MenuDoHack).
+// Names it looks up (settings, widgets, parts): unknown, foo, dtrack_end, pss.
+// State: 0x3D7AF4, 0x4A8290, 0x4A8294, 0x4A82A0, 0x4A8298, 0x4A829C, 0x417848.
+// Called by: menu_main, race_loop, menu_title.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

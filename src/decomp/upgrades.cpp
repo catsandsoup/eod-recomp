@@ -1,4 +1,11 @@
 // The page to put better parts in a car.
+// Files: upgradecar.lyt, %s.car/physics.val, buypart.lyt.
+// Names it looks up (settings, widgets, parts): Back, buttons, lable, price, benefit, speed_bar, tablist, handling, money, handling_bar, attrib2,
+// attrib1, durability, attrib3, durability_bar, attrib4, cur1, cur4, delta1, delta2, delta3, cur3, cur2, delta4, item0, item1, item2, item3, item4,
+// item5, item6, item7, item8, desc, speed.
+// Memory it takes, bytes: "TUUpgraderStats" 864.
+// State: 0x3E5C18, 0x3E5C30, 0x3E5C38, 0x3E5C40, 0x3E5C3C, 0x42DEE0, 0x3E5C2C, 0x3E5C34, 0x4DDBA0, 0x4DDBA8.
+// Called by: town, bets.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

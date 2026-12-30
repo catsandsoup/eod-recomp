@@ -1,4 +1,8 @@
 // Graphics library: start, stop, end of a frame, fog range.
+// Names it looks up (settings, widgets, parts): canvas, format, info, wid, hit, wrap.
+// State: 0x3DC968, 0x4C9674, 0x3DC978, 0x3DC97C, 0x3DC964, 0x4C9670, 0x3DC980, 0x3DC984, 0x3DC98C, 0x3DC988.
+// Called by: paint_shop, ui_windows, menu_saving, canvas, race_loop, menu_save_names, loading_screen, race_frame, race_screens.
+// Native code around it: hle_movie.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

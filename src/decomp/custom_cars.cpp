@@ -1,4 +1,7 @@
 // What a player's own car may weigh and do.
+// Memory it takes, bytes: "custom_car_info" 16.
+// State: 0x3D81F4, 0x4A8BF8, 0x4A8BFC, 0x4A8ED0, 0x4A8F0C, 0x4A8C00, 0x4A8F10, 0x4A8F14.
+// Called by: menu_cars, paint_shop, menu_players, cheats, car_viewer, credits, menu_extras, career_run.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

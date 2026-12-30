@@ -1,4 +1,6 @@
 // Clocks and moving parts of the menus.
+// State: 0x3D745C, 0x4A7E88, 0x4A7E90, 0x3D7450, 0x3D7458, 0x4A7EC8, 0x3D7468, 0x3D7464, 0x3D7454, 0x4A7E6C.
+// Called by: unlocks, widgets_scroll, ui_windows, menu_champion, menu_movies, menu_extras, menu_save_names, menu_settings, car_viewer.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,9 @@
 // Boxes about the memory card.
+// Files: msaving.lyt, gsaving.lyt, mem3line.lyt, gmem3lin.lyt, *uibig.res/mc_check.img, *uibig.res/mc_full.img, *uibig.res/mc_notfound.img.
+// Names it looks up (settings, widgets, parts): SAVING, title, circle_list, occurred, card, Loading, saving, Saving, ard, Formating, ormating,
+// circle1, circle2, circle3, line1, line2, line3, line4, line5, lbutton, rbutton, Format, FORMAT, RETRY, YES, SAVE.
+// Memory it takes, bytes: "string_list" 20.
+// State: 0x4A8218, 0x4A8220, 0x4A8210, 0x4A8244, 0x4A8230, 0x4A823C, 0x3D7564, 0x3D7568, 0x3D7560, 0x4A8240.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,13 @@
 // The auto shop: its catalog of parts.
+// Limits: 252 parts in the catalog; one more stops the game.
+// Files: catalog.val, suspension.img, engine.img.
+// Names it looks up (settings, widgets, parts): info, engine, suspension, aero, brakes, exhaust, car_class, image, price, price_pct, name, desc,
+// default, drag, mass, power, redline, torque_rpm, rpm, power_rpm, f_grip, r_grip, f_downforce, r_downforce, f_compliance, r_compliance, brake,
+// damage, breakdown, body_style, chevy, pontiac, ford, dodge, chassis, stock, Power, EngineNormal, power_max, Redline, que, Weight, Chassis, Drag,
+// wnforce, Durability, nforce.
+// Memory it takes, bytes: "parts list" 7560.
+// State: 0x4AAF80, 0x4AAF84, 0x4AAF78, 0x4AAF88, 0x4AAF7C, 0x4AAF8C, 0x4AAF90, 0x4AAF94, 0x3D9380, 0x41E888.
+// Called by: upgrades, town, cheats, paint_shop, career_data, menu_eves, career_run.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

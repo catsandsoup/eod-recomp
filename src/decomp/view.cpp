@@ -1,4 +1,11 @@
 // The view: screen shape, viewports, projection, what is in sight, light, fog and simple shapes.
+// It keeps the camera, the field of view, the planes that decide what is in sight, light and fog. Settings: display_type, ctr_adjust_x,
+// ctr_adjust_y.
+// Names it looks up (settings, widgets, parts): display_type, ctr_adjust_x, ctr_adjust_y.
+// Memory it takes, bytes: "DrawListWrapper::pool" 36.
+// State: 0x4CD398, 0x3DD668, 0x4CD3A4, 0x3DD66C, 0x4CD468, 0x4CD3A0, 0x4CD364, 0x3DC978, 0x3DD658, 0x4CD320.
+// Called by: particle_systems, ui_windows, particles, race_screens, menu_save_names, race_loop, pictures, backdrops, menu_main.
+// Native code around it: game_patches.cpp, hle_camera.cpp, hle_lod.cpp, hle_paintkit.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

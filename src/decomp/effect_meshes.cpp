@@ -1,4 +1,9 @@
 // Meshes effects are made of, and the pieces a car loses.
+// Files: %s%d.mod, %s.car/lights.val.
+// Names it looks up (settings, widgets, parts): EfxVerts, EfxIndices, light, loc, normal, radius, color, seq, info, texture, name, t%d.
+// Memory it takes, bytes: "car chunk sys" 5428, "LightSet" 436.
+// State: 0x3DBFCC, 0x3DBFD0, 0x3DBF90, 0x3DBF9C, 0x3DBFB8, 0x3DBFA8, 0x3DBF94, 0x3DBF98, 0x3DBFB4, 0x3DBFA0.
+// Called by: effects, debris.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,10 @@
 // Settings of a race: laps, opponents, damage, driving aids.
+// Files: opdrive.lyt, imgtest.lyt, aids.lyt.
+// Names it looks up (settings, widgets, parts): opponent_strength, custom_strength, damage_mode, breakdown_mode, rules, race_type, ghost_type,
+// wear_factor, auto_drive, Yes, auto_shifting, arc_stability_help, arcade_braking_help, hardcore_mode, draft_meter, force_feedback, vibration,
+// stability_help, braking_help, pure_mode, circle_list, advanced, change_name, controller, name, player, instr, instr2.
+// State: 0x3D7BB4, 0x3D7BAC, 0x4A8328, 0x4A8310, 0x4A8318, 0x4A8308, 0x4A82E4, 0x4A82D8, 0x4A82E0, 0x4A82F0.
+// Called by: menu_players, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

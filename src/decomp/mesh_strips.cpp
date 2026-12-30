@@ -1,4 +1,6 @@
 // Grids of triangles built from a picture of heights.
+// Memory it takes, bytes: "index32_h" 128, "index32_v" 128.
+// Called by: textures.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,8 @@
 // Music during a race: which song, when it changes, how loud.
+// Settings: race_music_enabled, music_volume, spotter_volume. It asks voices whether speech is still to come before it changes.
+// Names it looks up (settings, widgets, parts): race_music_enabled, music_volume, spotter_volume.
+// State: 0x3D7300, 0x3D72E0, 0x3D72E8, 0x3D72E4, 0x3D72EC, 0x3D72D4, 0x3D7304, 0x3D72DC, 0x3D72F4, 0x3D72F0.
+// Called by: flyover, widgets, race_session, voices, race_loop, career_results, widgets_events, career_run.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,11 @@
 // Old graphics chip: single triangles, sprites and particles, written as packets.
+// Builds packets for the old graphics chip, so it is not counted as done: triangles from ImmediateBegin/Vertex/End, sprites, batches of particles,
+// shadow volumes, rectangles that clear colour or depth, and the draw state (blend, depth test, texture) before them. Its data: position, colour and
+// texture place of each corner, and the state at 0x4D8B74.
+// Files: rdtrdmg.sfx.
+// State: 0x4D8B74, 0x4D8B7C, 0x4D8BC8, 0x4D8BD0, 0x4D8BD4, 0x4D8BCC, 0x4D8BD8, 0x3E57B4, 0x3E57A8, 0x3E57AC.
+// Called by: chip_video, chip_packets, view, particle_systems, chip_textures, effect_meshes, fireworks, track_effects.
+// Native code around it: native_fog.cpp, native_material_state.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

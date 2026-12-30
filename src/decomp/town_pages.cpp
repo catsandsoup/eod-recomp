@@ -1,4 +1,8 @@
 // Pages to choose a car to drive, repair or paint.
+// Files: buy_first.lyt, cecar.lyt, damagemeter.art, tumainchoose.lyt, tuleave.lyt.
+// Names it looks up (settings, widgets, parts): current, msg1, msg2.
+// State: 0x4DD348, 0x4DD350, 0x4DD340, 0x42B4C0, 0x42B4C1, 0x42B48C, 0x4DD2B0, 0x4DD298, 0x4DD2A0, 0x4DD290.
+// Called by: town, career_results, career_counters, career_pages, bets, dealer, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

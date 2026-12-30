@@ -1,4 +1,9 @@
 // Saving a Career.
+// Pages only; the bytes are written by career_data and the memory card code.
+// Files: tusave.lyt.
+// Names it looks up (settings, widgets, parts): Save, tablist, rank, pbar, title, msg, money, opt2, opt1, opt3, opt4, op1, op2, op3, op4.
+// State: 0x3E5C5C, 0x42E5DC, 0x42E5DD, 0x4DDCD8, 0x4DDCC8, 0x4DDCD0, 0x3E5C58, 0x4DDCC0, 0x4DDCCC, 0x4DDCD4.
+// Called by: career_run, career_choice, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

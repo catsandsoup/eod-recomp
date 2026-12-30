@@ -1,4 +1,11 @@
 // The Eves, ranks and challenges a Career offers (career_eves.val, challenges.val).
+// Limits: 40 Eves in a Career.
+// Files: career_eves.val, ranked_list.tab, vidrank.val.
+// Names it looks up (settings, widgets, parts): career_eves, purse_multiplier, eve%d, name, min_rank, max_rank, rank, video, pss, challenge,
+// leader_id, bet, hometown, max_cars, speed_factor, skill_range, rep_required, laps, welch, homebase, track, event_type, normal_race, opt_terrain.
+// State: 0x4AB150, 0x3D93D8, 0x4AE4D0, 0x4AE4BC, 0x4AE4C0, 0x3D93E8, 0x4AE4B8, 0x3D93DC, 0x3D93E4, 0x3D93F0.
+// Called by: town, career_choice, effects_career, career_run, bets, paint_shop, tutorial, home_challenges, career_data.
+// Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

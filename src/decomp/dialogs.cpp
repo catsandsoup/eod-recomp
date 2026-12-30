@@ -1,4 +1,9 @@
 // Boxes that ask yes, no or OK, and the lists of saved files.
+// Files: ok.lyt, yesno.lyt, yesnocan.lyt, input.lyt, OpenFile.lyt, NamedSaveFile.lyt.
+// Names it looks up (settings, widgets, parts): buttonok, title, message, yes, buttonyes, buttonno, cancel, input, load, prompt, file, Save, Delete,
+// save.
+// State: 0x4A1A88, 0x4A1A80, 0x4A1A90, 0x4A1820, 0x4A1828, 0x4A1818, 0x4A1A7C, 0x4A1A8C, 0x4A1A84, 0x3D7400.
+// Called by: widgets_events, widgets_more, widgets, menu_save_names, widgets_scroll, menu_movies, paint_shop, menu_main, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -84,6 +84,9 @@ static constexpr uint32_t kStubVoiceAllocN  = 0x001F0004u;
 
 extern "C" {
 
+void f_00270C10_orig(void);
+void port_00270C10(void) { f_00270C10_orig(); }
+
 uint8_t ee_read8_slow(uint32_t a) { return a < EE_RAM_SIZE ? g_ram[a] : 0; }
 void ee_write8_slow(uint32_t a, uint8_t v) { if (a < EE_RAM_SIZE) g_ram[a] = v; }
 uint16_t ee_read16_slow(uint32_t a) { std::fprintf(stderr, "ee_read16_slow(%08x)\n", a); std::abort(); }

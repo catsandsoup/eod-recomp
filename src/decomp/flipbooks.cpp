@@ -1,4 +1,9 @@
 // Pictures shown one after the other, and sequences of effects over time.
+// Names it looks up (settings, widgets, parts): name, t%d, color, alpha, red, green, blue, tex, size, offset, blend, FlipBookFrame, frame, default,
+// start_t, FXSeqNodes, seq, resource, config.
+// Memory it takes, bytes: "FlipBook" 48, "FXSequence" 12, "FlipBookElem" 8.
+// State: 0x3DC048, 0x421A70, 0x421A78, 0x421A68, 0x421A80, 0x3DC054, 0x3DC050, 0x4AE948, 0x421A18, 0x421A10.
+// Called by: smoke, fire, debris, fireworks, effects, particles.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

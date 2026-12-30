@@ -1,4 +1,13 @@
 // The paint shop: brushes, colours, decals, spraying, and how a design is kept.
+// Files: vibration.lyt, arenacb.gtx, spectmp~.tex, decalst~.tex, spraypic.tex, arrow7.img, arrow8.img, regions.val, paintkit.res, pkit_paint.lyt,
+// pkit_brush.lyt, pkit_color_spec.lyt, foo_font.gtx.
+// Names it looks up (settings, widgets, parts): units, #vib, int, Bug, ainting, Back, olor, ere, ize, spray, pray, Accept, foo, alt_decklid_cam,
+// car_model, brush, color_test, spectrum, Apply.
+// Memory it takes, bytes: "CarLocationControl" 492, "SprayControl" 272, "BaseColor" 4, "ColorChooser" 36, "PKDetailOverlay" 8, "template control"
+// 792, "decal control" 900, "model_control" 1316, "spectrum_control" 80, "Painter" 492, "PaintkitSave" 266260.
+// State: 0x3D8198, 0x3D81B4, 0x3D81C4, 0x3D819C, 0x41B8D0, 0x41B8D8, 0x41B8C8, 0x41B8E8, 0x41B8E0, 0x3D81BC.
+// Called by: race_loop, net_car, lap_rules, town, roster, race_frame, race_session, menu_players, menu_movies.
+// Native code around it: hle_dev_career.cpp, hle_paintkit.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 
@@ -3677,7 +3686,8 @@ DECOMP_PORT(002D4278, kDiffNoResult)
 
 static void decomp_002D4298(void) {
     const int32_t self = arg(0);
-    if (self != 2) return ret(2);
+    ret(2);  // printing leaves it alone
+    if (self != 2) return;
     return tail(f_00331E48, 0x41C0F0 /* "PaintKit: load failed" */);
 }
 DECOMP_PORT(002D4298, 0)

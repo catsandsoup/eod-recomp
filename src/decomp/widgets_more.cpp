@@ -1,4 +1,8 @@
 // Backgrounds, tabs, circles and sliders.
+// Files: tabs.gtx, top_tab.art, tab_box.art, slider1.img, slider2.img, slider.img, ibeam.img.
+// Memory it takes, bytes: "WidgetNotify::old_data" 4, "WidgetNotify::old_data" 16.
+// State: 0x3DC984, 0x3DC980, 0x4A1B80, 0x4A1B4C, 0x4A1B44, 0x4A1B48, 0x4A1B58, 0x4A1B50, 0x4A1B54, 0x411440.
+// Called by: ui_layout, car_viewer, paint_shop, widgets_scroll, ui_loading, widgets, widgets_events, menu_race, menu_players.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,7 @@
 // Shapes drawn for the makers of the game: spheres and arrows.
+// Files: sfsquare.tex.
+// State: 0x3DC1C0, 0x3DC1C4, 0x3DC1C8, 0x3DC1CC, 0x4AF1A8.
+// Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

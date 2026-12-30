@@ -1,4 +1,8 @@
 // Speech as sound: the queue, the mixer and the snippets in memory.
+// Limits: 2,048 snippets (8 KB table); a full table prints "Out of sounds!".
+// Memory it takes, bytes: "Voicemixer" 12, "Voicesnd" 76, "snd_table" 8192.
+// State: 0x3D22B0, 0x496734, 0x496738, 0x3D22D0, 0x3D22A0, 0x496728, 0x3D22D4, 0x3D7268, 0x3D6048, 0x3D60F8.
+// Called by: announcer, announcer_facts, sound, announcer_accidents.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

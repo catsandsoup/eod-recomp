@@ -1,4 +1,8 @@
 // Styles of the menus, and the state a menu draws with.
+// Limits: 256 styles at a time; one more stops the game.
+// Memory it takes, bytes: "cnode::pool" 36, "UIContext::pool" 36, "UIContextTracker" 8.
+// State: 0x3D741C, 0x3D7424, 0x3D7428, 0x3D7418, 0x3D7420, 0x3CD0CC, 0x4A7D20, 0x4A7D28, 0x4A7D30, 0x4A7D38.
+// Called by: widgets_scroll, widgets, ui_motion, widgets_more, fonts, backdrops, car_viewer, drawing_flat, widgets_events.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

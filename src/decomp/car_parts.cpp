@@ -1,4 +1,8 @@
 // Parts of a car in the Career: what each one does to it.
+// Files: part.res.
+// Names it looks up (settings, widgets, parts): info.
+// State: 0x3D90E8, 0x4AAF4C, 0x4AAF48.
+// Called by: career_pages, career_data, car_setup, town_pages, town, eves, career_results.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

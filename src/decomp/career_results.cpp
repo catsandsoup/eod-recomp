@@ -1,4 +1,13 @@
 // Results of an event and of an Eve in a Career.
+// Files: uifnt.gtx, evesum.lyt, endeve.lyt, endevemp.lyt, tustand_mp.lyt, tustand.lyt, tuexit.lyt, turaceday.lyt, tuevent_mp.lyt, event_desc.val,
+// counter.sfx, fcount.sfx, arenacb.gtx.
+// Names it looks up (settings, widgets, parts): eve_win, eve_lose, kmult, exit, kill_pts, hits, hmult, standings, restart, hit_pts, rep_pts, kills,
+// eve_name, tot_pts, eve_winnings, hit_bonus, tot_winnings, finish, pos_column, name_column, points_column, summary, #place4, #place1, #name1,
+// #title1, #points1, #place2, #name2, #title3, #points3, #title2, #points2, #place3, #name3, #points4, #name4, #title4, replay,
+// last_contest_points_column, tablist, last_contest_money_column, menu, events, pos1, skip, race, pts1, pts_last1, winnings1, friendly_name,
+// event_desc, event_desc_xb, rdrace, house.
+// State: 0x4DDB28, 0x4DDB30, 0x4DDB20, 0x3E5B7C, 0x3E5B90, 0x3E5B80, 0x3E5B94, 0x3E5BA0, 0x3E5BB0, 0x42D3E8.
+// Called by: career_counters, town_pages.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

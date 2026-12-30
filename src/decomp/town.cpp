@@ -1,4 +1,13 @@
 // The town: its pages and what they lead to.
+// Files: arenacb.gtx, tumain.lyt, tumaindrive.lyt, tumainstats.lyt, tumaingoal.lyt, repair.lyt.
+// Names it looks up (settings, widgets, parts): TrackUIDo, section_%d, home_eve, progress, status, repair, restart, exit, drive, upgrade, rank,
+// tablist, save, paintkit, goal_bar, chassis, money, goal, car_bar, paint, switch, rankings, lastevent, goal_long, old_rank, done, goal_rank,
+// Repair, cancel, stats_money, repair_amt, cost, perm_damage, salvage, repair_bar, left_arrow, right_arrow, Sorry, prompt, car1, durability,
+// durability_bar, status2, car2, is_demo2, is_demo1, status1, car3, is_demo3, status3, car4, is_demo4, status4, speed, speed_bar, handling,
+// handling_bar.
+// State: 0x3E5A00, 0x4DD298, 0x4DD2A0, 0x4DD290, 0x3E5A04, 0x3E5A08, 0x42AF24, 0x42AF25, 0x3E5B2C, 0x3E5B34.
+// Called by: race_loop, town_pages, tutorial, career_run, race_screens, town_places, career_counters, career_saving, career_eves.
+// Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

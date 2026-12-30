@@ -1,4 +1,11 @@
 // Textures: loading, the lists they live in, copies, and the cache of their sharpest level.
+// .tex and .tm0 files: format, size, palette, smaller copies (mips). A texture belongs to the scene that loaded it.
+// Limits: 512 textures in the list (272 bytes each in work, 34,816 bytes for the list); one more stops the game.
+// Files: PBMPImage.tex, badtex.tex.
+// Names it looks up (settings, widgets, parts): stex, tmp_image_data, team, envmap, rtarg, sky, am_tex_dat, TEXTURE_NULL, mip0.
+// Memory it takes, bytes: "texlist" 34816, "mem_tex" 72, "texcache" 10316, "mip0-ic[]" 48, "og[]" 200, "mip0-allocator" 16.
+// State: 0x4D2D30, 0x3DD6C8, 0x4CD4B0, 0x3DD6B8, 0x4D2CE8, 0x4D2D38, 0x4D2CE0, 0x3DD678, 0x4CD4A8, 0x4D2D40.
+// Called by: particles, paint_shop, view, race_loop, fireworks, pictures, images, fire, flipbooks.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,8 @@
 // Smoke: engine, exhaust, radiator, tires, dust of the ground and of the air.
+// Names it looks up (settings, widgets, parts): hay, radiator, count, arm, dir.
+// Memory it takes, bytes: "engine smoke man" 1548, "misc smoke man" 16, "exhaust smoke man" 2568, "radiator smoke man" 8, "wheel smoke man" 2068.
+// State: 0x3D9464, 0x3D9448, 0x406408, 0x3D9458, 0x3D945C, 0x3D9460, 0x3D9468, 0x3D9450, 0x3D9454, 0x3D9440.
+// Called by: effects, debris, scene.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

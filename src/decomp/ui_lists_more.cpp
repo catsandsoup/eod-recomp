@@ -1,4 +1,6 @@
 // Lists and tables that scroll.
+// State: 0x4A182C, 0x4A1814, 0x3DD5E8, 0x4A1918, 0x4A1B28, 0x4A1AD4.
+// Called by: dialogs, ui_layout, ui_loading, ui_lists, widgets_scroll, menu_players, menu_eves, widgets_events, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

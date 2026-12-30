@@ -1,4 +1,7 @@
 // The world of a track: which of its models are in sight, how detailed, in which order (mlist).
+// Each view walks the list of a track's models and queues what is in sight, by priority.
+// State: 0x4D2D80, 0x429660, 0x429668, 0x429658, 0x4D2EF0, 0x4D2E80, 0x4D6F10.
+// Called by: track_motion, drones.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

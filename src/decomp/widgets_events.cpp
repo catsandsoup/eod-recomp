@@ -1,4 +1,8 @@
 // What a widget says when something changed in it.
+// Files: HGSlider.img, HGTab.img, uifnt.gtx.
+// Names it looks up (settings, widgets, parts): multi_vlist, Foo.
+// Memory it takes, bytes: "WidgetNotify::old_data" 4.
+// Called by: widgets, ui_loading, ui_layout, widgets_more, ui_lists_more, widgets_scroll, ui_windows, ui_style.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

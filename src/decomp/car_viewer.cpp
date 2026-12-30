@@ -1,4 +1,14 @@
 // The car that turns in a menu, controller test, and the page of statistics.
+// Files: rating.lyt, trackpoint.lyt, arialbi.gtx, arrow1.img, arrow2.img, race.res, %s.car, %s.car/lod.val, *%s.car/lod.val, stock1.tex, %s1.tex,
+// 01c.tex, template01c.tex, empty.tex, Helmet.tex, helmet1.tex, %s.car/low1.mod, *%s.car/low1.mod, paintkit.res/paint.mod, %s.car/physics.val,
+// *%s.car/physics.val, shopshad.tex.
+// Names it looks up (settings, widgets, parts): Reverse, Brake, Gas, Steering, Look, Back, league, circle_list, player_title, total_points, points1,
+// points2, points3, points4, track, points, wins5, track_image, tracks, top51, times1, wins2, times2, top101, top102, top103, top104, top105, key,
+// lap5, lap6, lap1, lap2, lap3, lap4, lap7, wins3, lap8, lap9, lap10, wins1, wins4, top55, top52, top53, top54, low, base_tex, base_texa, tex,
+// front, wheel_class, rear, Chassis, wheelbase, ftrack, rtrack, ride, tire_diameter, mid.
+// Memory it takes, bytes: "ttable" 48.
+// State: 0x3D7548, 0x4A8190, 0x3D754C, 0x4A81C0, 0x4A81C8, 0x4A81B8, 0x3D753C, 0x415844, 0x415846, 0x415845.
+// Called by: paint_shop, menu_controls, menu_cars, menu_players, menu_movies, menu_extras, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

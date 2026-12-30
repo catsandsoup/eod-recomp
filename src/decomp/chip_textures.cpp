@@ -1,4 +1,11 @@
 // Old graphics chip: where textures lie in its memory and how they get there.
+// Builds packets for the old graphics chip, so it is not counted as done: it decides which page of the picture memory a texture lies in, sends the
+// pixels and the palette there, and sets the texture registers. Its data: the texture list (textures) and the page tables at 0x3E5820-0x3E5838.
+// Native uploads keep every texture instead.
+// Memory it takes, bytes: "drTexture::pool" 36.
+// State: 0x3E5834, 0x3E5838, 0x3E5820, 0x3E5828, 0x4D7D80, 0x4D7D88, 0x3E5824, 0x4D7D44, 0x4D8490, 0x3E582C.
+// Called by: textures, chip_video, chip_shapes.
+// Native code around it: native_material_state.cpp, native_texture_upload.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

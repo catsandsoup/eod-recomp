@@ -1,4 +1,8 @@
 // Letters: loading a font, measuring and drawing words.
+// Limits: 8,064 bytes for words drawn during a race.
+// Memory it takes, bytes: "gtext:fontTracker" 364, "gText ingame buffer" 8064.
+// State: 0x3D7440, 0x3D743C, 0x4A7E3C, 0x4A7E38, 0x4A7E30, 0x4139D0, 0x4139C8, 0x413A20, 0x4A7E20, 0x3D7438.
+// Called by: widgets_scroll, race_screens, menu_main, menu_save_names, paint_shop, career_results, widgets_more, widgets_events, ui_style.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

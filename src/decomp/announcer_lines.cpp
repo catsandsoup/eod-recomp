@@ -1,4 +1,6 @@
 // What the announcer says: the choice of a sentence and the pieces it is put together from.
+// One function per piece of a sentence that depends on a car, a track or a number.
+// State: 0x4A15C4, 0x3D22B0, 0x3D6124, 0x3D7220, 0x4A15C0, 0x4A0CE8, 0x3D6048, 0x3D611C, 0x4A0CEC, 0x4A0CED.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,11 @@
 // What a menu needs in memory: archives, pictures and layouts.
+// Files: uiaction.res, uicar.res, homebase.trk, ui3d.res, rd_press.sfx, rd_accept.sfx, repair.sfx, register.sfx, a_accept.sfx, a_press.sfx,
+// a_back.sfx, a_error.sfx, accept.sfx, press.sfx, error.sfx, back.sfx.
+// Names it looks up (settings, widgets, parts): Option%d, UIBegin, UIBeginLite, cvs, stp, img, art.
+// Memory it takes, bytes: "generic_list" 20, "generic_menu_list" 20, "generic_table" 48, "generic_button_list" 28, "generic_tab_list" 72, "aimg" 8,
+// "iimg" 16, "cimg" 16, "simg" 8, "StyleImage" 12, "MenuBtn" 636, "IButton" 628, "HotKey" 600, "BButton" 628 and 38 more.
+// State: 0x3D739C, 0x3D73A0, 0x3D7384, 0x3D7388, 0x3D738C, 0x3D7390, 0x3D7394, 0x4A1844, 0x3D7408, 0x4A1918.
+// Called by: ui_windows, ui_layout, menu_main, town, cheats, menu_champion, widgets_scroll.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

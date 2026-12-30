@@ -1,4 +1,6 @@
 // Things in a race the announcer watches for.
+// One object per kind of event, all with the same methods, reached through their method tables.
+// State: 0x3D22B0, 0x4A15C4, 0x3D6124, 0x3D7220, 0x4A15C0, 0x4A0CA4, 0x4A0CEC, 0x3D22C4, 0x3D60D0, 0x3D6114.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

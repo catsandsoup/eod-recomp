@@ -1,4 +1,9 @@
 // Effects of a race: started, moved and drawn in one place, and which effects a car has (efx.val).
+// The one door for the race: start, each step, each view, and end of all effects. A car's efx.val says where its engine, exhausts and radiator are.
+// Files: %s.car/efx.val.
+// Names it looks up (settings, widgets, parts): EfxUpdate, exhaust%d_%d, exhaust%d.
+// State: 0x3D9428, 0x3D943C, 0x3D9420, 0x3D942C, 0x3D9438, 0x3D9424, 0x4AE510, 0x406408, 0x4AE500.
+// Called by: fire, smoke, debris, particles, skid_marks, race_frame, car_flags, effect_meshes, fireworks.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

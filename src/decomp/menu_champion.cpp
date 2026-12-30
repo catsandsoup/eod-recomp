@@ -1,4 +1,10 @@
 // The page after an Eve: who won it.
+// Files: chal.lyt, e3chal.lyt, dd_chsr.lyt, champion.val, chalcat.lyt, chalplate.art.
+// Names it looks up (settings, widgets, parts): player_driver, champion_page, uicars_, fader, category, light1, light2, car, challenge1, challenge2,
+// challenge3, light3, challenge4, light4, challenge5, light5, challenge6, light6, car_image, track, opt1, photo_opt1, opt2, photo_opt2, opt3,
+// photo_opt3, opt4, photo_opt4, photo, in_demo, categories, page%d, lights2, lights1, eve2, eve1, eve3, lights3, eve4, lights4, eve5, lights5.
+// State: 0x3D8130, 0x4A8AF9, 0x3D8120, 0x3D8124, 0x4A8AF8, 0x4A8B20, 0x3D8148, 0x3D8144, 0x3D74C4, 0x3D8140.
+// Called by: menu_main, cheats, roster, race_loop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

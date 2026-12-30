@@ -1,4 +1,13 @@
 // Fireworks: sources, systems, lists and effects, and what sets them off (fireworks.val).
+// Limits: free lists sized when a race loads: 848 bytes of sources, 976 of effects, 176 of lists, 176 of systems, 96 of spewers. An empty list
+// prints "exceeded ... limit" and the firework is left out.
+// Names it looks up (settings, widgets, parts): effect, name, spewer, system, type, particle, explosion, trail, spew, flipbook, max_count,
+// num_per_spew, max_life, random_spread, gravity, drag, texture, radius, alpha_ramp, alpha_constant, shape, count, speed, axis, list, color,
+// lifetime, smoke, delay, interval, loc, dir, trigger, events, stop, spew_rate, start_radius, end_radius, alpha, brightness, max_segments, source.
+// Memory it takes, bytes: "list_node_t::pool" 36, "fw sys" 116, "fw sys" 68, "fw sys" 20, "fw sys" 8, "fw sys" 60, "fw sys" 72, "fwSource tab" 848,
+// "fwEffect tab" 976, "fwList tab" 176, "fwSystem tab" 176, "fwSpewer tab" 96.
+// State: 0x3DC120, 0x3DC124, 0x3DC0D8, 0x3DC0D4, 0x3DC0E4, 0x3DC0E0, 0x3DC0EC, 0x3DC0F8, 0x3DC108, 0x3DC104.
+// Called by: texture_effects, effects, water.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

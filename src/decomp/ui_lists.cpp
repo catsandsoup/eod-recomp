@@ -1,4 +1,9 @@
 // Lists of words and of columns.
+// Files: donfont.gtx, uifnt.gtx, a_check.img, a_radio.img, arenacb.gtx, a_cdetect.img, a_caret2.img, donfontsm.gtx, EYCCB.gtx, check.img, radio.img,
+// cdetect.img, bnkg.gtx, avianbi.gtx, ariblk-.gtx, caret2.img, euroswhi.gtx, evelyn-h.gtx, garnbr2.gtx, gravr.gtx, euroswhi2.gtx.
+// Names it looks up (settings, widgets, parts): StringList, StringListItem, column_wids, column_offs, submenu_item.
+// State: 0x3DD620, 0x3D7404, 0x3DD610, 0x3DD5F0, 0x410860, 0x410858.
+// Called by: menu_eves, career_choice, career_results, car_viewer, ui_loading, home_challenges, bets, dialogs, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

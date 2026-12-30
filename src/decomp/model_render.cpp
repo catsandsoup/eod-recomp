@@ -1,4 +1,10 @@
 // Models: loading, the queue they are drawn from, shadows, bones and dents.
+// mrModelLoad reads .mod files (version 9): parts, textures, extras such as bones. Nodes of 20 bytes queue what a view draws.
+// Limits: 16,384 models built at a time; one more stops the game.
+// Memory it takes, bytes: "model_node" 327680, "surf_node" 61440.
+// State: 0x4C96C0, 0x4CA6E0, 0x4CA6D8, 0x4C96C4, 0x4CA6D4, 0x4CA6D0, 0x4CA6DC, 0x4C96C8, 0x4C96A8, 0x4C96B0.
+// Called by: race_frame, car_viewer, event_objects, driver_body, view, weapon_models, driver_model, race_screens, track_effects.
+// Native code around it: bone_pose.cpp, hle_nascar_wheels.cpp, render_queue.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

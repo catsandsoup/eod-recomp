@@ -1,4 +1,12 @@
 // The main menu, and what it starts.
+// Files: overlay.gtx, bnkg.gtx, main.lyt, options.lyt.
+// Names it looks up (settings, widgets, parts): arcade, career, load, options, version, copyright, prev_player, fader, player_name, next_player,
+// audio, video, screenadjust, controller, extras, soundtracks, Alert, effects_volume, damage_mode, breakdown_mode, ghost_type, race_type, rules,
+// auto_drive, custom_strength, wear_factor, opponent_strength, player_driver.
+// Memory it takes, bytes: "AnimeSetStack" 136.
+// State: 0x4A7EE0, 0x3D749C, 0x3DC978, 0x3D7470, 0x3DC97C, 0x4A7FF8, 0x4A8028, 0x4A8088, 0x3D7460, 0x4A7EE4.
+// Called by: ai_tactics, voices, menu_movies, lap_rules, ui_loading, ui_motion, menu_champion, race_loop, drawing_flat.
+// Native code around it: session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,10 @@
 // Widgets: pictures, words, controls.
+// Limits: 16 windows at a time; one more stops the game.
+// Files: cancel.lyt, slider1.img, slider2.img.
+// Names it looks up (settings, widgets, parts): multi_vlist, title, message.
+// Memory it takes, bytes: "WidgetWindow" 3364, "WidgetNotify::old_data" 4, "WidgetNotify::old_data" 12.
+// State: 0x3DC984, 0x3DC980, 0x3CD0CC, 0x4A1AD4, 0x3DD5B0, 0x3DD5E8, 0x4A1AC4, 0x4A1AC0, 0x4A1B24, 0x4A1AEC.
+// Called by: widgets_events, ui_layout, widgets_scroll, widgets_more, ui_loading, ui_windows, ui_lists_more, dialogs.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

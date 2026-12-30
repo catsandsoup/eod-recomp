@@ -4633,7 +4633,7 @@
 002375B8 DriverModel_2375B8 [I]  # src/decomp/driver_model.cpp
 002375C0 DriverModel_2375C0 [I]  # src/decomp/driver_model.cpp
 002375C8 DriverModel_2375C8 [I]  # src/decomp/driver_model.cpp; uses "drivmod: can't find helper %s in %s"
-00237620 DriverModel_237620 [I]  # src/decomp/driver_model.cpp; uses "using sound mixer %s", "SoundManager"
+00237620 SoundBegin [I]  # src/decomp/driver_model.cpp; uses "using sound mixer %s", "SoundManager"
 00237708 DriverModel_237708 [I]  # src/decomp/driver_model.cpp
 00237750 DriverModel_237750 [I]  # src/decomp/driver_model.cpp
 00237760 DriverModel_237760 [I]  # src/decomp/driver_model.cpp
@@ -4678,7 +4678,7 @@
 002393A8 Sound_2393A8 [I]  # src/decomp/sound.cpp
 002393B8 Sound_2393B8 [I]  # src/decomp/sound.cpp
 002393D0 Sound_2393D0 [I]  # src/decomp/sound.cpp
-002393E0 Sound_2393E0 [I]  # src/decomp/sound.cpp; uses "SoundRestart(): nop"
+002393E0 SoundRestart [I]  # src/decomp/sound.cpp; uses "SoundRestart(): nop"
 00239400 Sound_239400 [I]  # src/decomp/sound.cpp
 00239408 Sound_239408 [I]  # src/decomp/sound.cpp
 00239430 Sound_239430 [I]  # src/decomp/sound.cpp
@@ -4709,7 +4709,7 @@
 00239648 Sound_239648 [I]  # src/decomp/sound.cpp
 00239660 Sound_239660 [I]  # src/decomp/sound.cpp
 00239678 Sound_239678 [I]  # src/decomp/sound.cpp
-00239688 Sound_239688 [I]  # src/decomp/sound.cpp; uses "SoundManager::snd_tab", "heI"
+00239688 SoundManagerCreate [I]  # src/decomp/sound.cpp; uses "SoundManager::snd_tab", "heI"
 00239948 Sound_239948 [I]  # src/decomp/sound.cpp
 002399B8 Sound_2399B8 [I]  # src/decomp/sound.cpp
 002399F0 Sound_2399F0 [I]  # src/decomp/sound.cpp
@@ -4723,8 +4723,8 @@
 0023A5E0 Sound_23A5E0 [I]  # src/decomp/sound.cpp
 0023A760 Sound_23A760 [I]  # src/decomp/sound.cpp
 0023A768 Sound_23A768 [I]  # src/decomp/sound.cpp
-0023A770 Sound_23A770 [I]  # src/decomp/sound.cpp; uses "SoundManager::Remove(): Can't find sound"
-0023A8D0 Sound_23A8D0 [I]  # src/decomp/sound.cpp; uses "SoundManager::DestroyWhenStopped: increa"
+0023A770 SoundManager_Remove [I]  # src/decomp/sound.cpp; uses "SoundManager::Remove(): Can't find sound"
+0023A8D0 SoundManager_DestroyWhenStopped [I]  # src/decomp/sound.cpp; uses "SoundManager::DestroyWhenStopped: increa"
 0023A948 Sound_23A948 [I]  # src/decomp/sound.cpp; uses "Creating 3d sound failed.  Supposed to b"
 0023AAF0 Sound_23AAF0 [I]  # src/decomp/sound.cpp; uses "Creating 3d sound failed.  Supposed to b"
 0023AC98 Sound_23AC98 [I]  # src/decomp/sound.cpp
@@ -4840,7 +4840,7 @@
 0023D7A0 Voice_23D7A0 [I]  # src/decomp/voices.cpp
 0023D7A8 Voice_23D7A8 [I]  # src/decomp/voices.cpp
 0023D7B0 Voice_23D7B0 [I]  # src/decomp/voices.cpp
-0023D7C8 Voice_23D7C8 [I]  # src/decomp/voices.cpp; uses "VoiceSoundMixer::End: unfreed sound! (%x"
+0023D7C8 VoiceSoundMixer_End [I]  # src/decomp/voices.cpp; uses "VoiceSoundMixer::End: unfreed sound! (%x"
 0023D8C8 Voice_23D8C8 [I]  # src/decomp/voices.cpp; uses "snd_table"
 0023D920 Voice_23D920 [I]  # src/decomp/voices.cpp
 0023D938 Voice_23D938 [I]  # src/decomp/voices.cpp
@@ -5498,7 +5498,7 @@
 00267A90 AnnouncerMap_267A90 [I]  # src/decomp/announcer_map.cpp
 00267AA0 AnnouncerMap_267AA0 [I]  # src/decomp/announcer_map.cpp; uses "spchmap: Can't find a laps to go sid for"
 00267BB8 AnnouncerMap_267BB8 [I]  # src/decomp/announcer_map.cpp; uses "spchmap: Can't find a place sid for plac"
-00267CB8 Crowd_267CB8 [I]  # src/decomp/crowd.cpp; uses "Crowd", "cheer.sfx", "Crowd: couldn't get sound %s"
+00267CB8 CrowdBegin [I]  # src/decomp/crowd.cpp; uses "Crowd", "cheer.sfx", "Crowd: couldn't get sound %s"
 00267E00 Crowd_267E00 [I]  # src/decomp/crowd.cpp
 00268490 Crowd_268490 [I]  # src/decomp/crowd.cpp
 002684A0 Crowd_2684A0 [I]  # src/decomp/crowd.cpp
@@ -5513,7 +5513,7 @@
 002688F0 Crowd_2688F0 [I]  # src/decomp/crowd.cpp
 002688F8 Crowd_2688F8 [I]  # src/decomp/crowd.cpp
 00268A40 Crowd_268A40 [I]  # src/decomp/crowd.cpp
-00268B08 RaceMusic_268B08 [I]  # src/decomp/race_music.cpp; uses "race_music_enabled", "music_volume", "spotter_volume"
+00268B08 RaceMusicBegin [I]  # src/decomp/race_music.cpp; uses "race_music_enabled", "music_volume", "spotter_volume"
 00268CD0 RaceMusic_268CD0 [I]  # src/decomp/race_music.cpp; uses "rmusic: speech_is_remaining=%d, speech_w", "rmusic: I don't know music state %d!", "RaceMusic: Queuing up %u!"
 002690C0 RaceMusic_2690C0 [I]  # src/decomp/race_music.cpp
 002690E0 RaceMusic_2690E0 [I]  # src/decomp/race_music.cpp
@@ -5586,18 +5586,18 @@
 00271174 UiLayout_271174 [I]  # src/decomp/ui_layout.cpp
 002711B8 UiLayout_2711B8 [I]  # src/decomp/ui_layout.cpp; uses "Corrupt layout %s"
 00271354 UiLayout_271354 [I]  # src/decomp/ui_layout.cpp
-00271398 UiLayout_271398 [I]  # src/decomp/ui_layout.cpp; uses "UIGroupIsVisible(): No active window"
-00271420 UiLayout_271420 [I]  # src/decomp/ui_layout.cpp; uses "UIHideGroup(): No active window"
-00271490 UiLayout_271490 [I]  # src/decomp/ui_layout.cpp; uses "UIShowGroup(): No active window"
-00271500 UiLayout_271500 [I]  # src/decomp/ui_layout.cpp; uses "UIDisableGroup(): No active window"
-00271570 UiLayout_271570 [I]  # src/decomp/ui_layout.cpp; uses "UIEnableGroup(): No active window"
-002715E0 UiLayout_2715E0 [I]  # src/decomp/ui_layout.cpp; uses "UIMoveGroup(): No active window"
+00271398 UIGroupIsVisible [I]  # src/decomp/ui_layout.cpp; uses "UIGroupIsVisible(): No active window"
+00271420 UIHideGroup [I]  # src/decomp/ui_layout.cpp; uses "UIHideGroup(): No active window"
+00271490 UIShowGroup [I]  # src/decomp/ui_layout.cpp; uses "UIShowGroup(): No active window"
+00271500 UIDisableGroup [I]  # src/decomp/ui_layout.cpp; uses "UIDisableGroup(): No active window"
+00271570 UIEnableGroup [I]  # src/decomp/ui_layout.cpp; uses "UIEnableGroup(): No active window"
+002715E0 UIMoveGroup [I]  # src/decomp/ui_layout.cpp; uses "UIMoveGroup(): No active window"
 00271660 UiLayout_271660 [I]  # src/decomp/ui_layout.cpp; uses "UIUnfocus(): No active window"
 002716C8 UiLayout_2716C8 [I]  # src/decomp/ui_layout.cpp; uses "UIRefocus(): No active window"
 00271730 UiLayout_271730 [I]  # src/decomp/ui_layout.cpp
-00271790 UiLayout_271790 [I]  # src/decomp/ui_layout.cpp; uses "UIUpdateAnimeContext: No active Window"
-00271808 UiLayout_271808 [I]  # src/decomp/ui_layout.cpp; uses "UISetMenuIndex: No active window"
-00271878 UiLayout_271878 [I]  # src/decomp/ui_layout.cpp
+00271790 UIUpdateAnimeContext [I]  # src/decomp/ui_layout.cpp; uses "UIUpdateAnimeContext: No active Window"
+00271808 UISetMenuIndex [I]  # src/decomp/ui_layout.cpp; uses "UISetMenuIndex: No active window"
+00271878 UIGetMenuIndex [I]  # src/decomp/ui_layout.cpp
 002718BC UiLayout_2718BC [I]  # src/decomp/ui_layout.cpp
 002718F8 UiLayout_2718F8 [I]  # src/decomp/ui_layout.cpp
 00271930 UiLayout_271930 [I]  # src/decomp/ui_layout.cpp
@@ -5851,7 +5851,7 @@
 0027D560 UiWindow_27D560 [I]  # src/decomp/ui_windows.cpp
 0027D570 UiWindow_27D570 [I]  # src/decomp/ui_windows.cpp
 0027D580 UiWindow_27D580 [I]  # src/decomp/ui_windows.cpp
-0027D590 UiWindow_27D590 [I]  # src/decomp/ui_windows.cpp; uses "SetMenuIndex(%d) out of range (%d)"
+0027D590 SetMenuIndex [I]  # src/decomp/ui_windows.cpp; uses "SetMenuIndex(%d) out of range (%d)"
 0027D5C8 UiWindow_27D5C8 [I]  # src/decomp/ui_windows.cpp
 0027DA08 UiWindow_27DA08 [I]  # src/decomp/ui_windows.cpp
 0027DD48 UiWindow_27DD48 [I]  # src/decomp/ui_windows.cpp
@@ -5873,7 +5873,7 @@
 0027E798 UiWindow_27E798 [I]  # src/decomp/ui_windows.cpp
 0027E888 UiWindow_27E888 [I]  # src/decomp/ui_windows.cpp
 0027E970 UiWindow_27E970 [I]  # src/decomp/ui_windows.cpp
-0027E998 UiWindow_27E998 [I]  # src/decomp/ui_windows.cpp; uses "CreateGroup--out of groups"
+0027E998 CreateGroup [I]  # src/decomp/ui_windows.cpp; uses "CreateGroup--out of groups"
 0027EA98 UiWindow_27EA98 [I]  # src/decomp/ui_windows.cpp
 0027EB50 UiWindow_27EB50 [I]  # src/decomp/ui_windows.cpp
 0027EC08 UiWindow_27EC08 [I]  # src/decomp/ui_windows.cpp
@@ -5881,7 +5881,7 @@
 0027ED20 UiWindow_27ED20 [I]  # src/decomp/ui_windows.cpp
 0027ED88 UiWindow_27ED88 [I]  # src/decomp/ui_windows.cpp
 0027ED98 UiWindow_27ED98 [I]  # src/decomp/ui_windows.cpp
-0027EE08 UiWindow_27EE08 [I]  # src/decomp/ui_windows.cpp; uses "GetMenuIndex fails"
+0027EE08 GetMenuIndex [I]  # src/decomp/ui_windows.cpp; uses "GetMenuIndex fails"
 0027EE68 UiWindow_27EE68 [I]  # src/decomp/ui_windows.cpp
 0027EF38 UiWindow_27EF38 [I]  # src/decomp/ui_windows.cpp
 0027F010 UiWindow_27F010 [I]  # src/decomp/ui_windows.cpp
@@ -5969,7 +5969,7 @@
 00283620 Widget_283620 [I]  # src/decomp/widgets.cpp
 00283778 Widget_283778 [I]  # src/decomp/widgets.cpp
 00283978 Widget_283978 [I]  # src/decomp/widgets.cpp
-00283B10 Widget_283B10 [I]  # src/decomp/widgets.cpp; uses "GetLine: bad row %d"
+00283B10 GetLine [I]  # src/decomp/widgets.cpp; uses "GetLine: bad row %d"
 00283BC0 Widget_283BC0 [I]  # src/decomp/widgets.cpp
 00283ED8 Widget_283ED8 [I]  # src/decomp/widgets.cpp; uses "Set Control", "title", "message"
 00284098 Widget_284098 [I]  # src/decomp/widgets.cpp; uses "slider1.img", "slider2.img", "WidgetNotify::old_data"
@@ -6525,7 +6525,7 @@
 0029E638 UiMotion_29E638 [I]  # src/decomp/ui_motion.cpp
 0029E688 UiMotion_29E688 [I]  # src/decomp/ui_motion.cpp
 0029E6D0 UiMotion_29E6D0 [I]  # src/decomp/ui_motion.cpp
-0029E6E0 UiMotion_29E6E0 [I]  # src/decomp/ui_motion.cpp
+0029E6E0 UiTimeSeconds [I]  # src/decomp/ui_motion.cpp
 0029E718 UiMotion_29E718 [I]  # src/decomp/ui_motion.cpp
 0029EC18 UiMotion_29EC18 [I]  # src/decomp/ui_motion.cpp
 0029F118 UiMotion_29F118 [I]  # src/decomp/ui_motion.cpp
@@ -7019,7 +7019,7 @@
 002B6E78 Cheat_2B6E78 [I]  # src/decomp/cheats.cpp
 002B6E80 Cheat_2B6E80 [I]  # src/decomp/cheats.cpp
 002B6E90 Cheat_2B6E90 [I]  # src/decomp/cheats.cpp
-002B6EB0 Cheat_2B6EB0 [I]  # src/decomp/cheats.cpp; uses "MenuDoHack: %s"
+002B6EB0 MenuDoHack [I]  # src/decomp/cheats.cpp; uses "MenuDoHack: %s"
 002B6F20 Cheat_2B6F20 [I]  # src/decomp/cheats.cpp
 002B6F50 Cheat_2B6F50 [I]  # src/decomp/cheats.cpp
 002B6F58 Cheat_2B6F58 [I]  # src/decomp/cheats.cpp; uses "unknown"
@@ -7578,7 +7578,7 @@
 002CADA8 ChampionMenu_2CADA8 [I]  # src/decomp/menu_champion.cpp
 002CAEA0 ChampionMenu_2CAEA0 [I]  # src/decomp/menu_champion.cpp; uses "opt1", "photo_opt1", "opt2"
 002CB2C0 ChampionMenu_2CB2C0 [I]  # src/decomp/menu_champion.cpp; uses "champion.val", "categories", "page%d"
-002CB410 ChampionMenu_2CB410 [I]  # src/decomp/menu_champion.cpp; uses "lights2", "lights1", "eve2"
+002CB410 MenuDoChampionMode [I]  # src/decomp/menu_champion.cpp; uses "lights2", "lights1", "eve2"
 002CBB78 ChampionMenu_2CBB78 [I]  # src/decomp/menu_champion.cpp
 002CBBC8 ChampionMenu_2CBBC8 [I]  # src/decomp/menu_champion.cpp
 002CBC18 ChampionMenu_2CBC18 [I]  # src/decomp/menu_champion.cpp
@@ -8034,7 +8034,7 @@
 002DD0C0 CarPart_2DD0C0 [I]  # src/decomp/car_parts.cpp; uses "part.res"
 002DD0E0 CarPart_2DD0E0 [I]  # src/decomp/car_parts.cpp; uses "part.res"
 002DD108 CarPart_2DD108 [I]  # src/decomp/car_parts.cpp
-002DD128 CarData_2DD128 [I]  # src/decomp/car_data.cpp; uses "CarTypeIsReal: Unrecognized CarType: %d"
+002DD128 CarTypeIsReal [I]  # src/decomp/car_data.cpp; uses "CarTypeIsReal: Unrecognized CarType: %d"
 002DD1A8 CarPart_2DD1A8 [I]  # src/decomp/car_parts.cpp
 002DD1C8 CarData_2DD1C8 [I]  # src/decomp/car_data.cpp
 002DD250 CarPart_2DD250 [I]  # src/decomp/car_parts.cpp
@@ -8193,7 +8193,7 @@
 002E27F0 CareerData_2E27F0 [I]  # src/decomp/career_data.cpp
 002E27F8 CareerData_2E27F8 [I]  # src/decomp/career_data.cpp
 002E2838 CareerData_2E2838 [I]  # src/decomp/career_data.cpp
-002E2850 CareerData_2E2850 [I]  # src/decomp/career_data.cpp; uses "$%d", "$%d,%03d", "$%.2f M"
+002E2850 MoneyToText [I]  # src/decomp/career_data.cpp; uses "$%d", "$%d,%03d", "$%.2f M"
 002E2920 CareerData_2E2920 [I]  # src/decomp/career_data.cpp
 002E2940 CareerData_2E2940 [I]  # src/decomp/career_data.cpp
 002E2A70 CareerData_2E2A70 [I]  # src/decomp/career_data.cpp
@@ -8306,8 +8306,8 @@
 002E6548 CareerExtra_2E6548 [I]  # src/decomp/effects_career.cpp; uses "nicknames.val", "name", "sample"
 002E6698 CareerExtra_2E6698 [I]  # src/decomp/effects_career.cpp
 002E66B8 CareerExtra_2E66B8 [I]  # src/decomp/effects_career.cpp
-002E66D8 CareerExtra_2E66D8 [I]  # src/decomp/effects_career.cpp
-002E66F8 CareerExtra_2E66F8 [I]  # src/decomp/effects_career.cpp
+002E66D8 NicknameAt [I]  # src/decomp/effects_career.cpp
+002E66F8 NicknameCount [I]  # src/decomp/effects_career.cpp
 002E6708 CareerExtra_2E6708 [I]  # src/decomp/effects_career.cpp
 002E6738 CareerExtra_2E6738 [I]  # src/decomp/effects_career.cpp
 002E6848 CareerExtra_2E6848 [I]  # src/decomp/effects_career.cpp
@@ -9313,7 +9313,7 @@
 00326338 Water_326338 [I]  # src/decomp/water.cpp
 00326380 Water_326380 [I]  # src/decomp/water.cpp; uses "water: someone tried to enable an invali"
 00326460 Water_326460 [I]  # src/decomp/water.cpp
-00326468 Water_326468 [I]  # src/decomp/water.cpp
+00326468 WaterDestroy [I]  # src/decomp/water.cpp
 003264A0 Water_3264A0 [I]  # src/decomp/water.cpp
 003264A8 Water_3264A8 [I]  # src/decomp/water.cpp
 003264B8 Water_3264B8 [I]  # src/decomp/water.cpp
@@ -9513,17 +9513,17 @@
 0033EEE0 Graphics_33EEE0 [I]  # src/decomp/graphics_setup.cpp
 0033EF20 Graphics_33EF20 [I]  # src/decomp/graphics_setup.cpp; uses "unable to load canvas from non-existent "
 0033EFF8 Graphics_33EFF8 [I]  # src/decomp/graphics_setup.cpp
-0033F048 Graphics_33F048 [I]  # src/decomp/graphics_setup.cpp; uses "CanvasRead: bad %s (%d != %d)", "format", "info"
+0033F048 CanvasRead [I]  # src/decomp/graphics_setup.cpp; uses "CanvasRead: bad %s (%d != %d)", "format", "info"
 0033F258 Graphics_33F258 [I]  # src/decomp/graphics_setup.cpp
-0033F260 Canvas_33F260 [I]  # src/decomp/canvas.cpp; uses "gxClear: bad format %d"
-0033F330 Canvas_33F330 [I]  # src/decomp/canvas.cpp; uses "gxClear32: bad format %d"
+0033F260 gxClear [I]  # src/decomp/canvas.cpp; uses "gxClear: bad format %d"
+0033F330 gxClear32 [I]  # src/decomp/canvas.cpp; uses "gxClear32: bad format %d"
 0033F418 Canvas_33F418 [I]  # src/decomp/canvas.cpp; uses "clear_noalpha_16 not implemented"
 0033F428 Canvas_33F428 [I]  # src/decomp/canvas.cpp
-0033F5F8 Canvas_33F5F8 [I]  # src/decomp/canvas.cpp; uses "gxClearNoAlpha: bad format %d"
+0033F5F8 gxClearNoAlpha [I]  # src/decomp/canvas.cpp; uses "gxClearNoAlpha: bad format %d"
 0033F640 Canvas_33F640 [I]  # src/decomp/canvas.cpp
 0033F878 Canvas_33F878 [I]  # src/decomp/canvas.cpp
 0033F8B8 Canvas_33F8B8 [I]  # src/decomp/canvas.cpp
-0033FA10 Canvas_33FA10 [I]  # src/decomp/canvas.cpp; uses "gxPoint32: bad format %d"
+0033FA10 gxPoint32 [I]  # src/decomp/canvas.cpp; uses "gxPoint32: bad format %d"
 0033FA80 Canvas_33FA80 [I]  # src/decomp/canvas.cpp
 0033FB28 Canvas_33FB28 [I]  # src/decomp/canvas.cpp
 0033FBE8 Canvas_33FBE8 [I]  # src/decomp/canvas.cpp
@@ -9544,10 +9544,10 @@
 00342778 Canvas_342778 [I]  # src/decomp/canvas.cpp
 00342830 Canvas_342830 [I]  # src/decomp/canvas.cpp
 003428B8 Canvas_3428B8 [I]  # src/decomp/canvas.cpp
-00342A00 Canvas_342A00 [I]  # src/decomp/canvas.cpp; uses "gxPasteHalf: got unexpected format %d"
+00342A00 gxPasteHalf [I]  # src/decomp/canvas.cpp; uses "gxPasteHalf: got unexpected format %d"
 00342E70 Canvas_342E70 [I]  # src/decomp/canvas.cpp; uses "unsupported gxPasteAlphaAdditive (%d -> "
 00342F40 Canvas_342F40 [I]  # src/decomp/canvas.cpp; uses "gxps2/gfx: unsupported gxPasteUnswizzle "
-003432C0 Canvas_3432C0 [I]  # src/decomp/canvas.cpp; uses "gxSetAlphaFrom: So lame that I only do 8", "gxSetAlphaFrom: Cannot handle dest forma", "gxSetAlphaFrom: SetAlpha on format %d th"
+003432C0 gxSetAlphaFrom [I]  # src/decomp/canvas.cpp; uses "gxSetAlphaFrom: So lame that I only do 8", "gxSetAlphaFrom: Cannot handle dest forma", "gxSetAlphaFrom: SetAlpha on format %d th"
 003436E0 Canvas_3436E0 [I]  # src/decomp/canvas.cpp; uses "Unsupported copy format: %d -> %d"
 00343B20 Canvas_343B20 [I]  # src/decomp/canvas.cpp
 00343D70 Canvas_343D70 [I]  # src/decomp/canvas.cpp
@@ -9573,7 +9573,7 @@
 003468A0 Canvas_3468A0 [I]  # src/decomp/canvas.cpp; uses "gxPoint: bad format %d"
 00346DC0 Canvas_346DC0 [I]  # src/decomp/canvas.cpp
 00346F50 Canvas_346F50 [I]  # src/decomp/canvas.cpp
-00347118 Canvas_347118 [I]  # src/decomp/canvas.cpp; uses "gxMakeMonochrome: bad format %d"
+00347118 gxMakeMonochrome [I]  # src/decomp/canvas.cpp; uses "gxMakeMonochrome: bad format %d"
 00347368 Canvas_347368 [I]  # src/decomp/canvas.cpp
 003473E8 Canvas_3473E8 [I]  # src/decomp/canvas.cpp
 00347608 Canvas_347608 [I]  # src/decomp/canvas.cpp
@@ -9612,11 +9612,11 @@
 00348B20 Canvas_348B20 [I]  # src/decomp/canvas.cpp
 00348BB8 Canvas_348BB8 [I]  # src/decomp/canvas.cpp; uses "gxPoint: bad format %d"
 00348C38 Canvas_348C38 [I]  # src/decomp/canvas.cpp
-00348C40 Canvas_348C40 [I]  # src/decomp/canvas.cpp
+00348C40 CanvasSetTarget [I]  # src/decomp/canvas.cpp
 00348CA8 Canvas_348CA8 [I]  # src/decomp/canvas.cpp
 00348CC8 Canvas_348CC8 [I]  # src/decomp/canvas.cpp
-00348D08 Canvas_348D08 [I]  # src/decomp/canvas.cpp; uses "gxCanvasGet(%s) fails", "gxCanvasGet(%s): wrong ver (%x != %x)"
-00348DA8 Canvas_348DA8 [I]  # src/decomp/canvas.cpp; uses "CanvasWrite: can't create file %s"
+00348D08 gxCanvasGet [I]  # src/decomp/canvas.cpp; uses "gxCanvasGet(%s) fails", "gxCanvasGet(%s): wrong ver (%x != %x)"
+00348DA8 CanvasWrite [I]  # src/decomp/canvas.cpp; uses "CanvasWrite: can't create file %s"
 00348E98 Canvas_348E98 [I]  # src/decomp/canvas.cpp; uses "canvas", "tex:clone"
 00348F60 Canvas_348F60 [I]  # src/decomp/canvas.cpp
 00348F70 Canvas_348F70 [I]  # src/decomp/canvas.cpp
@@ -9625,18 +9625,18 @@
 00348FF0 Canvas_348FF0 [I]  # src/decomp/canvas.cpp
 00349020 Canvas_349020 [I]  # src/decomp/canvas.cpp
 00349048 Canvas_349048 [I]  # src/decomp/canvas.cpp
-00349078 Image_349078 [I]  # src/decomp/images.cpp; uses "Empty image: %s", "image: %s is wrong version (%x != %x)"
+00349078 ImageLoad [I]  # src/decomp/images.cpp; uses "Empty image: %s", "image: %s is wrong version (%x != %x)"
 00349138 Image_349138 [I]  # src/decomp/images.cpp
 00349288 Image_349288 [I]  # src/decomp/images.cpp
 003492A8 Image_3492A8 [I]  # src/decomp/images.cpp
-003492D0 Image_3492D0 [I]  # src/decomp/images.cpp; uses "gxDrawImage: unknown compression type %d", "Image too big for largest texture. (widt"
+003492D0 gxDrawImage [I]  # src/decomp/images.cpp; uses "gxDrawImage: unknown compression type %d", "Image too big for largest texture. (widt"
 00349760 Image_349760 [I]  # src/decomp/images.cpp; uses "~.tex"
 003497F8 Image_3497F8 [I]  # src/decomp/images.cpp; uses "Illegal number of channels: %d", "jpeg"
 00349A18 Image_349A18 [I]  # src/decomp/images.cpp; uses "Image too big for largest texture. (widt", "image: IPU image %s too big (wid:%d, hit", "texArray"
 00349C18 Image_349C18 [I]  # src/decomp/images.cpp; uses "image_fixup: %s has unknown compression "
 00349CA8 Image_349CA8 [I]  # src/decomp/images.cpp; uses "Illegal number of channels: %d", "jpeg-decompr", "This %d x %d image is too big for the la"
 00349F90 Image_349F90 [I]  # src/decomp/images.cpp
-00349FC0 Image_349FC0 [I]  # src/decomp/images.cpp; uses "gxImageHitTest--not decompressed???", "gxImageHitTest: bad channels %d"
+00349FC0 gxImageHitTest [I]  # src/decomp/images.cpp; uses "gxImageHitTest--not decompressed???", "gxImageHitTest: bad channels %d"
 0034A080 Image_34A080 [I]  # src/decomp/images.cpp
 0034A098 Image_34A098 [I]  # src/decomp/images.cpp
 0034A0B0 Image_34A0B0 [I]  # src/decomp/images.cpp
@@ -9650,7 +9650,7 @@
 0034AF98 RenderQueueFlush [I]  # Flush(layer, set) -> docs/NATIVE_RENDERER.md
 0034B140 RenderQueueAppendModelBatches [I]  # append a model's batches to the queue -> docs/NATIVE_RENDERER.md
 0034B448 ModelRender_34B448 [I]  # src/decomp/model_render.cpp
-0034B530 ModelRender_34B530 [I]  # src/decomp/model_render.cpp; uses "model %s has no instances!", "mrModelFixup: unknown extra type 0x%x in"
+0034B530 mrModelFixup [I]  # src/decomp/model_render.cpp; uses "model %s has no instances!", "mrModelFixup: unknown extra type 0x%x in"
 0034B720 ModelRender_34B720 [I]  # src/decomp/model_render.cpp; uses "Couldn't load ModelInfo %s", "Bad MOD version: %04x; expecting %04x (%"
 0034B808 ModelRender_34B808 [I]  # src/decomp/model_render.cpp
 0034B818 ModelRender_34B818 [I]  # src/decomp/model_render.cpp; uses "Model %s refers to absent texture %s"
@@ -9686,7 +9686,7 @@
 0034CC60 ModelRender_34CC60 [I]  # src/decomp/model_render.cpp
 0034CC98 RenderQueueSubmitWorldModel [I]  # queue a world-space model (src/render_queue.cpp) -> docs/NATIVE_RENDERER.md
 0034CD10 ModelRender_34CD10 [I]  # src/decomp/model_render.cpp
-0034CE78 ModelRender_34CE78 [I]  # src/decomp/model_render.cpp; uses "mrModelLoad(%s) out of scene"
+0034CE78 ModelLoad [I]  # src/decomp/model_render.cpp; uses "mrModelLoad(%s) out of scene"
 0034CEF0 ModelLoadFromArchive [V]  # Parses .mod geometry from archive and returns model handle -> docs/LOD_CULLING_INVESTIGATION.md
 0034CF78 ModelRender_34CF78 [I]  # src/decomp/model_render.cpp
 0034CFE8 ModelRender_34CFE8 [I]  # src/decomp/model_render.cpp
@@ -9706,13 +9706,13 @@
 0034D8A0 ViewportSet [V]  # src/decomp_graphics_env.cpp; EOD_DIFF
 0034D988 View_34D988 [I]  # src/decomp/view.cpp
 0034D9A8 View_34D9A8 [I]  # src/decomp/view.cpp
-0034DB70 View_34DB70 [I]  # src/decomp/view.cpp
+0034DB70 DrawIndexedTriangles [I]  # src/decomp/view.cpp
 0034DB78 View_34DB78 [I]  # src/decomp/view.cpp
 0034DB80 View_34DB80 [I]  # src/decomp/view.cpp
 0034DCB8 View_34DCB8 [I]  # src/decomp/view.cpp
 0034DD10 View_34DD10 [I]  # src/decomp/view.cpp
-0034DEC0 View_34DEC0 [I]  # src/decomp/view.cpp
-0034DFE0 View_34DFE0 [I]  # src/decomp/view.cpp
+0034DEC0 DrawStateEnable [I]  # src/decomp/view.cpp
+0034DFE0 DrawStateDisable [I]  # src/decomp/view.cpp
 0034E0F0 View_34E0F0 [I]  # src/decomp/view.cpp
 0034E120 View_34E120 [I]  # src/decomp/view.cpp
 0034E198 View_34E198 [I]  # src/decomp/view.cpp
@@ -9764,8 +9764,8 @@
 0034F650 View_34F650 [I]  # src/decomp/view.cpp
 0034F670 View_34F670 [I]  # src/decomp/view.cpp
 0034F700 View_34F700 [I]  # src/decomp/view.cpp
-0034F710 View_34F710 [I]  # src/decomp/view.cpp
-0034F760 View_34F760 [I]  # src/decomp/view.cpp
+0034F710 DrawStatePop [I]  # src/decomp/view.cpp
+0034F760 DrawStatePush [I]  # src/decomp/view.cpp
 0034F7B0 View_34F7B0 [I]  # src/decomp/view.cpp
 0034F7C8 View_34F7C8 [I]  # src/decomp/view.cpp
 0034F800 View_34F800 [I]  # src/decomp/view.cpp
@@ -9801,12 +9801,12 @@
 00351410 Texture_351410 [I]  # src/decomp/textures.cpp
 003514F0 Texture_3514F0 [I]  # src/decomp/textures.cpp
 003515B8 Texture_3515B8 [I]  # src/decomp/textures.cpp
-00351638 Texture_351638 [I]  # src/decomp/textures.cpp; uses "gxTextureSummary:", "(static)", "%16s : %4d %s"
-003517F0 Texture_3517F0 [I]  # src/decomp/textures.cpp; uses "gxCreateTexture: Out of textures (%s)", "mem_tex"
-00351A38 Texture_351A38 [I]  # src/decomp/textures.cpp; uses "TextureCreateRenderTarget: Out of textur", "rtarg", "mem_tex"
-00351C10 Texture_351C10 [I]  # src/decomp/textures.cpp; uses "gxGrabTexture: bad tex_type 0x%x", "gxGrabTexture: grabbing NULL texture!"
+00351638 gxTextureSummary [I]  # src/decomp/textures.cpp; uses "gxTextureSummary:", "(static)", "%16s : %4d %s"
+003517F0 gxCreateTexture [I]  # src/decomp/textures.cpp; uses "gxCreateTexture: Out of textures (%s)", "mem_tex"
+00351A38 TextureCreateRenderTarget [I]  # src/decomp/textures.cpp; uses "TextureCreateRenderTarget: Out of textur", "rtarg", "mem_tex"
+00351C10 gxGrabTexture [I]  # src/decomp/textures.cpp; uses "gxGrabTexture: bad tex_type 0x%x", "gxGrabTexture: grabbing NULL texture!"
 00351DB0 Texture_351DB0 [I]  # src/decomp/textures.cpp
-00351F20 Texture_351F20 [I]  # src/decomp/textures.cpp; uses "gxGrabOpaqueTexture: grabbing NULL textu", "gxCopyTexture: bad tex_type 0x%x", "gxCopyTexture: Can't copy textures with "
+00351F20 gxCopyTexture [I]  # src/decomp/textures.cpp; uses "gxGrabOpaqueTexture: grabbing NULL textu", "gxCopyTexture: bad tex_type 0x%x", "gxCopyTexture: Can't copy textures with "
 003521E8 Texture_3521E8 [I]  # src/decomp/textures.cpp
 00352400 Texture_352400 [I]  # src/decomp/textures.cpp; uses "tt_texture(%s) misaligned (0x%x)", "tt_texture(%s) bad version (%d)", "sky"
 00352520 Texture_352520 [I]  # src/decomp/textures.cpp; uses "alloc_mem_texture: unsupported tex_type ", "am_tex_dat", "texture: get_bits_per_texel: unknown tex"
@@ -9884,8 +9884,8 @@
 003551C0 Texture_3551C0 [I]  # src/decomp/textures.cpp
 00355208 Texture_355208 [I]  # src/decomp/textures.cpp
 00355270 Texture_355270 [I]  # src/decomp/textures.cpp
-00355290 Texture_355290 [I]  # src/decomp/textures.cpp
-003552B0 Texture_3552B0 [I]  # src/decomp/textures.cpp; uses "gxTextureClearStaticTextures: %s still r"
+00355290 TextureLoad [I]  # src/decomp/textures.cpp
+003552B0 gxTextureClearStaticTextures [I]  # src/decomp/textures.cpp; uses "gxTextureClearStaticTextures: %s still r"
 00355400 Texture_355400 [I]  # src/decomp/textures.cpp
 00355420 Texture_355420 [I]  # src/decomp/textures.cpp
 00355430 Texture_355430 [I]  # src/decomp/textures.cpp
@@ -9965,7 +9965,7 @@
 00359E48 TextureConvert_359E48 [I]  # src/decomp/texture_convert.cpp
 00359F00 TextureConvert_359F00 [I]  # src/decomp/texture_convert.cpp
 00359F60 ChipVideo_359F60 [I]  # src/decomp/chip_video.cpp
-00359F80 ChipVideo_359F80 [I]  # src/decomp/chip_video.cpp; uses "VidGetVideoModeInfo(%d): Unknown video m"
+00359F80 VidGetVideoModeInfo [I]  # src/decomp/chip_video.cpp; uses "VidGetVideoModeInfo(%d): Unknown video m"
 00359FC8 ChipVideo_359FC8 [I]  # src/decomp/chip_video.cpp
 0035A0D0 ChipVideo_35A0D0 [I]  # src/decomp/chip_video.cpp
 0035A118 ChipVideo_35A118 [I]  # src/decomp/chip_video.cpp
@@ -10078,18 +10078,18 @@
 0035EAC0 ChipVideo_35EAC0 [I]  # src/decomp/chip_video.cpp
 0035EAC8 ChipVideo_35EAC8 [I]  # src/decomp/chip_video.cpp
 0035EAE0 ChipTexture_35EAE0 [I]  # src/decomp/chip_textures.cpp; uses "drTexture::pool"
-0035EB70 ChipTexture_35EB70 [I]  # src/decomp/chip_textures.cpp; uses "texBegin(tex_base = %d, zbp = %d, mem_ma"
+0035EB70 texBegin [I]  # src/decomp/chip_textures.cpp; uses "texBegin(tex_base = %d, zbp = %d, mem_ma"
 0035EBF0 ChipTexture_35EBF0 [I]  # src/decomp/chip_textures.cpp; uses "tex: texture %s still in use!", "%d: %s", "tex: rendertargets still in use!"
 0035ED08 ChipTexture_35ED08 [I]  # src/decomp/chip_textures.cpp; uses "tex: %d pages (%d K) of static textures"
 0035EE38 ChipTexture_35EE38 [I]  # src/decomp/chip_textures.cpp
 0035EEA8 ChipTexture_35EEA8 [I]  # src/decomp/chip_textures.cpp; uses "drps2/tex(2): invalid palettized texture", "get_bits_per_texel: unhandled format %d"
-0035F278 ChipTexture_35F278 [I]  # src/decomp/chip_textures.cpp; uses "get_bits_per_texel: unhandled format %d", "tex: can't fit %s in dynamic texture pag", "texSetDT: %d + %d > %d (%s)"
+0035F278 texSetDT [I]  # src/decomp/chip_textures.cpp; uses "get_bits_per_texel: unhandled format %d", "tex: can't fit %s in dynamic texture pag", "texSetDT: %d + %d > %d (%s)"
 0035F908 ChipTexture_35F908 [I]  # src/decomp/chip_textures.cpp
 0035F9A0 TextureBindBuild [I]  # Builds a VIF texture binding from the game texture and mip records -> docs/EE_RENDER_SUBMISSION.md
 0035FC40 TextureUploadBuild [I]  # palette or mip transfer from 0x35EEA8 (src/native_texture_upload.cpp) -> docs/EE_RENDER_SUBMISSION.md
 0035FF20 ChipTexture_35FF20 [I]  # src/decomp/chip_textures.cpp
 00360060 ChipTexture_360060 [I]  # src/decomp/chip_textures.cpp; uses "%s has bad tex_type: %d"
-00360408 ChipTexture_360408 [I]  # src/decomp/chip_textures.cpp; uses "drTexture::pool", "<unknown>", "drCreateTexture: unknown tex_type: %d (%"
+00360408 drCreateTexture [I]  # src/decomp/chip_textures.cpp; uses "drTexture::pool", "<unknown>", "drCreateTexture: unknown tex_type: %d (%"
 00360680 ChipTexture_360680 [I]  # src/decomp/chip_textures.cpp
 003606C8 ChipTexture_3606C8 [I]  # src/decomp/chip_textures.cpp; uses "tex: rendertarget stack is full! (%d x %", "rt(%dx%d)", "tex: can't allocate %d pages for render "
 00360808 ChipTexture_360808 [I]  # src/decomp/chip_textures.cpp
@@ -10104,7 +10104,7 @@
 00360A38 ChipTexture_360A38 [I]  # src/decomp/chip_textures.cpp
 00360A70 ChipTexture_360A70 [I]  # src/decomp/chip_textures.cpp
 00360A80 ChipTexture_360A80 [I]  # src/decomp/chip_textures.cpp; uses "tex: stack order mismatch when freeing r"
-00360AE8 ChipTexture_360AE8 [I]  # src/decomp/chip_textures.cpp; uses "drDirtyTexture: not supported for static"
+00360AE8 drDirtyTexture [I]  # src/decomp/chip_textures.cpp; uses "drDirtyTexture: not supported for static"
 00360B40 ChipTexture_360B40 [I]  # src/decomp/chip_textures.cpp
 00360BD8 ChipTexture_360BD8 [I]  # src/decomp/chip_textures.cpp; uses "ps2_texel_format called with invalid for"
 00360C78 ChipTexture_360C78 [I]  # src/decomp/chip_textures.cpp
@@ -10114,8 +10114,8 @@
 00360D40 ChipTexture_360D40 [I]  # src/decomp/chip_textures.cpp; uses "drTexture::pool"
 00360DD0 ChipTexture_360DD0 [I]  # src/decomp/chip_textures.cpp
 00360E18 GsStateInit [I]  # GS state init: publishes its fog constants to the native feed (src/native_fog.cpp) -> docs/NATIVE_RENDERER.md
-00360EF0 ChipShape_360EF0 [I]  # src/decomp/chip_shapes.cpp
-00361098 ChipShape_361098 [I]  # src/decomp/chip_shapes.cpp
+00360EF0 ClearRect [I]  # src/decomp/chip_shapes.cpp
+00361098 ClearRectStrips [I]  # src/decomp/chip_shapes.cpp
 00361318 ChipShape_361318 [I]  # src/decomp/chip_shapes.cpp
 003613C0 ChipShape_3613C0 [I]  # src/decomp/chip_shapes.cpp
 00361468 ImmediatePacketBegin [I]  # ImmediatePacketBegin(numVerts) -> docs/NATIVE_RENDERER.md
@@ -10182,12 +10182,12 @@
 00365550 ChipPacket_365550 [I]  # src/decomp/chip_packets.cpp
 00365578 GsStateReset [I]  # GS state reset: publishes the LOD/blend values it stored (src/native_texstate.cpp) -> docs/NATIVE_RENDERER.md
 00365608 ChipPacket_365608 [I]  # src/decomp/chip_packets.cpp; uses "debug dma doesn't exist"
-00365618 ChipPacket_365618 [I]  # src/decomp/chip_packets.cpp; uses "dma: no room for end tag"
+00365618 DmaListEnd [I]  # src/decomp/chip_packets.cpp; uses "dma: no room for end tag"
 00365680 ChipPacket_365680 [I]  # src/decomp/chip_packets.cpp; uses "dma: no room for custom end tag"
 003656E0 ChipPacket_3656E0 [I]  # src/decomp/chip_packets.cpp; uses "vif-dma-pair", "rdtrdmg.sfx", "dma-buf"
 00365868 ChipPacket_365868 [I]  # src/decomp/chip_packets.cpp
 00365878 DmaBankCompletionFence [V]  # Fence for the active DMA bank -> src/native_texture_upload.cpp
-00365948 ChipPacket_365948 [I]  # src/decomp/chip_packets.cpp; uses "dmaTrace(%s): V 0x%x  G 0x%x"
+00365948 dmaTrace [I]  # src/decomp/chip_packets.cpp; uses "dmaTrace(%s): V 0x%x  G 0x%x"
 003659D8 ChipPacket_3659D8 [I]  # src/decomp/chip_packets.cpp
 003659E8 ChipPacket_3659E8 [I]  # src/decomp/chip_packets.cpp
 00365A00 ChipPacket_365A00 [I]  # src/decomp/chip_packets.cpp; uses "dma: timed out waiting for vif_kick_ptr ", "dma: timed out"
@@ -10626,7 +10626,7 @@
 00380C80 Bet_380C80 [I]  # src/decomp/bets.cpp
 00380C88 Bet_380C88 [I]  # src/decomp/bets.cpp
 00380C90 Bet_380C90 [I]  # src/decomp/bets.cpp
-00380C98 Bet_380C98 [I]  # src/decomp/bets.cpp; uses "TUDualistMenuDo: Shouldn't have looped %", "TUDualistMenuDo: unrecognized mode %d"
+00380C98 TUDualistMenuDo [I]  # src/decomp/bets.cpp; uses "TUDualistMenuDo: Shouldn't have looped %", "TUDualistMenuDo: unrecognized mode %d"
 00380D90 Bet_380D90 [I]  # src/decomp/bets.cpp; uses "hometown", "bet", "tab_list"
 00381338 Bet_381338 [I]  # src/decomp/bets.cpp; uses "tab_list", "drive", "maltdrive.lyt"
 00381498 Bet_381498 [I]  # src/decomp/bets.cpp; uses "%s bet", "%d friend%s", "Bet you can beat %s?"
@@ -10704,7 +10704,7 @@
 00384990 HomeChallenge_384990 [I]  # src/decomp/home_challenges.cpp
 003849E0 HomeChallenge_3849E0 [I]  # src/decomp/home_challenges.cpp; uses "gate2", "gate1"
 00384A18 HomeChallenge_384A18 [I]  # src/decomp/home_challenges.cpp
-00384A70 HomeChallenge_384A70 [I]  # src/decomp/home_challenges.cpp; uses "TUHomeChallengeDoMenu: Shouldn't have lo", "TUHomeChallengeDoMenu: unrecognized mode"
+00384A70 TUHomeChallengeDoMenu [I]  # src/decomp/home_challenges.cpp; uses "TUHomeChallengeDoMenu: Shouldn't have lo", "TUHomeChallengeDoMenu: unrecognized mode"
 00384B78 HomeChallenge_384B78 [I]  # src/decomp/home_challenges.cpp; uses "hcmain", "tab_list", "pack"
 00385278 HomeChallenge_385278 [I]  # src/decomp/home_challenges.cpp; uses "tab_list", "drive", "hc_drive.lyt"
 003853D8 HomeChallenge_3853D8 [I]  # src/decomp/home_challenges.cpp; uses "%s bet", "%d friend%s", "%d lap%s"
@@ -10713,7 +10713,7 @@
 00385B68 HomeChallenge_385B68 [I]  # src/decomp/home_challenges.cpp
 00385BD8 HomeChallenge_385BD8 [I]  # src/decomp/home_challenges.cpp
 00385C18 HomeChallenge_385C18 [I]  # src/decomp/home_challenges.cpp
-00385C40 HomeChallenge_385C40 [I]  # src/decomp/home_challenges.cpp; uses "gate1", "gate2", "Troy only arranges races for drivers he "
+00385C40 TULockerDisplay [I]  # src/decomp/home_challenges.cpp; uses "gate1", "gate2", "Troy only arranges races for drivers he "
 00385DD8 HomeChallenge_385DD8 [I]  # src/decomp/home_challenges.cpp; uses "Closed", "text_box", "drive"
 00385F40 HomeChallenge_385F40 [I]  # src/decomp/home_challenges.cpp
 00385F80 TownPlace_385F80 [I]  # src/decomp/town_places.cpp; uses "donfont.gtx", "bolt_slider", "red_bar"

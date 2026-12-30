@@ -1,4 +1,8 @@
 // Shadows of cars and of things that stand still.
+// Memory it takes, bytes: "static shadows" 32768, "GroundFireMan" 180, "FireBaseMan" 260, "EngineFireMan" 12, "FuelLeakMan" 68, "BackfireMan" 2564,
+// "MiscFireMan" 4.
+// State: 0x3DC060, 0x3DC05C, 0x3DC058, 0x3DC064, 0x4AE968, 0x4AE978, 0x4AE970, 0x4AE97C, 0x4AE974, 0x3DC080.
+// Called by: effects, event_objects, scene, race_frame.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

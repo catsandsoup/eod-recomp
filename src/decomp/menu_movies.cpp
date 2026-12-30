@@ -1,4 +1,8 @@
 // Menus with a movie behind them.
+// Files: s_and_m.m2v, s_and_m.lyt, mainmenu.m2v, arcade.lyt.
+// Names it looks up (settings, widgets, parts): movie, single, multi, race, save, fader, challenge, Alert.
+// State: 0x3C4190, 0x3D7C28, 0x4A83C0, 0x4A83C8, 0x4A83B8, 0x3D7C10, 0x3D7C24, 0x3D7C2C, 0x4A83BC, 0x4A83B0.
+// Called by: menu_save_names, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

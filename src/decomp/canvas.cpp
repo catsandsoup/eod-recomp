@@ -1,4 +1,9 @@
 // Canvases: pictures in memory that are drawn on, copied, blended, scaled and saved.
+// The paint shop and all pictures made while the game runs use it. A canvas is: format, width, height, bytes per row, pixels.
+// Limits: the zoom and blend loops know 16-bit and 32-bit pixels and 8-bit with a palette; other pairs print "unsupported" and draw nothing.
+// Memory it takes, bytes: "gxPalette" 1024, "canvas" 36.
+// State: 0x3DD630, 0x3DD5B0, 0x3DD5C0, 0x3DD5D0, 0x3DD5C8, 0x3DD5D8, 0x3DD5E0, 0x3DD5E8, 0x3DD5F0, 0x3DD5F8.
+// Called by: paint_shop, widgets, ui_lists_more, graphics_setup, widgets_events, ui_windows, widgets_scroll, fonts, widgets_more.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

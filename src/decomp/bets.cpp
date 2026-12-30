@@ -1,4 +1,9 @@
 // Bets with other drivers in the malt shop.
+// Files: tuupgdrive.lyt, tuupgpaint.lyt, maltmain.lyt, maltdrive.lyt, maltconf.lyt.
+// Names it looks up (settings, widgets, parts): tablist, drive, paintshop, paint, hometown, bet, tab_list, pack, rank, car1, car2, car3, car4, car5,
+// losses, chassis, money, Confirmation, back, alone, name, prompt, malt%d, Unranked, maltmain.
+// State: 0x3E5C50, 0x4DDBC0, 0x4DDBC8, 0x4DDBB8, 0x4DDBD8, 0x4DDBA0, 0x4DDBA8, 0x4DDB98, 0x3E5C34, 0x3E5C54.
+// Called by: upgrades, tutorial, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

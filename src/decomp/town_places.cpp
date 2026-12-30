@@ -1,4 +1,9 @@
 // Going from one place of the town to another.
+// Files: donfont.gtx, tunick.lyt, teleport.lyt, tel_drive.lyt.
+// Names it looks up (settings, widgets, parts): bolt_slider, red_bar, name, left, right, home, malt, next_eve, junkyard, paintshop, gate1, gate2,
+// petes, tablist, drive.
+// State: 0x4DDEC0, 0x4DDEC8, 0x4DDEB8, 0x4DDE98, 0x4DDEA0, 0x4DDE90, 0x4DDEE0, 0x4DDE94, 0x4DDE88, 0x4DDE9C.
+// Called by: menu_video, race_loop, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

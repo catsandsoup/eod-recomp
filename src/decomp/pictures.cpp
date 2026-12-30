@@ -1,4 +1,9 @@
 // Pictures made of several pieces (.art).
+// Files: ugly_x.art.
+// Names it looks up (settings, widgets, parts): dynotex.
+// Memory it takes, bytes: "gArt" 28, "gArtSet" 140, "gArt tracker" 8.
+// State: 0x3D7448, 0x413AE8, 0x413AE0, 0x413BAA, 0x413BA8, 0x4A7E50.
+// Called by: race_screens, widgets_more, eves, menu_players, race_loop, widgets, menu_champion, career_counters, menu_eves.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

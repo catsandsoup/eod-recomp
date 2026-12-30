@@ -1,4 +1,10 @@
 // Malt shop drivers, nicknames and gate races: three small tables of the Career.
+// Limits: 32 nicknames.
+// Files: challenges.val, home_challenges.val, nicknames.val, time_challenge.val.
+// Names it looks up (settings, widgets, parts): name, sample, gate, bet, seconds.
+// Memory it takes, bytes: "MaltShopCList" 3264, "MaltShopHList" 2176, "NickNameList" 1280, "GateRaceInfo" 568.
+// State: 0x4AE4E8, 0x3D9400, 0x3D93F0, 0x3D93F8, 0x3D93E8, 0x4AE4D0, 0x3D9410, 0x3D9408, 0x4AE4D4, 0x3D940C.
+// Called by: menu_players, home_challenges, town_places, menu_cars, bets, race_loop, career_run, announcer, point_to_point.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

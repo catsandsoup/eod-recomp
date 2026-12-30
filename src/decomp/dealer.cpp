@@ -1,4 +1,13 @@
 // The dealer: buying and selling cars.
+// Files: buy_car.lyt, sell_car.lyt, buytrade.lyt, buydrive.lyt.
+// Names it looks up (settings, widgets, parts): is_demo3, speed_bar, is_demo4, price, is_demo5, money, desc, speed, handling, handling_bar,
+// cur_speed_bar, cur_handling_bar, durability, cur_speed, cur_handling, durability_bar, cur_durability_bar, cur_chassis, owned_car1, owned_car2,
+// owned_car3, cur_durability, owned_car4, buy1, cost1, tablist, is_demo1, buy2, cost2, buy3, is_demo2, cost3, buy4, cost4, buy5, cost5, title, sell,
+// base_value, upgrade_value, repair_cost, final_value, car, buy%d, Trade, new_car, trade_car, trade_price, total_cost, cash, trade, back, ney,
+// drive.
+// State: 0x3E5B44, 0x3E5B4C, 0x3E5B48, 0x4DD370, 0x4DD378, 0x4DD368, 0x4DD608, 0x4DD694, 0x4DD690, 0x42B918.
+// Called by: town.
+// Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,15 @@
 // Particle systems: what one is told (trkefx.val), how it spews, moves and is drawn.
+// trkefx.val holds one table per system; ramps give size, brightness, turn and colour over the life of a particle.
+// Files: trkefx.val.
+// Names it looks up (settings, widgets, parts): Max_particles, Max_life, Spew_rate, Num_per_spew, Type, Random_spread_(xz), Random_spread_(y),
+// Velocity_scale_(xz), Velocity_scale_(y), Upwards_kick, Angular_spread, Shading, Gravity, Drag, Random_drift, Wind_scalar, Size_ramp,
+// Size_constant, Alpha_ramp, Alpha_constant, Bright_ramp, Bright_constant, Angular_ramp, Angular_constant, Animation_ramp, #Frames,
+// Random_initial_frame, Stretch_factor, Aspect_ramp, Aspect_constant, random, texture.
+// Memory it takes, bytes: "std particle system" 160, "smoke system" 180, "animated particle system" 168, "blurred particle system" 372, "nonsquare
+// particle system" 168, "color particle system" 160, "color blurred particle system" 372, "dust particle system" 164, "fading particle system" 156,
+// "rotating particle system" 160, "generic smoke" 180, "generic fire" 168.
+// State: 0x3D94E0, 0x3D94D4, 0x3D94D8, 0x3D94DC, 0x3D94D0, 0x3D9490, 0x3D9494.
+// Called by: particles, effects, smoke, fireworks, texture_effects, debris, fire, track_effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

@@ -1,4 +1,7 @@
 // Pictures behind a menu, and how they move.
+// Memory it takes, bytes: "gBack" 184, "gBack tracker" 12.
+// State: 0x3D742C, 0x4137D0, 0x4137C8, 0x4137E0, 0x4137D8, 0x413768, 0x413760, 0x4A7DE4, 0x4A7DD8, 0x4A7DE0.
+// Called by: widgets, credits, widgets_events, drawing_flat.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

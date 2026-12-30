@@ -1,4 +1,13 @@
-// The radar: the town picture turned under the car, and an icon for every place.
+// The radar: the track picture turned under the car, and an icon for everybody in reach.
+// Only in the town of a Career: HomeMaster makes it (0x16EF58) and draws it (0x170B30); races have none. It reads the place and the direction of the
+// car and a list of places (x, y, z, kind; 16 bytes each), writes nothing, and draws two pictures: the map turned under the car, and one icon per
+// place from a sheet of 4 x 2. A place out of reach sits at the edge, in its direction.
+// Limits: 8 kinds of icon; any count of places.
+// Files: radarmap.tex, radaricn.tex.
+// Memory it takes, bytes: "radarmap" 8.
+// State: 0x4DDCA0.
+// Called by: tutorial.
+// Native code around it: hle_hud.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 //
 // It belongs to the Career town, the only part of the game that has one; no race ever calls it. HomeMaster (0x16EF58)

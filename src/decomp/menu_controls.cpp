@@ -1,4 +1,13 @@
 // Settings of the controller.
+// Files: owheel.img, opdrive2.lyt, controller2.lyt, opcontrl.lyt, controller.lyt.
+// Names it looks up (settings, widgets, parts): digital_braking, digital_throttle, force_feedback, nonlinear_steering, steer_dead_spot,
+// steer_dampening, throttle_overshoot, brake_overshoot, Digital, Soft, Hard, testing_prompt, instr, wheel, throttle_mode, brake_mode, rumble,
+// circle_list, player, steer_sens, steer_deadspot, default, units, button8, #c_lyt, #vib, #units, button1_1, button3, button4, button5, button6,
+// button7, button1_2, button2, button9, button10, controller, line1, line2, without, with, controller_layout, airlift, throttle2, braking2,
+// look_left, look_right, steer_left, steer_right, steer2_left, steer2_right, reverse, alt_reverse, help, throttle, dig_throttle, braking,
+// dig_braking, e_brake and 4 more.
+// State: 0x3D7534, 0x3D7544, 0x3D7538, 0x3D7530, 0x4A8168, 0x4A8170, 0x4A8160, 0x4A81AC, 0x3D753C, 0x4A8190.
+// Called by: menu_race, car_viewer, menu_extras.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

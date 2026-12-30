@@ -1,4 +1,7 @@
 // Accidents as the announcer sees them: who hit whom, how hard, what came of it.
+// Limits: 128 accidents remembered; the next is dropped with "Too many accidents!".
+// State: 0x3D22B0, 0x4A15C4, 0x3D7220, 0x3D6124, 0x4A15C0, 0x4A0CEC, 0x3D22C4, 0x3D6048, 0x3D60D0, 0x4A0CCC.
+// Called by: announcer, announcer_events, voices, announcer_facts.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 

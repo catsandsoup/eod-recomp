@@ -1,4 +1,13 @@
 // Old graphics chip: packet lists, draw settings, and the transfer to it.
+// Builds packets for the old graphics chip, so it is not counted as done: it reserves room in the two packet buffers, writes the headers, sends
+// models with their matrices and lights to the vector unit, and starts the transfer. It draws nothing by itself.
+// Limits: two packet buffers of 32,000 bytes each, used in turn; one without room for its end stops the game with "no room".
+// Files: rdtrdmg.sfx.
+// Names it looks up (settings, widgets, parts): PAGE, FLUSHE, FLUSH, FLUSHA, MSCNT, dmaReport.
+// Memory it takes, bytes: "dmaDrawList" 64, "vif-dma-pair" 44, "gif-dma-pair" 44, "dma-buf" 32000.
+// State: 0x3E5998, 0x3E597C, 0x3E5978, 0x4D8B74, 0x4D8C3C, 0x3E599C, 0x3E59A0, 0x4D8C24, 0x4D8BC0, 0x4D8B7C.
+// Called by: chip_video, chip_shapes, view, chip_textures.
+// Native code around it: native_texstate.cpp, native_texture_upload.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 
@@ -243,13 +252,14 @@ DECOMP_PORT(00365288, kDiffNoResult)
 // LodBiasSet
 static void decomp_00365308(void) {
     const Num x0 = arg_f(0);
+    const Num before = f32(0x4D8BB4);  // the callers put it back when they are done
     f32(0x4D8BB4) = x0;
     int32_t v12 = to_int(x0 * 16.0f - 1000.0f) & 0xFFFF;
     int32_t v14 = v12 | (v12 << 0x10);
     i32(0x4D8BB8) = v14;
-    return ret(v14);
+    return ret_f(before, v14);
 }
-DECOMP_PORT_INSIDE(00365308, 0)
+DECOMP_PORT_INSIDE(00365308, kDiffFloatRet)
 
 static void decomp_00365350(void) {
     const int32_t self = arg(0);
