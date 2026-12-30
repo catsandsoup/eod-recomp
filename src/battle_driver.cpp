@@ -542,6 +542,7 @@ void battle_driver_reset(){
     g_pie_ctrl.ride_height_car=0;
 }
 
+bool battle_driver_has_camera_view() { return g_pie_ctrl.camera_view >= 0; }
 bool battle_driver_is_free_cam() {
     poll_pie_live_control();
     return g_pie_ctrl.free_cam || watch_camera::free();
