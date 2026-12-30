@@ -413,16 +413,31 @@ class RacePages final : public ScreenPage {
         s.kicker = eve ? "Event " + std::to_string(board_.eve_event) + " of " + std::to_string(board_.eve_events) + (board_.track.empty() ? "" : ", " + board_.track)
                        : board_.event + (board_.track.empty() || board_.event.empty() ? "" : ", ") + board_.track;
         s.head = !me ? "Results" : me->status == Status::Wrecked && board_.kind == unified_results::Kind::Race ? "Wrecked" : ordinal(me->place);
+        using unified_results::Verdict;
+        if (me && board_.verdict != Verdict::None) s.head = board_.verdict == Verdict::Won ? "You won" : board_.verdict == Verdict::Lost ? "You lost" : "Draw";
+        if (board_.goals >= 0) s.text = "Your team " + std::to_string(board_.goals) + ", other team " + std::to_string(board_.goals_against) + ". ";
         int seats = 0;
-        for (const auto &e : board_.entries) seats += e.local;
-        if (seats > 1) {  // everyone on the couch, in seat order
+        bool together = board_.verdict != Verdict::None;  // everyone on the couch won or lost the same way
+        for (const auto &e : board_.entries) if (e.local) { ++seats; together &= board_.goals >= 0 ? e.team == me->team : e.place == me->place; }
+        if (seats > 1 && !together && board_.verdict != Verdict::Draw) {  // everyone on the couch, in seat order
             std::vector<const Entry *> own;
             for (const auto &e : board_.entries) if (e.local) own.push_back(&e);
             std::sort(own.begin(), own.end(), [](const Entry *a, const Entry *b) { return a->slot < b->slot; });
-            const auto best = std::min_element(own.begin(), own.end(), [](const Entry *a, const Entry *b) { return a->place < b->place; });
-            s.head = menu_->player_name(int(best - own.begin())) + " wins";
-            for (size_t i = 0; i < own.size(); ++i) s.text += (i ? ", " : "") + menu_->player_name(int(i)) + " " + ordinal(own[i]->place);
-            s.text += ".";
+            if (board_.goals >= 0) {  // Soccer with people on both sides; the colours are those of the score above the field
+                const int won = board_.verdict == Verdict::Won ? me->team : 1 - me->team;
+                s.head = won ? "Red team wins" : "Blue team wins";
+                s.text = std::to_string(std::max(board_.goals, board_.goals_against)) + " to " + std::to_string(std::min(board_.goals, board_.goals_against)) + ".";
+                for (int team = 0; team < 2; ++team) {
+                    std::string names;
+                    for (size_t i = 0; i < own.size(); ++i) if (own[i]->team == team) names += (names.empty() ? "" : ", ") + menu_->player_name(int(i));
+                    if (!names.empty()) s.text += (team ? " Red: " : " Blue: ") + names + ".";
+                }
+            } else {
+                const auto best = std::min_element(own.begin(), own.end(), [](const Entry *a, const Entry *b) { return a->place < b->place; });
+                s.head = menu_->player_name(int(best - own.begin())) + " wins";
+                for (size_t i = 0; i < own.size(); ++i) s.text += (i ? ", " : "") + menu_->player_name(int(i)) + " " + ordinal(own[i]->place);
+                s.text += ".";
+            }
         } else if (me) {
             if (me->time_s >= 0) s.text = "Your time was " + clock_text(me->time_s) + ". ";
             if (me->best_lap_s >= 0) s.text += "Your best lap was " + clock_text(me->best_lap_s) + ". ";
