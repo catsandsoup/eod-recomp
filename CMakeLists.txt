@@ -556,6 +556,8 @@ if(BUILD_TESTING)
     target_link_options(observability_test PRIVATE -static -static-libgcc -static-libstdc++)
   endif()
   add_test(NAME observability COMMAND observability_test)
+  add_executable(moved_tables_test tests/moved_tables_test.cpp)
+  add_test(NAME moved_tables COMMAND moved_tables_test ${CMAKE_SOURCE_DIR}/src/decomp)
   set_tests_properties(observability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
   # Phase 2 core engine stability: Classic lock & R7 ini migration, VBlank debt cap, live minimap wrapper
   add_executable(phase2_stability_test tests/phase2_stability_test.cpp runtime/core/config.cpp src/hle_hud.cpp)

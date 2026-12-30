@@ -1683,7 +1683,10 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.f, 0.f});
         constexpr int kSwatches=36;  // every factory colour at once
-        const int total_count=s.palette_page==0?36:int((s.palette_page==1?s.recent_colors:s.favorite_colors).size());
+        // The tab this frame shows. A click on another tab counts from the next frame: its colors and their number belong together.
+        const int palette_page=s.palette_page;
+        const auto palette_colors=palette_page==1?s.recent_colors:s.favorite_colors;
+        const int total_count=palette_page==0?36:int(palette_colors.size());
         const int page_count=std::max(1,(total_count+kSwatches-1)/kSwatches);
         const float footer_at=392.f+(page_count>1?24.f:0.f);
         const float card_w = 376.f * px, card_h = (footer_at + 120.f) * px;
@@ -1765,7 +1768,6 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             bool preview = false;
             uint32_t preview_rgba = ps_region_color(studio);
             const char *preview_name = nullptr;
-            const auto palette_colors = s.palette_page == 1 ? s.recent_colors : s.favorite_colors;
             s.swatch_page = std::clamp(s.swatch_page, 0, page_count-1);
             const int start_idx = s.swatch_page * kSwatches;
             const int show_count = std::min(kSwatches, std::max(0, total_count - start_idx));
@@ -1774,13 +1776,13 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
             const float grid_y = card_a.y + 66.f * px;
             for (int k = 0; k < show_count; ++k) {
                 const int i = start_idx + k;
-                const uint32_t rgba = s.palette_page == 0 ? kPaintColors[i] : palette_colors[i];
+                const uint32_t rgba = palette_page == 0 ? kPaintColors[i] : palette_colors[i];
                 char hex_buf[12];
                 std::snprintf(hex_buf, sizeof(hex_buf), "#%02X%02X%02X",
                               paint_studio::rgba_r(rgba), paint_studio::rgba_g(rgba), paint_studio::rgba_b(rgba));
-                const char *label = s.palette_page == 0 ? kPaintColorNames[i] : hex_buf;
-                const std::string id = (s.palette_page == 0 ? "ps_swatch_" :
-                                        s.palette_page == 1 ? "ps_recent_swatch_" :
+                const char *label = palette_page == 0 ? kPaintColorNames[i] : hex_buf;
+                const std::string id = (palette_page == 0 ? "ps_swatch_" :
+                                        palette_page == 1 ? "ps_recent_swatch_" :
                                         "ps_favorite_swatch_") + std::to_string(i);
                 const ImVec2 sa{grid_x + float(k % 6) * (sw_w + sw_gap),
                                 grid_y + float(k / 6) * (sw_h + sw_gap)};
@@ -1807,7 +1809,7 @@ void draw_paint_studio_ui(int w,int h,float dt,ImDrawList *dl) {
                 paint_ui::kit::DrawShadowedText(fdraw, body_font, 16.f * px,
                                                 {grid_x, grid_y + 54.f * px},
                                                 paint_ui::tokens::col_text_muted(),
-                                                s.palette_page == 1 ? "Pick a color to fill Recent."
+                                                palette_page == 1 ? "Pick a color to fill Recent."
                                                                     : "Add colors in Custom color.", px);
             }
             if (!preview) ps_cancel_preview(studio);
