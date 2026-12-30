@@ -575,7 +575,7 @@ Switch `EOD_ORIGINAL_MENUS=1` (`runtime/core/original_menus.h`; tests only, off 
 |---|---|---|
 | Title, main menu (Action, Career, Load, Options) | Load reads the profile | yes |
 | Options: sound, display, screen, pad, vibration, MPH/KPH | settings | yes |
-| Extras: unlocks, feats, videos, credits | plays a movie | lists yes, movies no |
+| Extras: unlocks, feats, videos, credits | plays a movie | lists yes, movies: see Films |
 | Action: Race, Dare, Save | Save writes the profile | yes |
 | One or more players, car, track, loading | race setup | one player yes |
 | Eve board: Standings, Event, Exit (restart, replay) | next event | yes |
@@ -625,3 +625,24 @@ Movies on the disc: `ATTRACT`, `LOGOS`, 12 full ones (BACKWARD BLINDFLD BOAT BUS
 | Career: Continue Career, Home base | - | opens, 120 fps, original menu and yard right; no Career race run |
 | Shortcut Race, Eagan, online, host and guest on this Mac, good line | 32 | whole race; the same result on both sides; see below |
 | Not yet: chain pairs, pause, quit, results of every mode, Windows, two computers | | |
+
+## Films
+All 29.97 pictures/s, interlaced, 4:3, 720x480 (ATTRACT, LOGOS 640x448). Player 0x367440, feeder 0x368068 and the end of a stalled film: `src/hle_movie.cpp`. Every film writes a log line at its end (pictures, times, reason if skipped).
+Career trigger: `career_run.cpp` CareerDoEve 2DDC08, after an Eve, one film for each rank from old rank - 1 down to the new rank that has one in `vidrank.val`. With `CareerRank=1` (default) the rank is held at 1, so no Career film can come. No Career film has been seen started by its trigger.
+"Whole" = ran from start to end in Extras, 1080p window, VSync off, on a loaded Mac (stutter not judged; over 50 ms: COMPACT 15, BOAT 29 pictures). "Skip" = started and skipped twice.
+
+| File | Rank | Tested |
+|---|---|---|
+| COMPACT | 90 | whole, skip |
+| CHAIN | 80 | skip; FAILED whole: no new picture for 5 s after picture 1906, then skipped by the game. Cause unknown |
+| BOAT | 70 | whole, skip |
+| DERBBA | 60 | skip |
+| DERBST | 50 | skip |
+| FLAG | 40 | skip |
+| CAMPER | 30 | skip |
+| BUS | 20 | skip |
+| SOCCER | 10 | skip |
+| EXTREME | 1 | skip |
+| LOGOS, then one of BACKSIZ BOATSIZ BUSSIZ CAMPSIZ CHAINSIZ COMPSIZ DERBBASZ DERBSTSZ FLAGSIZ SOCCSIZ | start of the game, off with SkipIntros + FastBoot | not tested |
+| ATTRACT | old menus only | not tested |
+| BACKWARD, BLINDFLD | no trigger found | not tested |

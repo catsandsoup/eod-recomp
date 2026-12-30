@@ -11334,6 +11334,7 @@
 00366F68 PacketBufferDelete [I]  # src/decomp/chip_packets.cpp
 00366FC0 PacketBufferInit [I]  # src/decomp/chip_packets.cpp; uses "dma-buf"
 003670C8 MoviePlay [V]  # Plays PSS/IPU full-motion video by name; wrapped for EOD_SKIP_MOVIES -> docs/INDEX.md
+00368068 FilmFeed [V]  # Film player: hands the decoder more of the file; ends a film that has no more data (src/hle_movie.cpp)
 003694D0 TownRun [I]  # src/decomp/town.cpp; uses "TrackUIDo"
 003696A8 TownBegin [I]  # src/decomp/town.cpp
 00369748 TownEnd [I]  # src/decomp/town.cpp
