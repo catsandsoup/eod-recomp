@@ -21,6 +21,7 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "core/memory.h"
+#include "core/original_menus.h"
 #include "funcs.h"
 #include "gs/gs.h"
 #include "hle_showroom.h"
@@ -1081,8 +1082,10 @@ extern "C" void f_002D4698(void) {
 // Because legacy MenuRun's "car_model" widget init is skipped, we trigger model_control's own
 // loader (mc+0x70/0x74 "mid" + f_002AE248 -> f_002AFB18) to load %s.car/low1.mod into mc+0x44
 // and paintkit.res/paint.mod into mc+0x6C without touching mc+0x10 (null widget ptr).
+extern "C" void f_002D5180_orig(void);
 extern "C" void f_002D5180(void) {
     if (!g_ram) return;
+    if (original_menus_for_test()) { f_002D5180_orig(); return; }
 
     sync_studio_game_data_root();
 

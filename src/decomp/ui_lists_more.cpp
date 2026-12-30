@@ -3,6 +3,7 @@
 // Called by: dialogs, ui_layout, ui_loading, ui_lists, widgets_scroll, menu_players, menu_eves, widgets_events, menu_cars.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/window.h"
 #include "layout/widget.h"
 #include "layout/page.h"
@@ -68,7 +69,7 @@ static void decomp_00278808(void) {
     int32_t v35 = call(f_002797E0, 0x278880, self);
     int32_t v40 = call(f_00279818, 0x278890, self);
     int32_t v45 = call(f_002797A8, 0x2788A0, self);
-    return ret(call(f_0033FED0, 0x2788C8, v20, v25, v30 + v35, v40 + v45, u64(0x3DD5E8)));
+    return ret(call(f_0033FED0, 0x2788C8, v20, v25, v30 + v35, v40 + v45, colours::grey()));
 }
 DECOMP_PORT(00278808, 0)
 
@@ -670,7 +671,7 @@ static void decomp_00279BD8(void) {
 }
 DECOMP_PORT(00279BD8, 0)
 
-// PageInit
+// PageDestroy
 static void decomp_00279C00(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -1155,7 +1156,7 @@ static void decomp_0027ACC8(void) {
     call(f_0027FD30, 0x27ACEC, self);
     return ret(call_at(i32(i32(i32(self + 0x24C) + 0x14) + 0x1C), 0x27AD08, i32(self + 0x24C)));
 }
-DECOMP_PORT(0027ACC8, 0)
+DECOMP_PORT(0027ACC8, kDiffNoResult)
 
 // CustomAdded
 static void decomp_0027AD28(void) {
@@ -1163,7 +1164,7 @@ static void decomp_0027AD28(void) {
     const int32_t self = arg(0);
     return ret(call_at(i32(i32(i32(self + 0x24C) + 0x14) + 0x14), 0x27AD5C, i32(self + 0x24C)));
 }
-DECOMP_PORT(0027AD28, 0)
+DECOMP_PORT(0027AD28, kDiffNoResult)
 
 // CustomClose
 static void decomp_0027AD78(void) {

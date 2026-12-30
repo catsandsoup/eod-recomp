@@ -11,6 +11,7 @@
 // Called by: paint_shop, menu_controls, menu_cars, menu_players, menu_movies, menu_extras, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/car_view.h"
 #include "layout/menus.h"
 #include "layout/page.h"
 
@@ -487,7 +488,7 @@ static void decomp_002AB8D0(void) {
 }
 DECOMP_PORT(002AB8D0, 0)
 
-// ChoiceInit4
+// ChoiceDestroy4
 static void decomp_002AB8E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -620,7 +621,7 @@ static void decomp_002AB998(void) {
 }
 DECOMP_PORT(002AB998, 0)
 
-// PageInit7
+// PageDestroy6
 static void decomp_002AB9A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1921,7 +1922,7 @@ static void decomp_002ADB20(void) {
 }
 DECOMP_PORT(002ADB20, 0)
 
-// PageInit8
+// PageDestroy7
 static void decomp_002ADB28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3323,10 +3324,10 @@ DECOMP_PORT(002AFA90, 0)
 static void decomp_002AFA98(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    int32_t v8 = i32(self + 0x44);
+    int32_t v8 = car_view::model(self);
     if (v8 == -1) return tail(frame, f_002B38F8);
     call(f_0034B968, 0x2AFAC4, v8);
-    i32(self + 0x44) = -1;
+    car_view::model(self) = -1;
     call(f_002B38F8, 0x2AFAD0);
     int32_t v16 = i8(self + 0x48);
     if (v16 != 0) {
@@ -3371,31 +3372,31 @@ static void decomp_002AFB18(void) {
     int32_t v289;
     int32_t v318;
     int32_t v339;
-    if (i32(self + 0x28) != 2) {
+    if (car_view::use(self) != 2) {
         call(f_002B0BC0, 0x2AFBF0, self, frame.sp + 0x40, self + 0x68, frame.sp + 0x484);
-        v64 = i32(self + 0x28);
+        v64 = car_view::use(self);
         v67 = 1;
         if (v64 < 2) {
             if (v64 < 0) {
-                i32(self + 0x1AC) = v67;
+                car_view::is_on(self) = v67;
                 goto L2AFC30;
             }
             v68 = call(f_0013D4B0, 0x2AFC10);
             v72 = call(f_002DA480, 0x2AFC18, v68);
             v67 = 1;
             if (i32(frame.sp + 0x484) == v72) {
-                i32(self + 0x1AC) = 0;
+                car_view::is_on(self) = 0;
                 return ret(v67);
             }
         }
-        i32(self + 0x1AC) = v67;
+        car_view::is_on(self) = v67;
 L2AFC30:
-        v77 = i32(self + 0x44);
+        v77 = car_view::model(self);
         if (v77 == -1) {
             v83 = self + 0x48;
         } else {
             call(f_0034B968, 0x2AFC48, v77);
-            i32(self + 0x44) = -1;
+            car_view::model(self) = -1;
             if (i8(self + 0x48) == 0) {
                 v83 = self + 0x48;
             } else {
@@ -3412,14 +3413,14 @@ L2AFC30:
             call(f_003A7068, 0x2AFCD0, frame.sp + 0x140, 0x416680 /* "*%s.car/lod.val" */, frame.sp + 0x40);
         }
         v125 = call(f_00134DD0, 0x2AFCD8, frame.sp + 0x140);
-        if (i32(self + 0x504) == 0) {
-            v139 = i32(self + 0x28);
+        if (car_view::is_painted(self) == 0) {
+            v139 = car_view::use(self);
             if (v139 != 5) {
                 if (v139 != 0) {
                     v158 = call(f_00128AF0, 0x2AFD6C, i32(frame.sp + 0x484));
                     v156 = i32(v158 + 4);
                 } else {
-                    v156 = i32(i32(i32(self + 0x1C)) * 4 + i32(self + 0x24));
+                    v156 = i32(i32(car_view::choice(self)) * 4 + car_view::cars(self));
                 }
                 v132 = frame.sp + 0x30;
                 call(f_00128940, 0x2AFD80, v132, frame.sp + 0x40, v156);
@@ -3491,19 +3492,19 @@ L2AFC30:
             call(f_003A7068, 0x2AFFD0, frame.sp + 0x340, 0x416740 /* "*%s.car/low1.mod" */, frame.sp + 0x40);
             v318 = frame.sp + 0x340;
         }
-        i32(self + 0x44) = call(f_0034CEF0, 0x2AFFDC, v318, 0);
+        car_view::model(self) = call(f_0034CEF0, 0x2AFFDC, v318, 0);
         call(f_0034C1F8, 0x2AFFE4);
-        if (i32(self + 0x504) != 0) {
+        if (car_view::is_painted(self) != 0) {
             call(f_003A7068, 0x2B0000, frame.sp + 0x440, 0x416758 /* "paintkit.res/paint.mod" */);
             i32(self + 0x6C) = call(f_0034CEF0, 0x2B000C, frame.sp + 0x440, 0);
         }
     } else {
-        v15 = i32(self + 0x44);
+        v15 = car_view::model(self);
         if (v15 == -1) {
             v25 = self;
         } else {
             call(f_0034B968, 0x2AFB68, v15);
-            i32(self + 0x44) = -1;
+            car_view::model(self) = -1;
             if (i8(self + 0x48) != 0) {
                 call(f_00132798, 0x2AFB7C, self + 0x48);
                 i8(self + 0x48) = 0;
@@ -3515,9 +3516,9 @@ L2AFC30:
         v40 = call(f_00335278, 0x2AFBB4);
         v44 = call(f_0013D3E0, 0x2AFBBC, v40);
         v48 = call(f_00211230, 0x2AFBC4, v44);
-        i32(self + 0x44) = call(f_0034CEF0, 0x2AFBD0, frame.sp + 0x40, v48);
+        car_view::model(self) = call(f_0034CEF0, 0x2AFBD0, frame.sp + 0x40, v48);
     }
-    v339 = i32(self + 0x44);
+    v339 = car_view::model(self);
     if (v339 != 0) call(f_0034CB98, 0x2B0024, v339, self + 0x1BC);
     call(f_002B0D20, 0x2B002C, self);
     v67 = call(f_002B0FB0, 0x2B0034, self);
@@ -3859,7 +3860,7 @@ static void decomp_002B0060(void) {
         f32(self + 0x154) = (f32(self + 0x128) - f32(self + 0x118)) * r481;
         f32(self + 0x158) = (f32(self + 0x114) - f32(self + 0x11C)) * r481;
     }
-    i32(self + 0x160) = 0;
+    car_view::move_share(self) = 0.0f;
     return ret(v282);
 }
 DECOMP_PORT(002B0060, 0)
@@ -3882,37 +3883,37 @@ static void decomp_002B0BC0(void) {
     int32_t v55;
     v16 = call(f_0013D4B0, 0x2B0BF0);
     if (i32(self + 0x1B4) != v16) return tail(frame, f_00331DF0, 0x4167B8 /* "carmodelview: Mode Carshop no longer supported" */);
-    v32 = i32(self + 0x28);
+    v32 = car_view::use(self);
     v34 = 0;
     if (v32 != 2) {
         if ((uint32_t)(v32 - 3) >= (uint32_t)3) {
             if (v32 != 9) {
-                v41 = i32(self + 0x1C);
+                v41 = car_view::choice(self);
                 v42 = i32(v41);
                 if (v42 < 0) {
                     v55 = i32(v41);
                 } else {
-                    if (v42 < i32(self + 0x20)) {
-                        if (call(f_0012A220, 0x2B0C88, i32(v42 * 4 + i32(self + 0x24)), 0) != 0) goto L2B0C90;
-                        v54 = i32(self + 0x1C);
+                    if (v42 < car_view::car_count(self)) {
+                        if (call(f_0012A220, 0x2B0C88, i32(v42 * 4 + car_view::cars(self)), 0) != 0) goto L2B0C90;
+                        v54 = car_view::choice(self);
                         goto L2B0CA0;
                     }
                     v55 = i32(v41);
                 }
-                call(f_00331E48, 0x2B0CD8, 0x4167E8 /* "CarModelViewer: %d not in (0, %d)!" */, v55, i32(self + 0x20));
+                call(f_00331E48, 0x2B0CD8, 0x4167E8 /* "CarModelViewer: %d not in (0, %d)!" */, v55, car_view::car_count(self));
                 call(f_0012A508, 0x2B0CE0, 0);
                 goto L2B0CE0;
             }
-            v54 = i32(self + 0x1C);
+            v54 = car_view::choice(self);
 L2B0CA0:
-            v36 = i32(i32(v54) * 4 + i32(self + 0x24));
+            v36 = i32(i32(v54) * 4 + car_view::cars(self));
             goto L2B0CB4;
         }
 L2B0C90:
         v34 = call(f_0012A280, 0x2B0C98, 0);
         goto L2B0CE0;
     }
-    v36 = i32(i32(self + 0x1C));
+    v36 = i32(car_view::choice(self));
 L2B0CB4:
     v34 = call(f_0012A460, 0x2B0CBC, v36);
 L2B0CE0:
@@ -3936,35 +3937,35 @@ static void decomp_002B0D20(void) {
         call(f_003A7068, 0x2B0DA0, frame.sp, 0x416828 /* "*%s.car/physics.val" */, frame.sp + 0x100);
     }
     int32_t v44 = call(f_00134DD0, 0x2B0DA8, frame.sp);
-    if (i32(self + 0x28) == 2) {
+    if (car_view::use(self) == 2) {
         v96 = i32(v44);
     } else {
         int32_t v57 = call_at(i32(i32(v44) + 8), 0x2B0DD4, v44, 0x416840 /* "front" */);
         int32_t v67 = call_at(i32(i32(v57) + 0x14), 0x2B0DF0, v57, 0x416848 /* "wheel_class" */);
-        call(f_00221328, 0x2B0DFC, i32(self + 0x70), v67);
+        call(f_00221328, 0x2B0DFC, car_view::front_wheels(self), v67);
         int32_t v80 = call_at(i32(i32(v44) + 8), 0x2B0E10, v44, 0x416858 /* "rear" */);
         int32_t v88 = call_at(i32(i32(v80) + 0x14), 0x2B0E24, v80, 0x416848 /* "wheel_class" */);
-        call(f_00221328, 0x2B0E30, i32(self + 0x74), v88);
+        call(f_00221328, 0x2B0E30, car_view::rear_wheels(self), v88);
         v96 = i32(v44);
     }
     int32_t v106 = call_at(i32(v96 + 8), 0x2B0E60, v44, 0x416860 /* "Chassis" */);
     Num r119 = call_f_at(i32(i32(v106) + 0x24), 0x2B0E80, v106, 0x416868 /* "wheelbase" */);
     int32_t v124 = i32(i32(v106) + 0x24);
-    f32(self + 0x78) = r119 * 0.0254f;
+    car_view::wheelbase(self) = r119 * 0.0254f;
     Num r129 = call_f_at(v124, 0x2B0EA0, v106, 0x416878 /* "ftrack" */);
     int32_t v134 = i32(i32(v106) + 0x24);
-    f32(self + 0x7C) = r129 * 0.0254f;
+    car_view::front_track(self) = r129 * 0.0254f;
     Num r139 = call_f_at(v134, 0x2B0EC0, v106, 0x416880 /* "rtrack" */);
     int32_t v144 = i32(i32(v44) + 8);
-    f32(self + 0x80) = r139 * 0.0254f;
+    car_view::rear_track(self) = r139 * 0.0254f;
     int32_t v146 = call_at(v144, 0x2B0EDC, v44, 0x416858 /* "rear" */);
     Num r159 = call_f_at(i32(i32(v146) + 0x50), 0x2B0EFC, v146, 0x416888 /* "ride" */, Num(0.0f));
     int32_t v164 = i32(i32(v44) + 8);
-    f32(self + 0x88) = r159 * 0.0254f;
+    car_view::rear_ride(self) = r159 * 0.0254f;
     int32_t v166 = call_at(v164, 0x2B0F18, v44, 0x416858 /* "rear" */);
     Num r177 = call_f_at(i32(i32(v166) + 0x24), 0x2B0F30, v166, 0x416890 /* "tire_diameter" */);
     int32_t v184 = call_at(i32(i32(v44) + 8), 0x2B0F48, v44, 0x416858 /* "rear" */);
-    f32(self + 0x84) = r177 * 0.0127f - call_f_at(i32(i32(v184) + 0x50), 0x2B0F60, v184, 0x416888 /* "ride" */, Num(0.0f)) * 0.0254f;
+    car_view::rear_wheel_height(self) = r177 * 0.0127f - call_f_at(i32(i32(v184) + 0x50), 0x2B0F60, v184, 0x416888 /* "ride" */, Num(0.0f)) * 0.0254f;
     return ret(call(f_00134D60, 0x2B0F88, v44));
 }
 DECOMP_PORT(002B0D20, kDiffNoResult)
@@ -3984,7 +3985,7 @@ static void decomp_002B0FB8(void) {
     const Num x0 = arg_f(0);
     Num r24;
     call(f_0018A938, 0x2B0FF0, frame.sp + 0x50);
-    int32_t v20 = i32(self + 0x28);
+    int32_t v20 = car_view::use(self);
     if (v20 != 2) {
         int32_t v26 = i32(b + 0x14);
         u64(frame.sp + 0x30) = u64(b + 0xC);
@@ -4056,7 +4057,7 @@ static void decomp_002B0FB8(void) {
     f32(frame.sp + 0x2C) = r106 + f32(b + 0x2C);
     call(f_0034F760, 0x2B1204);
     call(f_0034E788, 0x2B1218, Num(x0 * 0.3f));
-    call(f_0034BDA8, 0x2B122C, i32(self + 0x44), frame.sp, 0, i32(frame.sp + 0x50));
+    call(f_0034BDA8, 0x2B122C, car_view::model(self), frame.sp, 0, i32(frame.sp + 0x50));
     call(f_002B1270, 0x2B1238, self, frame.sp);
     call(f_0034E7E8, 0x2B1240);
     return ret(call(f_0034F710, 0x2B1248));
@@ -4144,7 +4145,7 @@ static void decomp_002B1270(void) {
     Num r229;
     Num r233;
     v2 = 2;
-    if (i32(self + 0x28) != 2) {
+    if (car_view::use(self) != 2) {
         v26 = 0;
         for (;;) {
             v35 = u64(b + 8);
@@ -4169,19 +4170,19 @@ static void decomp_002B1270(void) {
             r43 = -0.5f;
 L2B1380:
             if (v44 == 0) {
-                r48 = f32(self + 0x80);
+                r48 = car_view::rear_track(self);
             } else {
-                r48 = f32(self + 0x7C);
+                r48 = car_view::front_track(self);
             }
             r49 = r43 * r48;
-            r60 = f32(self + 0x78);
+            r60 = car_view::wheelbase(self);
             f32(frame.sp + 0x24) = f32(frame.sp + 0x24) + f32(frame.sp) * r49;
             f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + f32(frame.sp + 4) * r49;
             r64 = -0.5f;
             f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + f32(frame.sp + 8) * r49;
             if (v44 != 0) r64 = 0.5f;
             r66 = r60 * r64;
-            r73 = f32(self + 0x84);
+            r73 = car_view::rear_wheel_height(self);
             f32(frame.sp + 0x24) = f32(frame.sp + 0x24) + f32(frame.sp + 0x18) * r66 + f32(frame.sp + 0xC) * r73;
             f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + f32(frame.sp + 0x1C) * r66 + f32(frame.sp + 0x10) * r73;
             f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + f32(frame.sp + 0x20) * r66 + f32(frame.sp + 0x14) * r73;
@@ -4305,10 +4306,10 @@ L2B1380:
                 f32(frame.sp + 0x20) = r225 * r184 + r229 * r190 + r233 * r208;
             }
             if (v44 == 0) {
-                call(f_00220740, 0x2B17A0, i32(self + 0x74), frame.sp);
+                call(f_00220740, 0x2B17A0, car_view::rear_wheels(self), frame.sp);
                 ++v26;
             } else {
-                call(f_00220740, 0x2B1790, i32(self + 0x70), frame.sp);
+                call(f_00220740, 0x2B1790, car_view::front_wheels(self), frame.sp);
                 ++v26;
             }
             v2 = v26 < 4;
@@ -4329,7 +4330,7 @@ static void decomp_002B17F8(void) {
     int32_t v29;
     int32_t v21;
     int32_t v25;
-    int32_t v7 = i32(self + 0x50C);
+    int32_t v7 = car_view::driver_parts(self);
     if (v7 != 0) v10 = call(f_002068C0, 0x2B1820, v7, b);
     int32_t v13 = i32(self + 0x510);
     if (v13 == 0) {
@@ -4371,7 +4372,7 @@ static void decomp_002B18A0(void) {
     int32_t v22;
     int32_t v26;
     int32_t v30;
-    int32_t v6 = i32(self + 0x50C);
+    int32_t v6 = car_view::driver_parts(self);
     if (v6 == 0) {
         v10 = i32(self + 0x510);
     } else {
@@ -4468,25 +4469,25 @@ static void decomp_002B1948(void) {
     Num r123;
     Num r124;
     Num r125;
-    v8 = i32(self + 0x28);
-    if (i32(self + 0xA0) == 0 && i32(self + 0x1DC) == 0) {
+    v8 = car_view::use(self);
+    if (car_view::is_held_still(self) == 0 && car_view::is_stopped(self) == 0) {
         v12 = 4;
         if (v8 == 2) goto L2B19BC;
         if (v8 != v12) {
             r17 = call_f(f_0029E6E0, 0x2B1990);
-            v8 = i32(self + 0x28);
-            f32(self + 0x40) = f32(self + 0x3C) * (r17 - f32(self + 0x1D4));
+            v8 = car_view::use(self);
+            car_view::turn(self) = car_view::turn_speed(self) * (r17 - car_view::turn_began(self));
         }
     }
     v12 = 4;
     if (v8 != 2 && v8 != 4) return ret(v12);
 L2B19BC:
-    if (f32(self + 0x160) < 1.0f) {
+    if (car_view::move_share(self) < 1.0f) {
         r31 = call_f(f_002718F8, 0x2B19E4);
-        r33 = f32(self + 0x160) + r31;
-        f32(self + 0x160) = r33;
-        if (1.0f < r33) f32(self + 0x160) = 1.0f;
-        r35 = f32(self + 0x160);
+        r33 = car_view::move_share(self) + r31;
+        car_view::move_share(self) = r33;
+        if (1.0f < r33) car_view::move_share(self) = 1.0f;
+        r35 = car_view::move_share(self);
         r38 = -1.0f;
         if (!(r35 < -1.0f)) {
             r38 = 1.0f;
@@ -4525,7 +4526,7 @@ L2B19BC:
         f32(self + 0xBC) = r86 - r81;
         f32(self + 0xC8) = r80 + r85;
         f32(self + 0xCC) = r84 - r83;
-        r98 = f32(self + 0x160);
+        r98 = car_view::move_share(self);
         r100 = -1.0f;
         if (!(r98 < -1.0f)) {
             r100 = 1.0f;
@@ -4550,7 +4551,7 @@ L2B19BC:
         v141 = i32(frame.sp + 0x18);
         u64(self + 0xD4) = u64(frame.sp + 0x10);
         i32(self + 0xDC) = v141;
-        r142 = f32(self + 0x160);
+        r142 = car_view::move_share(self);
         v144 = self + 0x164;
         if (!(r142 < -1.0f)) {
             r132 = 1.0f;
@@ -4575,7 +4576,7 @@ L2B19BC:
         v186 = i32(frame.sp + 0x18);
         u64(self + 0x17C) = u64(frame.sp + 0x10);
         i32(self + 0x184) = v186;
-        r187 = f32(self + 0x160);
+        r187 = car_view::move_share(self);
         r189 = -1.0f;
         if (!(r187 < -1.0f)) {
             r189 = 1.0f;
@@ -4894,45 +4895,45 @@ static void decomp_002B1E78(void) {
     int32_t v1008;
     Num r1016;
     Num r1018;
-    i32(self + 0x20) = c;
+    car_view::car_count(self) = c;
     i8(self + 0x48) = 0;
     v30 = i32(b);
-    i32(self + 0x504) = (uint32_t)(e - 3) < (uint32_t)2;
-    i32(self + 0x24) = d;
+    car_view::is_painted(self) = (uint32_t)(e - 3) < (uint32_t)2;
+    car_view::cars(self) = d;
     f32(self + 0x30) = 10000.0f;
     i32(self + 0x2C) = v30;
-    f32(self + 0x38) = 1.0f;
-    f32(self + 0x3C) = 0.18f;
-    f32(self + 0x40) = 3.1415927f;
+    car_view::size(self) = 1.0f;
+    car_view::turn_speed(self) = 0.18f;
+    car_view::turn(self) = 3.1415927f;
     i32(self + 0x1B0) = -1;
     f32(self + 0x8C) = 0.12f;
     f32(self + 0x94) = 0.0f;
-    i32(self + 0x1C) = b;
-    i32(self + 0x28) = e;
+    car_view::choice(self) = b;
+    car_view::use(self) = e;
     i32(self + 0x34) = 0;
-    i32(self + 0x44) = -1;
+    car_view::model(self) = -1;
     i32(self + 0x68) = 0;
-    f32(self + 0x84) = 0.0f;
-    f32(self + 0x80) = 0.0f;
-    f32(self + 0x7C) = 0.0f;
-    f32(self + 0x78) = 0.0f;
+    car_view::rear_wheel_height(self) = 0.0f;
+    car_view::rear_track(self) = 0.0f;
+    car_view::front_track(self) = 0.0f;
+    car_view::wheelbase(self) = 0.0f;
     f32(self + 0x90) = 0.0f;
     f32(self + 0x9C) = 0.0f;
     f32(self + 0x98) = 0.0f;
-    i32(self + 0xA0) = 0;
+    car_view::is_held_still(self) = 0;
     if ((uint32_t)(e - 6) >= (uint32_t)4) {
-        i32(self + 0x1DC) = 0;
+        car_view::is_stopped(self) = 0;
     } else {
-        i32(self + 0x1DC) = 1;
+        car_view::is_stopped(self) = 1;
     }
-    f32(self + 0xA4) = -0.38f;
-    f32(self + 0xA8) = -0.39f;
-    f32(self + 0xAC) = 0.83f;
-    r59 = f32(self + 0xA4);
+    car_view::light_x(self) = -0.38f;
+    car_view::light_y(self) = -0.39f;
+    car_view::light_z(self) = 0.83f;
+    r59 = car_view::light_x(self);
     r63 = rsqrt(1.0f, r59 * r59 + -0.39f * -0.39f + 0.83f * 0.83f);
-    f32(self + 0xA4) = r59 * r63;
-    f32(self + 0xA8) = f32(self + 0xA8) * r63;
-    f32(self + 0xAC) = f32(self + 0xAC) * r63;
+    car_view::light_x(self) = r59 * r63;
+    car_view::light_y(self) = car_view::light_y(self) * r63;
+    car_view::light_z(self) = car_view::light_z(self) * r63;
     f32(self + 0xB0) = 1.0f;
     i32(self + 0xB4) = 0;
     i32(self + 0xB8) = 0;
@@ -4942,9 +4943,9 @@ static void decomp_002B1E78(void) {
     i32(self + 0xC8) = 0;
     i32(self + 0xCC) = 0;
     f32(self + 0xD0) = 1.0f;
-    i32(self + 0xD4) = 0;
-    i32(self + 0xDC) = 0;
-    i32(self + 0xD8) = 0;
+    car_view::x(self) = 0.0f;
+    car_view::z(self) = 0.0f;
+    car_view::y(self) = 0.0f;
     if (e != 2) {
         if (e != 4) {
             if (e != 3) {
@@ -4953,7 +4954,7 @@ static void decomp_002B1E78(void) {
                         if (e != 8) {
                             if (e == 0) {
                                 f32(self + 0x8C) = -0.12f;
-                                f32(self + 0x40) = 29.111403f;
+                                car_view::turn(self) = 29.111403f;
                                 f32(self + 0x90) = -0.045f;
                                 i32(self + 0x34) = 0;
                                 goto L2B2FA0;
@@ -4968,14 +4969,14 @@ static void decomp_002B1E78(void) {
                             r778 = 0.02f;
                             r781 = -2.13f;
                             r784 = -0.08f;
-                            f32(self + 0xDC) = -357.75f;
+                            car_view::z(self) = -357.75f;
                         } else {
                             r772 = -0.81f;
                             r775 = -0.34f;
                             r778 = 0.08f;
                             r781 = 3.606f;
                             r784 = 0.055f;
-                            f32(self + 0xDC) = -360.0f;
+                            car_view::z(self) = -360.0f;
                         }
                     } else {
                         r772 = -2.16f;
@@ -4983,32 +4984,32 @@ static void decomp_002B1E78(void) {
                         r778 = 0.12f;
                         r781 = 4.005788f;
                         r784 = 0.075f;
-                        f32(self + 0xDC) = -357.55f;
+                        car_view::z(self) = -357.55f;
                     }
-                    f32(self + 0xD8) = r772;
-                    f32(self + 0xD4) = r775;
+                    car_view::y(self) = r772;
+                    car_view::x(self) = r775;
                     f32(self + 0x8C) = r778;
-                    f32(self + 0x40) = r781;
+                    car_view::turn(self) = r781;
                     f32(self + 0x90) = r784;
                 } else {
                     f32(self + 0x8C) = -0.06f;
-                    f32(self + 0x40) = 3.5416f;
-                    f32(self + 0xD4) = -4.05f;
-                    f32(self + 0xD8) = -2.9f;
-                    f32(self + 0xDC) = -353.15f;
+                    car_view::turn(self) = 3.5416f;
+                    car_view::x(self) = -4.05f;
+                    car_view::y(self) = -2.9f;
+                    car_view::z(self) = -353.15f;
                     i32(self + 0x90) = 0;
                 }
             } else {
                 f32(self + 0x8C) = -0.5418f;
-                f32(self + 0x40) = 26.58258f;
+                car_view::turn(self) = 26.58258f;
             }
         } else {
             i32(self + 0x8C) = 0;
-            r427 = f32(self + 0x40);
+            r427 = car_view::turn(self);
             r428 = f32(self + 0x8C);
-            f32(self + 0xDC) = -360.0f;
-            f32(self + 0xD8) = -1.15f;
-            f32(self + 0xD4) = -0.8f;
+            car_view::z(self) = -360.0f;
+            car_view::y(self) = -1.15f;
+            car_view::x(self) = -0.8f;
             f32(frame.sp + 4) = r427;
             i32(frame.sp) = 0;
             i32(frame.sp + 8) = 0;
@@ -5243,9 +5244,9 @@ static void decomp_002B1E78(void) {
         }
     } else {
         i32(frame.sp) = 0;
-        f32(self + 0xDC) = -358.3f;
-        f32(self + 0xD8) = -0.65f;
-        f32(self + 0xD4) = 1.2f;
+        car_view::z(self) = -358.3f;
+        car_view::y(self) = -0.65f;
+        car_view::x(self) = 1.2f;
         f32(frame.sp + 4) = 4.766f;
         r84 = f32(frame.sp);
         i32(frame.sp + 8) = 0;
@@ -5476,9 +5477,9 @@ static void decomp_002B1E78(void) {
         f32(self + 0xCC) = r330 * r384 + r355 * r388 + r349 * r389;
         f32(self + 0xB8) = r337 * r363 + r358 * r364 + r361 * r365;
         f32(self + 0xC4) = r337 * r374 + r358 * r366 + r361 * r370;
-        f32(self + 0xD4) = f32(self + 0xD4) - 1.45f;
-        f32(self + 0xD8) = f32(self + 0xD8) + 0.35f;
-        f32(self + 0xDC) = f32(self + 0xDC) - 2.949998f;
+        car_view::x(self) = car_view::x(self) - 1.45f;
+        car_view::y(self) = car_view::y(self) + 0.35f;
+        car_view::z(self) = car_view::z(self) - 2.949998f;
     }
 L2B2FA0:
     u64(self + 0x110) = u64(self + 0xB0);
@@ -5558,12 +5559,12 @@ L2B2FA0:
         f32(self + 0x158) = (f32(self + 0x114) - f32(self + 0x11C)) * r948;
     }
     if (e != 2 && e != 4) {
-        f32(self + 0x160) = 1.0f;
+        car_view::move_share(self) = 1.0f;
     } else {
-        i32(self + 0x160) = 0;
+        car_view::move_share(self) = 0.0f;
     }
     v1037 = 0;
-    i32(self + 0x1AC) = 1;
+    car_view::is_on(self) = 1;
     if ((uint32_t)e < (uint32_t)2 || e == 6 || e == 7 || e == 8 || e == 9 || e == 4) v1037 = 1;
     i32(self + 0x508) = v1037;
     v1050 = i32(0x3D754C);
@@ -5577,20 +5578,20 @@ L2B2FA0:
             call(f_00132890, 0x2B34B4, v1072);
         }
     }
-    i32(self + 0x70) = 0;
+    car_view::front_wheels(self) = 0;
     i32(self + 0x6C) = -1;
-    i32(self + 0x74) = 0;
+    car_view::rear_wheels(self) = 0;
     u64(self + 0x1A0) = u64(self + 0xBC);
     i32(self + 0x1A8) = i32(self + 0xC4);
     i32(self + 0x17C) = 0;
-    i32(self + 0x18) = 0;
+    car_view::target(self) = 0;
     f32(self + 0x180) = -0.09f;
     i32(self + 0x184) = 0;
     u64(self + 0x164) = u64(self + 0x17C);
     i32(self + 0x16C) = i32(self + 0x184);
     u64(self + 0x188) = u64(self + 0x1A0);
     i32(self + 0x190) = i32(self + 0x1A8);
-    if (i32(self + 0x18) == 0) {
+    if (car_view::target(self) == 0) {
         u64(self + 0x194) = u64(self + 0x11C);
         i32(self + 0x19C) = i32(self + 0x124);
         r1095 = -0.1f;
@@ -5610,8 +5611,8 @@ L2B2FA0:
     }
     call(f_003A5FD0, 0x2B35E8, self + 0x1BC, 0, 0x18);
     v1122 = call(f_003A5FD0, 0x2B35F8, self + 0x50C, 0, 0x18);
-    i32(self + 0x1D8) = 0;
-    i32(self + 0x1D4) = 0;
+    car_view::turn_stopped(self) = 0.0f;
+    car_view::turn_began(self) = 0.0f;
     return ret(v1122);
 }
 DECOMP_PORT(002B1E78, kDiffNoResult)
@@ -5643,29 +5644,29 @@ static void decomp_002B36B0(void) {
     int32_t v2 = 0x410000;
     int32_t v8 = 0x416500;
     int32_t i = 0;
-    if (i32(self + 0x20) > 0) {
-        int32_t v18 = i32(self + 0x24);
+    if (car_view::car_count(self) > 0) {
+        int32_t v18 = car_view::cars(self);
         for (;;) {
             int32_t v22 = call(f_0012A460, 0x2B3708, i32(i * 4 + v18));
             if (call(f_003A72D8, 0x2B3718, v22 + 8, v8) == 0) {
-                v42 = i32(self + 0x20);
+                v42 = car_view::car_count(self);
             } else {
                 v8 = v22 + 8;
                 call(f_003A7068, 0x2B3734, frame.sp, 0x416648 /* "%s.car" */, v8);
                 call_at(b, 0x2B373C, frame.sp);
-                v42 = i32(self + 0x20);
+                v42 = car_view::car_count(self);
             }
             ++i;
             v2 = i < v42;
             if (v2 == 0) break;
-            v18 = i32(self + 0x24);
+            v18 = car_view::cars(self);
         }
     }
     return ret(v2);
 }
 DECOMP_PORT(002B36B0, kDiffNoResult)
 
-// CarViewSpinTime
+// CarViewSpinGo
 static void decomp_002B3778(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -5674,13 +5675,13 @@ static void decomp_002B3778(void) {
     call(f_0029E6E0, 0x2B3790);
     v7 = result();
     r9 = result_f();
-    Num r14 = f32(self + 0x1D4) + (r9 - f32(self + 0x1D8));
-    f32(self + 0x1D4) = r14;
+    Num r14 = car_view::turn_began(self) + (r9 - car_view::turn_stopped(self));
+    car_view::turn_began(self) = r14;
     if (r14 < 0.0f) {
         v7 = call(f_00331E48, 0x2B37C0, 0x416770 /* "CarModelViewer: spinning stopped for negative time?  Was tim" */);
-        f32(self + 0x1D4) = 0.0f;
+        car_view::turn_began(self) = 0.0f;
     }
-    i32(self + 0x1DC) = 0;
+    car_view::is_stopped(self) = 0;
     return ret(v7);
 }
 DECOMP_PORT(002B3778, 0)
@@ -5690,8 +5691,8 @@ static void decomp_002B37E0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     Num r8 = call_f(f_0029E6E0, 0x2B37F4);
-    f32(self + 0x1D8) = r8;
-    i32(self + 0x1DC) = 1;
+    car_view::turn_stopped(self) = r8;
+    car_view::is_stopped(self) = 1;
     return ret_f(r8, 1);
 }
 DECOMP_PORT(002B37E0, kDiffFloatRet)
@@ -5704,7 +5705,7 @@ static void decomp_002B3810(void) {
     i32(self + 0x16C) = i32(self + 0x184);
     u64(self + 0x188) = u64(self + 0x1A0);
     i32(self + 0x190) = i32(self + 0x1A8);
-    if (i32(self + 0x18) == 0) {
+    if (car_view::target(self) == 0) {
         u64(self + 0x194) = u64(self + 0x11C);
         i32(self + 0x19C) = i32(self + 0x124);
         r11 = -0.1f;
@@ -5724,7 +5725,7 @@ DECOMP_PORT(002B3810, kDiffFloatRet)
 // CarViewTurnOn
 static void decomp_002B38A8(void) {
     const int32_t self = arg(0);
-    i32(self + 0x1AC) = 1;
+    car_view::is_on(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(002B38A8, 0)
@@ -5733,7 +5734,7 @@ DECOMP_PORT(002B38A8, 0)
 static void decomp_002B38B8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x1AC) = 0;
+    car_view::is_on(self) = 0;
     return;
 }
 DECOMP_PORT(002B38B8, 0)
@@ -5742,7 +5743,7 @@ DECOMP_PORT(002B38B8, 0)
 static void decomp_002B38C0(void) {
     const int32_t self = arg(0);
     int32_t v9 = 0;
-    if (abs(f32(self + 0x160) - 1.0f) <= 1.1920929e-07f) v9 = 1;
+    if (abs(car_view::move_share(self) - 1.0f) <= 1.1920929e-07f) v9 = 1;
     return ret(v9);
 }
 DECOMP_PORT(002B38C0, 0)
@@ -5759,11 +5760,11 @@ static void decomp_002B3900(void) {
     Frame frame(0x30);
     int32_t v13 = result();
     const int32_t self = arg(0);
-    int32_t v8 = i32(self + 0x44);
+    int32_t v8 = car_view::model(self);
     if (v8 != -1) {
         call(f_0034B968, 0x2B392C, v8);
         v13 = i8(self + 0x48);
-        i32(self + 0x44) = -1;
+        car_view::model(self) = -1;
         if (v13 != 0) {
             v13 = call(f_00132798, 0x2B3940, self + 0x48);
             i8(self + 0x48) = 0;
@@ -5796,7 +5797,7 @@ DECOMP_PORT(002B3958, 0)
 static void decomp_002B39C8(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
-    return ret(call_at(i32(i32(self + 0x14) + 0x1C), 0x2B39E0, self));
+    return ret(call_at(i32(car_view::methods(self) + 0x1C), 0x2B39E0, self));
 }
 DECOMP_PORT(002B39C8, 0)
 
@@ -5874,7 +5875,7 @@ static void decomp_002B3B90(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     // reads register 2 on entry: v2
-    i32(self + 0x18) = b;
+    car_view::target(self) = b;
     return;
 }
 DECOMP_PORT(002B3B90, 0)
@@ -5883,7 +5884,7 @@ DECOMP_PORT(002B3B90, 0)
 static void decomp_002B3B98(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v3
-    f32(self + 0x38) = 1.0f;
+    car_view::size(self) = 1.0f;
     return ret_f(1.0f);
 }
 DECOMP_PORT(002B3B98, kDiffFloatRet)
@@ -5990,7 +5991,7 @@ static void decomp_002B3C18(void) {
 }
 DECOMP_PORT(002B3C18, 0)
 
-// PageInit9
+// PageDestroy8
 static void decomp_002B3C20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

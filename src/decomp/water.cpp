@@ -9,6 +9,7 @@
 // Native code around it: native_world.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/water.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012F3C8(void), f_0012FBC0(void), f_0012FBE0(void), f_0012FCF0(void);
@@ -28,14 +29,14 @@ using namespace decomp_lang;
 // WaterCellNew
 static void decomp_0031C3D0(void) {
     Frame frame(0x40);
-    if (i32(0x3DC13C) == 0) {
+    if (water::cells_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x31C408, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-        i32(0x3DC138) = call(f_0012FCF0, 0x31C41C, v13, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+        water::cell_pool() = call(f_0012FCF0, 0x31C41C, v13, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
     }
-    int32_t v24 = call(f_0012FBE0, 0x31C430, i32(0x3DC138));
-    int32_t v28 = i32(0x3DC13C);
-    if (v24 != 0) i32(0x3DC13C) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3DC138), v24);
+    int32_t v24 = call(f_0012FBE0, 0x31C430, water::cell_pool());
+    int32_t v28 = water::cells_in_use();
+    if (v24 != 0) water::cells_in_use() = v28 + 1;
+    return tail(frame, f_0012FBC0, water::cell_pool(), v24);
 }
 DECOMP_PORT(0031C3D0, 0)
 
@@ -155,16 +156,16 @@ static void decomp_0031C6F0(void) {
     int32_t v35 = call(f_00325A50, 0x31C77C, i32(self + 0x1B4), self);
     i32(self + 0x1B4) = 0;
     if ((b & 1) != 0) {
-        call(f_0012FBC0, 0x31C794, i32(0x3DC138), self);
-        v35 = i32(0x3DC13C) - 1;
-        i32(0x3DC13C) = v35;
+        call(f_0012FBC0, 0x31C794, water::cell_pool(), self);
+        v35 = water::cells_in_use() - 1;
+        water::cells_in_use() = v35;
         if (v35 == 0) {
-            int32_t v46 = i32(0x3DC138);
+            int32_t v46 = water::cell_pool();
             if (v46 == 0) {
-                i32(0x3DC138) = 0;
+                water::cell_pool() = 0;
             } else {
                 v35 = call_at(i32(i32(v46 + 0x20) + 8), 0x31C7C4, v46, 3);
-                i32(0x3DC138) = 0;
+                water::cell_pool() = 0;
             }
         }
     }
@@ -832,15 +833,15 @@ static void decomp_0031D810(void) {
         } else {
             int32_t v25 = v23 + 1;
             if (v25 < 4) {
-                int32_t v33 = i32(0x3DC13C);
+                int32_t v33 = water::cells_in_use();
                 if (f32(v20) < f32(v25 * 4 + 0x423788)) {
                     if (v33 == 0) {
                         int32_t v36 = call(f_0012E870, 0x31D8B0, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-                        i32(0x3DC138) = call(f_0012FCF0, 0x31D8C4, v36, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+                        water::cell_pool() = call(f_0012FCF0, 0x31D8C4, v36, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
                     }
-                    int32_t v47 = call(f_0012FBE0, 0x31D8D0, i32(0x3DC138));
-                    int32_t v51 = i32(0x3DC13C);
-                    if (v47 != 0) i32(0x3DC13C) = v51 + 1;
+                    int32_t v47 = call(f_0012FBE0, 0x31D8D0, water::cell_pool());
+                    int32_t v51 = water::cells_in_use();
+                    if (v47 != 0) water::cells_in_use() = v51 + 1;
                     i32(v22) = call(f_0031C5A8, 0x31D8F0, v47, self, v12);
                     v23 = i32(self + 0x19C);
                 }
@@ -851,15 +852,15 @@ static void decomp_0031D810(void) {
         if (v58 == 0) {
             int32_t v60 = v23 + 1;
             if (v60 < 4) {
-                int32_t v68 = i32(0x3DC13C);
+                int32_t v68 = water::cells_in_use();
                 if (f32(v20 + 4) < f32(v60 * 4 + 0x423788)) {
                     if (v68 == 0) {
                         int32_t v71 = call(f_0012E870, 0x31D940, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-                        i32(0x3DC138) = call(f_0012FCF0, 0x31D954, v71, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+                        water::cell_pool() = call(f_0012FCF0, 0x31D954, v71, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
                     }
-                    int32_t v82 = call(f_0012FBE0, 0x31D960, i32(0x3DC138));
-                    int32_t v86 = i32(0x3DC13C);
-                    if (v82 != 0) i32(0x3DC13C) = v86 + 1;
+                    int32_t v82 = call(f_0012FBE0, 0x31D960, water::cell_pool());
+                    int32_t v86 = water::cells_in_use();
+                    if (v82 != 0) water::cells_in_use() = v86 + 1;
                     i32(v22 + 4) = call(f_0031C5A8, 0x31D980, v82, self, v59);
                     v23 = i32(self + 0x19C);
                 }
@@ -1025,13 +1026,13 @@ L31DC80:
 L31DC84:
     v38 = self + v25 + 0x10C;
     if (i32(v38) == 0) {
-        if (i32(0x3DC13C) == 0) {
+        if (water::cells_in_use() == 0) {
             v48 = call(f_0012E870, 0x31DCBC, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-            i32(0x3DC138) = call(f_0012FCF0, 0x31DCD0, v48, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+            water::cell_pool() = call(f_0012FCF0, 0x31DCD0, v48, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
         }
-        v59 = call(f_0012FBE0, 0x31DCDC, i32(0x3DC138));
-        v63 = i32(0x3DC13C);
-        if (v59 != 0) i32(0x3DC13C) = v63 + 1;
+        v59 = call(f_0012FBE0, 0x31DCDC, water::cell_pool());
+        v63 = water::cells_in_use();
+        if (v59 != 0) water::cells_in_use() = v63 + 1;
         v25 = call(f_0031C5A8, 0x31DCFC, v59, self, v16);
         i32(v38) = v25;
     }
@@ -4438,13 +4439,13 @@ static void decomp_00325110(void) {
         Num r134 = x0 + x0;
         int32_t v135 = r134 < x1;
         if (!v135) {
-            if (i32(0x3DC13C) == 0) {
+            if (water::cells_in_use() == 0) {
                 int32_t v234 = call(f_0012E870, 0x32561C, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-                i32(0x3DC138) = call(f_0012FCF0, 0x325630, v234, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+                water::cell_pool() = call(f_0012FCF0, 0x325630, v234, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
             }
-            int32_t v245 = call(f_0012FBE0, 0x32563C, i32(0x3DC138));
-            int32_t v249 = i32(0x3DC13C);
-            if (v245 != 0) i32(0x3DC13C) = v249 + 1;
+            int32_t v245 = call(f_0012FBE0, 0x32563C, water::cell_pool());
+            int32_t v249 = water::cells_in_use();
+            if (v245 != 0) water::cells_in_use() = v249 + 1;
             call(f_0031C460, 0x325664, v245, self, b, x0, x1);
         } else {
             int32_t k = 0;
@@ -4485,13 +4486,13 @@ static void decomp_00325110(void) {
             f32(frame.sp + 0x2C) = r169 + r160 * x1 + r160 * r167;
             if (v155 > 0) {
                 for (;;) {
-                    if (i32(0x3DC13C) == 0) {
+                    if (water::cells_in_use() == 0) {
                         int32_t v183 = call(f_0012E870, 0x325544, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-                        i32(0x3DC138) = call(f_0012FCF0, 0x325558, v183, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+                        water::cell_pool() = call(f_0012FCF0, 0x325558, v183, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
                     }
-                    int32_t v194 = call(f_0012FBE0, 0x325564, i32(0x3DC138));
-                    int32_t v198 = i32(0x3DC13C);
-                    if (v194 != 0) i32(0x3DC13C) = v198 + 1;
+                    int32_t v194 = call(f_0012FBE0, 0x325564, water::cell_pool());
+                    int32_t v198 = water::cells_in_use();
+                    if (v194 != 0) water::cells_in_use() = v198 + 1;
                     int32_t v204 = call(f_0031C460, 0x32558C, v194, self, frame.sp, x0, r164);
                     if (v151 != 0) call(f_0031D078, 0x3255A4, v204, v151, 1);
                     Num r214 = r167 + r167;
@@ -4548,13 +4549,13 @@ static void decomp_00325110(void) {
         if (v61 > 0) {
             Num r81 = r68 + r68;
             for (;;) {
-                if (i32(0x3DC13C) == 0) {
+                if (water::cells_in_use() == 0) {
                     int32_t v89 = call(f_0012E870, 0x32533C, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-                    i32(0x3DC138) = call(f_0012FCF0, 0x325350, v89, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+                    water::cell_pool() = call(f_0012FCF0, 0x325350, v89, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
                 }
-                int32_t v100 = call(f_0012FBE0, 0x32535C, i32(0x3DC138));
-                int32_t v104 = i32(0x3DC13C);
-                if (v100 != 0) i32(0x3DC13C) = v104 + 1;
+                int32_t v100 = call(f_0012FBE0, 0x32535C, water::cell_pool());
+                int32_t v104 = water::cells_in_use();
+                if (v100 != 0) water::cells_in_use() = v104 + 1;
                 int32_t v110 = call(f_0031C460, 0x325384, v100, self, frame.sp, r68, x1);
                 if (v57 != 0) call(f_0031D078, 0x32539C, v110, v57, 2);
                 ++j;
@@ -4918,7 +4919,7 @@ static void decomp_00326188(void) {
     const int32_t c = arg(2);
     int32_t v18 = call(f_0013D460, 0x3261B8) < 2;
     if (v18 != 0) {
-        if (i32(0x3DC134) != 0) call(f_00331DF0, 0x3261D8, 0x423708 /* "water: only one body of water is allowed per track" */);
+        if (water::surface() != 0) call(f_00331DF0, 0x3261D8, 0x423708 /* "water: only one body of water is allowed per track" */);
         int32_t v27 = i32(self + 8);
         u64(frame.sp + 0x24) = u64(self);
         i32(frame.sp + 0x2C) = v27;
@@ -4956,7 +4957,7 @@ static void decomp_00326188(void) {
         f32(frame.sp + 0x18) = r45 * r54;
         int32_t v72 = call(f_0012E870, 0x3262FC, 0x58, 0x423740 /* "water root" */);
         v18 = call(f_00325110, 0x326310, v72, frame.sp, Num(sqrt(r56 * r56 + r58 * r58 + r53 * r53)), Num(sqrt(r60 * r60 + r64 * r64 + r55 * r55)));
-        i32(0x3DC134) = v18;
+        water::surface() = v18;
     }
     return ret(v18);
 }
@@ -4978,7 +4979,7 @@ static void decomp_00326380(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v5 = i32(0x3DC134);
+    int32_t v5 = water::surface();
     if (v5 != 0) {
         int32_t v10 = 0;
         if (abs(f32(v5 + 0x24) - f32(self)) <= 1.1920929e-07f && abs(f32(v5 + 0x28) - f32(self + 4)) <= 1.1920929e-07f) {
@@ -4986,10 +4987,10 @@ static void decomp_00326380(void) {
             if (abs(f32(v5 + 0x2C) - f32(self + 8)) <= 1.1920929e-07f) v32 = 1;
             v10 = v32;
         }
-        v5 = i32(0x3DC134);
+        v5 = water::surface();
         if (v10 == 0) {
             call(f_00331DF0, 0x326440, 0x423750 /* "water: someone tried to enable an invalid water source" */, v10);
-            v5 = i32(0x3DC134);
+            v5 = water::surface();
         }
         i32(v5 + 0x38) = b;
     }
@@ -5008,10 +5009,10 @@ DECOMP_PORT(00326460, 0)
 static void decomp_00326468(void) {
     Frame frame(0x20);
     int32_t v8 = result();
-    int32_t v5 = i32(0x3DC134);
+    int32_t v5 = water::surface();
     if (v5 != 0) {
         v8 = call(f_003256A0, 0x32648C, v5, 3);
-        i32(0x3DC134) = 0;
+        water::surface() = 0;
     }
     return ret(v8);
 }
@@ -5026,7 +5027,7 @@ DECOMP_PORT(003264A0, kDiffNoResult)
 
 // WaterForgetSource
 static void decomp_003264A8(void) {
-    i32(0x3DC134) = 0;
+    water::surface() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(003264A8, kDiffNoResult)
@@ -5650,10 +5651,10 @@ DECOMP_PORT(003272B0, 0)
 static void decomp_00327450(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
-    int32_t v6 = i32(0x3DC138);
-    i32(0x3DC13C) = 0;
+    int32_t v6 = water::cell_pool();
+    water::cells_in_use() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x327480, v6, 3);
-    i32(0x3DC138) = 0;
+    water::cell_pool() = 0;
     return ret(v2);
 }
 DECOMP_PORT(00327450, 0)
@@ -5662,16 +5663,16 @@ DECOMP_PORT(00327450, 0)
 static void decomp_00327498(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x3274B4, i32(0x3DC138), self);
-    int32_t v13 = i32(0x3DC13C) - 1;
-    i32(0x3DC13C) = v13;
+    call(f_0012FBC0, 0x3274B4, water::cell_pool(), self);
+    int32_t v13 = water::cells_in_use() - 1;
+    water::cells_in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3DC138);
+        int32_t v14 = water::cell_pool();
         if (v14 == 0) {
-            i32(0x3DC138) = 0;
+            water::cell_pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x3274E4, v14, 3);
-            i32(0x3DC138) = 0;
+            water::cell_pool() = 0;
         }
     }
     return ret(v13);
@@ -5681,13 +5682,13 @@ DECOMP_PORT(00327498, 0)
 // WaterCellNew2
 static void decomp_003274F8(void) {
     Frame frame(0x40);
-    if (i32(0x3DC13C) == 0) {
+    if (water::cells_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x327530, 0x24, 0x4231B0 /* "WaterCell::pool" */);
-        i32(0x3DC138) = call(f_0012FCF0, 0x327544, v13, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
+        water::cell_pool() = call(f_0012FCF0, 0x327544, v13, 0x4231B0 /* "WaterCell::pool" */, 0x20, 0x1BC);
     }
-    int32_t v24 = call(f_0012FBE0, 0x327558, i32(0x3DC138));
-    int32_t v28 = i32(0x3DC13C);
-    if (v24 != 0) i32(0x3DC13C) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x327558, water::cell_pool());
+    int32_t v28 = water::cells_in_use();
+    if (v24 != 0) water::cells_in_use() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(003274F8, 0)

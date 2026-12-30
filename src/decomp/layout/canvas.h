@@ -36,3 +36,22 @@ inline I32 origin_x(int32_t self) { return i32(self + 8); }        // the point 
 inline I32 origin_y(int32_t self) { return i32(self + 0xC); }
 inline I32 frame_count(int32_t self) { return i32(self + 0x10); }
 }  // namespace decomp_lang::stamp
+
+namespace decomp_lang::colours {
+inline U64 black() { return u64(0x3DD5B0); }
+inline U64 dark_red() { return u64(0x3DD5B8); }
+inline U64 dark_green() { return u64(0x3DD5C0); }
+inline U64 dark_yellow() { return u64(0x3DD5C8); }
+inline U64 dark_blue() { return u64(0x3DD5D0); }
+inline U64 dark_magenta() { return u64(0x3DD5D8); }
+inline U64 dark_cyan() { return u64(0x3DD5E0); }
+inline U64 grey() { return u64(0x3DD5E8); }
+inline U64 dark_grey() { return u64(0x3DD5F0); }
+inline U64 red() { return u64(0x3DD5F8); }
+inline U64 green() { return u64(0x3DD600); }
+inline U64 yellow() { return u64(0x3DD608); }
+inline U64 blue() { return u64(0x3DD610); }
+inline U64 magenta() { return u64(0x3DD618); }
+inline U64 cyan() { return u64(0x3DD620); }
+inline U64 white() { return u64(0x3DD628); }
+}  // namespace decomp_lang::colours

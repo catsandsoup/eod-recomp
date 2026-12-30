@@ -1724,7 +1724,7 @@ static void decomp_002CC160(void) {
 }
 DECOMP_PORT(002CC160, 0)
 
-// CarPicturePageInit2
+// CarPicturePageDestroy3
 static void decomp_002CC228(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1808,7 +1808,7 @@ static void decomp_002CC2D8(void) {
 }
 DECOMP_PORT(002CC2D8, 0)
 
-// FaderInit5
+// FaderDestroy6
 static void decomp_002CC4A0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1947,7 +1947,7 @@ static void decomp_002CC548(void) {
 }
 DECOMP_PORT(002CC548, 0)
 
-// PageInit21
+// PageDestroy20
 static void decomp_002CC550(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -452,7 +452,7 @@ static void decomp_002C15D0(void) {
 }
 DECOMP_PORT(002C15D0, 0)
 
-// FaderInit3
+// FaderDestroy4
 static void decomp_002C1798(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -591,7 +591,7 @@ static void decomp_002C1840(void) {
 }
 DECOMP_PORT(002C1840, 0)
 
-// PageInit16
+// PageDestroy15
 static void decomp_002C1848(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

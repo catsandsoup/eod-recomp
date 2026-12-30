@@ -7,6 +7,7 @@
 // Called by: widgets_events, ui_layout, widgets_scroll, widgets_more, ui_loading, ui_windows, ui_lists_more, dialogs.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/draw_state.h"
 #include "layout/window.h"
 #include "layout/widget.h"
@@ -1707,7 +1708,7 @@ static void decomp_002825A8(void) {
         int32_t v21 = widget::left(self);
         int32_t v25 = widget::top(self);
         int32_t v26 = call_at(i32(widget::kind(self) + 0x74), 0x282604, self, v19);
-        call(f_0033FED0, 0x282620, v21, v25, v21 + v26, widget::bottom(self), u64(0x3DD5B0));
+        call(f_0033FED0, 0x282620, v21, v25, v21 + v26, widget::bottom(self), colours::black());
         v16 = self;
     }
     v19 = b;
@@ -2075,7 +2076,7 @@ static void decomp_00283028(void) {
             int32_t v41 = widget::top(self);
             int32_t v43 = widget::left(self);
             int32_t v48 = call_at(i32(v37 + 0x74), 0x2830C0, self, v37);
-            call(f_0033FED0, 0x2830F0, v43 + 2, v41 + v40 + 2, v43 + v48 - 2, widget::top(self) + v34 * list_box::line_height(self) + 2, u64(0x3DD5E8));
+            call(f_0033FED0, 0x2830F0, v43 + 2, v41 + v40 + 2, v43 + v48 - 2, widget::top(self) + v34 * list_box::line_height(self) + 2, colours::grey());
             v67 = list_box::line_height(self);
         }
         int32_t v69 = widget::left(self);
@@ -2232,11 +2233,11 @@ static void decomp_00283450(void) {
     int32_t v63 = widget::left(self);
     int32_t v66 = widget::top(self);
     int32_t v67 = call_at(i32(widget::kind(self) + 0x74), 0x283530, self);
-    call(f_0033FED0, 0x28354C, v63, v66, v63 + v67, widget::bottom(self), u64(0x3DD5E8));
+    call(f_0033FED0, 0x28354C, v63, v66, v63 + v67, widget::bottom(self), colours::grey());
     int32_t v83 = call(f_00273A88, 0x283560, list_box::lines(self), i32(list_box::chosen(self)), 0);
     if (v83 == 0) v83 = 0x411320;
     call(f_003A7068, 0x283584, frame.sp, 0x411470, i32(self + 0x260), v83);
-    return ret(call(f_00348130, 0x2835A4, widget::left(self) + 1, widget::top(self) + 1, frame.sp, u64(0x3DD5B0)));
+    return ret(call(f_00348130, 0x2835A4, widget::left(self) + 1, widget::top(self) + 1, frame.sp, colours::black()));
 }
 DECOMP_PORT(00283450, 0)
 
@@ -2284,7 +2285,7 @@ static void decomp_00283620(void) {
         call(f_00293E08, 0x283720, i32(self + 0xA60), i32(self + 0xA5C), i32(self + 0x258), frame.sp, frame.sp + 4);
         int32_t v90 = i32(self + 4) + i32(frame.sp + 4);
         int32_t v93 = i32(self) + i32(frame.sp);
-        call(f_00345E40, 0x283750, v93, v90 + 2, v93, v90 + 0xC, u64(0x3DD620));
+        call(f_00345E40, 0x283750, v93, v90 + 2, v93, v90 + 0xC, colours::cyan());
     }
     return ret(call(f_00348CA8, 0x283758, b));
 }

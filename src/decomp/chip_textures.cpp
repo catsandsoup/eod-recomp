@@ -8,6 +8,7 @@
 // Native code around it: native_material_state.cpp, native_texture_upload.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/texture.h"
 
 extern "C" {
 void f_00112E30(void), f_00119290(void), f_0012E870(void), f_0012FBC0(void), f_0012FBE0(void), f_0012FCF0(void), f_00331DF0(void);
@@ -22,14 +23,14 @@ using namespace decomp_lang;
 // TextureRecordNew
 static void decomp_0035EAE0(void) {
     Frame frame(0x40);
-    if (i32(0x3E5838) == 0) {
+    if (texture_pool::in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x35EB18, 0x24, 0x429C70 /* "drTexture::pool" */);
-        i32(0x3E5834) = call(f_0012FCF0, 0x35EB2C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
+        texture_pool::pool() = call(f_0012FCF0, 0x35EB2C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
     }
-    int32_t v24 = call(f_0012FBE0, 0x35EB40, i32(0x3E5834));
-    int32_t v28 = i32(0x3E5838);
-    if (v24 != 0) i32(0x3E5838) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3E5834), v24);
+    int32_t v24 = call(f_0012FBE0, 0x35EB40, texture_pool::pool());
+    int32_t v28 = texture_pool::in_use();
+    if (v24 != 0) texture_pool::in_use() = v28 + 1;
+    return tail(frame, f_0012FBC0, texture_pool::pool(), v24);
 }
 DECOMP_PORT(0035EAE0, 0)
 
@@ -1036,13 +1037,13 @@ static void decomp_00360408(void) {
     const int32_t b = arg(1);
     int32_t v10 = i32(self + 0x20);
     if (v10 == 0) {
-        if (i32(0x3E5838) == 0) {
+        if (texture_pool::in_use() == 0) {
             int32_t v20 = call(f_0012E870, 0x360458, 0x24, 0x429C70 /* "drTexture::pool" */);
-            i32(0x3E5834) = call(f_0012FCF0, 0x36046C, v20, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
+            texture_pool::pool() = call(f_0012FCF0, 0x36046C, v20, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
         }
-        int32_t v31 = call(f_0012FBE0, 0x360478, i32(0x3E5834));
-        int32_t v35 = i32(0x3E5838);
-        if (v31 != 0) i32(0x3E5838) = v35 + 1;
+        int32_t v31 = call(f_0012FBE0, 0x360478, texture_pool::pool());
+        int32_t v35 = texture_pool::in_use();
+        if (v31 != 0) texture_pool::in_use() = v35 + 1;
         v10 = v31;
         call(f_003A5FD0, 0x3604A0, v31, 0, 0xD00);
         call(f_00360870, 0x3604B0, 0x4D8490, v31);
@@ -1183,16 +1184,16 @@ static void decomp_00360880(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     call(f_00360DD0, 0x3608A4, 0x4D8490, self);
-    call(f_0012FBC0, 0x3608B4, i32(0x3E5834), self);
-    int32_t v21 = i32(0x3E5838) - 1;
-    i32(0x3E5838) = v21;
+    call(f_0012FBC0, 0x3608B4, texture_pool::pool(), self);
+    int32_t v21 = texture_pool::in_use() - 1;
+    texture_pool::in_use() = v21;
     if (v21 == 0) {
-        int32_t v22 = i32(0x3E5834);
+        int32_t v22 = texture_pool::pool();
         if (v22 == 0) {
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         } else {
             v21 = call_at(i32(i32(v22 + 0x20) + 8), 0x3608E4, v22, 3);
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         }
     }
     return ret(v21);
@@ -1202,13 +1203,13 @@ DECOMP_PORT(00360880, kDiffNoResult)
 // TextureRecordMake
 static void decomp_00360900(void) {
     Frame frame(0x40);
-    if (i32(0x3E5838) == 0) {
+    if (texture_pool::in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x360938, 0x24, 0x429C70 /* "drTexture::pool" */);
-        i32(0x3E5834) = call(f_0012FCF0, 0x36094C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
+        texture_pool::pool() = call(f_0012FCF0, 0x36094C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
     }
-    int32_t v24 = call(f_0012FBE0, 0x360960, i32(0x3E5834));
-    int32_t v28 = i32(0x3E5838);
-    if (v24 != 0) i32(0x3E5838) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x360960, texture_pool::pool());
+    int32_t v28 = texture_pool::in_use();
+    if (v24 != 0) texture_pool::in_use() = v28 + 1;
     call(f_003A5FD0, 0x360984, v24, 0, 0xD00);
     call(f_00360870, 0x360994, 0x4D8490, v24);
     i32(v24) = 0x429FB8 /* "<unknown>" */;
@@ -1218,7 +1219,7 @@ DECOMP_PORT(00360900, 0)
 
 // TextureRecordsAreUsed
 static void decomp_003609C0(void) {
-    int32_t v1 = i32(0x3E5834);
+    int32_t v1 = texture_pool::pool();
     return ret(i32(v1 + 0x1C) != i32(v1 + 0x18));
 }
 DECOMP_PORT(003609C0, 0)
@@ -1306,16 +1307,16 @@ static void decomp_00360B40(void) {
     call(f_0035E6D0, 0x360B58);
     if (u8(self + 0xD) != 0) call(f_00360A80, 0x360B6C, i32(self + 0x20));
     call(f_00360DD0, 0x360B80, 0x4D8490, self);
-    call(f_0012FBC0, 0x360B8C, i32(0x3E5834), self);
-    int32_t v29 = i32(0x3E5838) - 1;
-    i32(0x3E5838) = v29;
+    call(f_0012FBC0, 0x360B8C, texture_pool::pool(), self);
+    int32_t v29 = texture_pool::in_use() - 1;
+    texture_pool::in_use() = v29;
     if (v29 == 0) {
-        int32_t v30 = i32(0x3E5834);
+        int32_t v30 = texture_pool::pool();
         if (v30 == 0) {
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         } else {
             v29 = call_at(i32(i32(v30 + 0x20) + 8), 0x360BBC, v30, 3);
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         }
     }
     return ret(v29);
@@ -1375,10 +1376,10 @@ DECOMP_PORT(00360C90, 0)
 static void decomp_00360C98(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
-    int32_t v6 = i32(0x3E5834);
-    i32(0x3E5838) = 0;
+    int32_t v6 = texture_pool::pool();
+    texture_pool::in_use() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x360CC8, v6, 3);
-    i32(0x3E5834) = 0;
+    texture_pool::pool() = 0;
     return ret(v2);
 }
 DECOMP_PORT(00360C98, 0)
@@ -1387,16 +1388,16 @@ DECOMP_PORT(00360C98, 0)
 static void decomp_00360CE0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x360CFC, i32(0x3E5834), self);
-    int32_t v13 = i32(0x3E5838) - 1;
-    i32(0x3E5838) = v13;
+    call(f_0012FBC0, 0x360CFC, texture_pool::pool(), self);
+    int32_t v13 = texture_pool::in_use() - 1;
+    texture_pool::in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3E5834);
+        int32_t v14 = texture_pool::pool();
         if (v14 == 0) {
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x360D2C, v14, 3);
-            i32(0x3E5834) = 0;
+            texture_pool::pool() = 0;
         }
     }
     return ret(v13);
@@ -1406,13 +1407,13 @@ DECOMP_PORT(00360CE0, 0)
 // TextureRecordPoolNew
 static void decomp_00360D40(void) {
     Frame frame(0x40);
-    if (i32(0x3E5838) == 0) {
+    if (texture_pool::in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x360D78, 0x24, 0x429C70 /* "drTexture::pool" */);
-        i32(0x3E5834) = call(f_0012FCF0, 0x360D8C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
+        texture_pool::pool() = call(f_0012FCF0, 0x360D8C, v13, 0x429C70 /* "drTexture::pool" */, 0x190, 0xD00);
     }
-    int32_t v24 = call(f_0012FBE0, 0x360DA0, i32(0x3E5834));
-    int32_t v28 = i32(0x3E5838);
-    if (v24 != 0) i32(0x3E5838) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x360DA0, texture_pool::pool());
+    int32_t v28 = texture_pool::in_use();
+    if (v24 != 0) texture_pool::in_use() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(00360D40, 0)

@@ -1151,7 +1151,7 @@ static void decomp_002B8E70(void) {
 }
 DECOMP_PORT(002B8E70, 0)
 
-// SlidingGroupInit
+// PlayersMenuPageInit
 static void decomp_002B8F20(void) {
     Frame frame(0xD0);
     const int32_t self = arg(0);
@@ -1191,13 +1191,13 @@ static void decomp_002B8F20(void) {
     call(f_002A7AE8, 0x2B8F70, self + 0x98);
     call(f_002A7AE8, 0x2B8F78, self + 0xA4);
     call(f_002A7AE8, 0x2B8F80, self + 0xB0);
-    v30 = i32(0x3D74E4);
+    v30 = menu_state::car_page_count();
     v32 = v30 + 1;
     if (v30 == 0) {
         call(f_002A7B10, 0x2B8F94);
-        v32 = i32(0x3D74E4) + 1;
+        v32 = menu_state::car_page_count() + 1;
     }
-    i32(0x3D74E4) = v32;
+    menu_state::car_page_count() = v32;
     i32(self + 0x30) = 0;
     i32(self + 0x2C) = 0;
     i = 0;
@@ -1681,7 +1681,7 @@ static void decomp_002B9980(void) {
 }
 DECOMP_PORT(002B9980, 0)
 
-// CarPicturePageInit
+// CarPicturePageDestroy2
 static void decomp_002B9988(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1813,14 +1813,14 @@ static void decomp_002BA058(void) {
 }
 DECOMP_PORT(002BA058, 0)
 
-// CarChoicePageInit
+// CarChoicePageDestroy2
 static void decomp_002BA068(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v3 = i32(0x3D74E4);
+    int32_t v3 = menu_state::car_page_count();
     i32(self + 0x14) = 0x415620;
-    i32(0x3D74E4) = v3 - 1;
+    menu_state::car_page_count() = v3 - 1;
     if (v3 == 1) call(f_002A8F40, 0x2BA0A8);
     call(f_002A8F28, 0x2BA0B4, self + 0xA4, 2);
     call(f_002A8F28, 0x2BA0C0, self + 0x98, 2);
@@ -1839,7 +1839,7 @@ static void decomp_002BA0E8(void) {
 }
 DECOMP_PORT(002BA0E8, 0)
 
-// DriverChoiceInit
+// DriverChoiceDestroy2
 static void decomp_002BA110(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -1883,50 +1883,50 @@ static void decomp_002BA1E0(void) {
     const int32_t self = arg(0);
     int32_t v13;
     int32_t v18;
-    int32_t v7 = i32(self + 0x20);
-    if (v7 == i32(self + 0x24)) {
-        v18 = i32(self + 0x4C);
+    int32_t v7 = sliding_group::is_hidden(self);
+    if (v7 == sliding_group::was_hidden(self)) {
+        v18 = sliding_group::has_jump(self);
     } else {
         if (v7 != 0) {
-            call(f_00271420, 0x2BA224, i32(self + 0x1C));
-            v13 = i32(self + 0x20);
+            call(f_00271420, 0x2BA224, sliding_group::group(self));
+            v13 = sliding_group::is_hidden(self);
         } else {
-            call(f_00271490, 0x2BA214, i32(self + 0x1C));
-            v13 = i32(self + 0x20);
+            call(f_00271490, 0x2BA214, sliding_group::group(self));
+            v13 = sliding_group::is_hidden(self);
         }
-        i32(self + 0x24) = v13;
-        v18 = i32(self + 0x4C);
+        sliding_group::was_hidden(self) = v13;
+        v18 = sliding_group::has_jump(self);
     }
     if (v18 != 0) {
-        int32_t v20 = i32(self + 0x44);
-        int32_t v21 = i32(self + 0x48);
-        i32(self + 0x30) = v20;
-        i32(self + 0x28) = v20;
-        i32(self + 0x34) = v21;
-        i32(self + 0x2C) = v21;
-        call(f_002715E0, 0x2BA268, i32(self + 0x1C), v20 - page::left(self), v21 - page::top(self));
+        int32_t v20 = sliding_group::jump_left(self);
+        int32_t v21 = sliding_group::jump_top(self);
+        sliding_group::to_left(self) = v20;
+        sliding_group::from_left(self) = v20;
+        sliding_group::to_top(self) = v21;
+        sliding_group::from_top(self) = v21;
+        call(f_002715E0, 0x2BA268, sliding_group::group(self), v20 - page::left(self), v21 - page::top(self));
         call(f_002BBD98, 0x2BA270, self + 0x38);
-        i32(self + 0x4C) = 0;
+        sliding_group::has_jump(self) = 0;
     }
-    if (i32(self + 0x58) != 0) {
-        i32(self + 0x28) = page::left(self);
-        i32(self + 0x2C) = page::top(self);
-        i32(self + 0x30) = i32(self + 0x50);
-        i32(self + 0x34) = i32(self + 0x54);
+    if (sliding_group::has_next(self) != 0) {
+        sliding_group::from_left(self) = page::left(self);
+        sliding_group::from_top(self) = page::top(self);
+        sliding_group::to_left(self) = sliding_group::next_left(self);
+        sliding_group::to_top(self) = sliding_group::next_top(self);
         call(f_002BBD90, 0x2BA2A4, self + 0x38);
-        i32(self + 0x58) = 0;
+        sliding_group::has_next(self) = 0;
     }
     call(f_002BBD58, 0x2BA2B0, self + 0x38);
     Num r50 = call_f(f_002BBD38, 0x2BA2B8, self + 0x38);
-    Num r52 = to_float(i32(self + 0x28));
-    Num r58 = to_float(i32(self + 0x2C));
-    call(f_002715E0, 0x2BA318, i32(self + 0x1C), to_int(r52 + (to_float(i32(self + 0x30)) - r52) * r50) - page::left(self), to_int(r58 + (to_float(i32(self + 0x34)) - r58) * r50) - page::top(self));
-    int32_t v77 = i32(self + 0x40);
+    Num r52 = to_float(sliding_group::from_left(self));
+    Num r58 = to_float(sliding_group::from_top(self));
+    call(f_002715E0, 0x2BA318, sliding_group::group(self), to_int(r52 + (to_float(sliding_group::to_left(self)) - r52) * r50) - page::left(self), to_int(r58 + (to_float(sliding_group::to_top(self)) - r58) * r50) - page::top(self));
+    int32_t v77 = sliding_group::is_moving(self);
     if (v77 != 0) {
         v77 = 1;
         if (call(f_002BBD08, 0x2BA32C, self + 0x38) != 0) {
-            i32(self + 0x40) = 0;
-            i32(self + 0x20) = v77;
+            sliding_group::is_moving(self) = 0;
+            sliding_group::is_hidden(self) = v77;
         }
     }
     return ret(v77);
@@ -1937,7 +1937,7 @@ DECOMP_PORT(002BA1E0, 0)
 static void decomp_002BA350(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x18) = 0;
+    sliding_group::is_open(self) = 0;
     return;
 }
 DECOMP_PORT(002BA350, 0)
@@ -1946,9 +1946,9 @@ DECOMP_PORT(002BA350, 0)
 static void decomp_002BA358(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    i32(self + 0x18) = 1;
+    sliding_group::is_open(self) = 1;
     int32_t v7 = call(f_0028D570, 0x2BA374, self);
-    i32(self + 0x1C) = v7;
+    sliding_group::group(self) = v7;
     return ret(v7);
 }
 DECOMP_PORT(002BA358, 0)
@@ -1958,17 +1958,17 @@ static void decomp_002BA388(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     page::kind(self) = 0x4183F0;
-    i32(self + 0x24) = 1;
-    i32(self + 0x18) = 0;
-    i32(self + 0x4C) = 0;
-    i32(self + 0x58) = 0;
-    i32(self + 0x20) = 0;
-    i32(self + 0x40) = 0;
+    sliding_group::was_hidden(self) = 1;
+    sliding_group::is_open(self) = 0;
+    sliding_group::has_jump(self) = 0;
+    sliding_group::has_next(self) = 0;
+    sliding_group::is_hidden(self) = 0;
+    sliding_group::is_moving(self) = 0;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(002BA388, 0)
 
-// ChoiceInit5
+// ChoiceDestroy5
 static void decomp_002BA3B8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2101,7 +2101,7 @@ static void decomp_002BA468(void) {
 }
 DECOMP_PORT(002BA468, 0)
 
-// PageInit10
+// PageDestroy9
 static void decomp_002BA470(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -3026,7 +3026,7 @@ static void decomp_002BB6A8(void) {
 }
 DECOMP_PORT(002BB6A8, 0)
 
-// CarChoiceInit3
+// CarChoiceDestroy2
 static void decomp_002BB6B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -491,7 +491,7 @@ static void decomp_0033FB28(void) {
             return ret(v30 | (uint64_t)((int64_t)v27 << 0x1B) | ((uint64_t)((int64_t)v30 << 0x10) | (uint64_t)((int64_t)v27 << 0xA)) | ((uint64_t)((int64_t)((uint64_t)(int64_t)v25 >> 3) << 5) | (uint64_t)((int64_t)((uint64_t)(int64_t)v25 >> 2) << 0x15)));
         }
     }
-    return ret(u64(0x3DD5B0));
+    return ret(colours::black());
 }
 DECOMP_PORT(0033FB28, 0)
 
@@ -506,7 +506,7 @@ static void decomp_0033FBE8(void) {
     int32_t v18 = canvas::format(v17);
     if ((uint32_t)(v18 - 5) < (uint32_t)2) {
         if ((int8_t)v18 != 5) {
-            v48 = u64(0x3DD5B0);
+            v48 = colours::black();
         } else {
             v48 = call(f_0033FB28, 0x33FCD4, self, b);
         }
@@ -521,7 +521,7 @@ static void decomp_0033FBE8(void) {
                 return ret(v48);
             }
         }
-        v48 = u64(0x3DD5B0);
+        v48 = colours::black();
     }
     return ret(v48);
 }
@@ -569,7 +569,7 @@ static void decomp_0033FCF8(void) {
                 goto L33FDD0;
             }
         }
-        v51 = u64(0x3DD5B0);
+        v51 = colours::black();
 L33FDD0:
         v14 = ((v51 & 0x1F) * 8) | (int32_t)0xFF000000u | (((((uint64_t)(int64_t)(v51 & 0x3E0) >> 2) & 0xFF) * 0x100) | (int32_t)(((uint64_t)(int64_t)(v51 & 0x7C00) >> 7) & 0xFF) << 0x10);
     }
@@ -6310,24 +6310,24 @@ static void decomp_00348250(void) {
     Frame frame(0xB0);
     call(f_00119290, 0x348288, 0x4C9680);
     u64(frame.sp) = 0x3E001E0;
-    u64(0x3DD5C0) = u64(frame.sp);
-    u64(0x3DD5D0) = 0xF000F;
-    u64(0x3DD5C8) = 0x7BE03DE0;
-    u64(0x3DD5D8) = 0x780F3C0F;
-    u64(0x3DD5E0) = 0x3EF01EF;
-    u64(0x3DD5E8) = 0x7BEF3DEF;
-    u64(0x3DD5F0) = 0x42082108;
+    colours::dark_green() = u64(frame.sp);
+    colours::dark_blue() = 0xF000F;
+    colours::dark_yellow() = 0x7BE03DE0;
+    colours::dark_magenta() = 0x780F3C0F;
+    colours::dark_cyan() = 0x3EF01EF;
+    colours::grey() = 0x7BEF3DEF;
+    colours::dark_grey() = 0x42082108;
     uint64_t v49 = (uint64_t)((int64_t)0xF800 << 0x10) | 0x7C00;
     uint64_t v63 = (uint64_t)((int64_t)0xFFFF << 0x10) | 0x7FFF;
-    u64(0x3DD5F8) = v49;
-    u64(0x3DD600) = 0x7E003E0;
-    u64(0x3DD608) = (uint64_t)((int64_t)0xFFE0 << 0x10) | 0x7FE0;
-    u64(0x3DD610) = 0x1F001F;
-    u64(0x3DD618) = (uint64_t)((int64_t)0xF81F << 0x10) | 0x7C1F;
-    u64(0x3DD620) = 0x7FF03FF;
-    u64(0x3DD628) = v63;
-    u64(0x3DD5B0) = 0;
-    u64(0x3DD5B8) = v49;
+    colours::red() = v49;
+    colours::green() = 0x7E003E0;
+    colours::yellow() = (uint64_t)((int64_t)0xFFE0 << 0x10) | 0x7FE0;
+    colours::blue() = 0x1F001F;
+    colours::magenta() = (uint64_t)((int64_t)0xF81F << 0x10) | 0x7C1F;
+    colours::cyan() = 0x7FF03FF;
+    colours::white() = v63;
+    colours::black() = 0;
+    colours::dark_red() = v49;
     return ret(v63);
 }
 DECOMP_PORT(00348250, 0)

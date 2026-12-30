@@ -3,6 +3,7 @@
 // Called by: unlocks, widgets_scroll, ui_windows, menu_champion, menu_movies, menu_extras, menu_save_names, menu_settings, car_viewer.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_00271790(void), f_002947A8(void), f_00294BC8(void), f_00294C28(void), f_0029E560(void), f_0029E5B0(void);
@@ -786,7 +787,7 @@ static void decomp_0029FB98(void) {
     const Num x0 = arg_f(0);
     int32_t v9;
     if (self != 0) {
-        int32_t v17 = i32(0x3D745C);
+        int32_t v17 = motion_sets::current();
         v9 = 1;
         if (i32(v17 + 0x70) == 0 || self != 1) {
             v9 = 3;
@@ -794,31 +795,31 @@ static void decomp_0029FB98(void) {
                 int32_t v30 = 0;
                 Num r34 = call_f(f_0029F8F8, 0x29FC2C, Num(1.0f - x0));
                 int32_t v36 = call(f_0029FA20, 0x29FC34, r34);
-                int32_t v40 = i32(0x3D745C);
+                int32_t v40 = motion_sets::current();
                 for (;;) {
                     int32_t v45 = v30;
                     if (i32(v40 + v30 * 4) != 0) call(f_00271790, 0x29FC5C, v45, v36);
                     int32_t v50 = v30 + 1;
-                    if (i32(i32(0x3D745C) + v50 * 4) != 0) call(f_00271790, 0x29FC80, v50, v36);
+                    if (i32(motion_sets::current() + v50 * 4) != 0) call(f_00271790, 0x29FC80, v50, v36);
                     int32_t v61 = v30 + 2;
-                    if (i32(i32(0x3D745C) + v61 * 4) != 0) call(f_00271790, 0x29FCA4, v61, v36);
+                    if (i32(motion_sets::current() + v61 * 4) != 0) call(f_00271790, 0x29FCA4, v61, v36);
                     int32_t v72 = v30 + 3;
-                    if (i32(i32(0x3D745C) + v72 * 4) != 0) call(f_00271790, 0x29FCC8, v72, v36);
+                    if (i32(motion_sets::current() + v72 * 4) != 0) call(f_00271790, 0x29FCC8, v72, v36);
                     int32_t v83 = v30 + 4;
-                    if (i32(i32(0x3D745C) + v83 * 4) != 0) call(f_00271790, 0x29FCEC, v83, v36);
+                    if (i32(motion_sets::current() + v83 * 4) != 0) call(f_00271790, 0x29FCEC, v83, v36);
                     int32_t v94 = v30 + 5;
-                    if (i32(i32(0x3D745C) + v94 * 4) != 0) call(f_00271790, 0x29FD10, v94, v36);
+                    if (i32(motion_sets::current() + v94 * 4) != 0) call(f_00271790, 0x29FD10, v94, v36);
                     int32_t v105 = v30 + 6;
-                    if (i32(i32(0x3D745C) + v105 * 4) != 0) call(f_00271790, 0x29FD34, v105, v36);
+                    if (i32(motion_sets::current() + v105 * 4) != 0) call(f_00271790, 0x29FD34, v105, v36);
                     v30 += 7;
-                    v40 = i32(0x3D745C);
+                    v40 = motion_sets::current();
                     if (v30 >= 0x1C) return tail(frame, f_00294BC8, v36);
                 }
             }
         }
     } else {
         v9 = 0x3D0000;
-        if (i32(i32(0x3D745C) + 0x70) == 0) {
+        if (i32(motion_sets::current() + 0x70) == 0) {
             f32(b) = 0.75f;
         } else {
             i32(b) = 0;
@@ -955,7 +956,7 @@ static void decomp_0029FFA8(void) {
     Num r213;
     Num r229;
     i32(frame.sp + 0xB50) = self;
-    v20 = i32(0x3D745C);
+    v20 = motion_sets::current();
     r23 = 0.8f;
     v25 = i32(frame.sp + 0xB50);
     if (i32(v20 + 0x7C) != 0) r23 = 0.24f;
@@ -963,7 +964,7 @@ static void decomp_0029FFA8(void) {
     if (v25 != 0) {
         if (i32(v20 + 0x70) == 0 || i32(frame.sp + 0xB50) != 1) {
             v52 = i32(frame.sp + 0xB50);
-            if (i32(i32(0x3D745C) + 0x74) == 0) goto L2A00F0;
+            if (i32(motion_sets::current() + 0x74) == 0) goto L2A00F0;
             v54 = frame.sp + 0x2D0;
             if (v52 != 3) goto L2A00F4;
         }
@@ -1256,7 +1257,7 @@ L2A00F4:
                                 i32(v277 + 0x18) = v285;
                                 v287 = i32(frame.sp + 0xB50);
                                 if (v287 != 2) {
-                                    v290 = i32(0x3D745C);
+                                    v290 = motion_sets::current();
                                     if (i32(v290 + 0x78) != (v287 == 1)) {
                                         v294 = frame.sp + 0x710;
                                         if (i32(v290 + 0x80) != 0) {
@@ -1274,7 +1275,7 @@ L2A0874:
                                 v297 = 0;
                                 for (;;) {
                                     i = 0;
-                                    if (i32(i32(0x3D745C) + v297 * 4) == 0) {
+                                    if (i32(motion_sets::current() + v297 * 4) == 0) {
                                         ++v297;
                                     } else {
                                         v310 = 0;
@@ -1335,7 +1336,7 @@ L2A0874:
             } else {
                 i32(b) = 0;
             }
-            v36 = i32(0x3D745C);
+            v36 = motion_sets::current();
             if (i32(v36 + 0x74) == 0) {
                 f32(b + 4) = r23;
             } else {
@@ -1347,7 +1348,7 @@ L2A0874:
             } else {
                 i32(b) = 0;
             }
-            v35 = i32(0x3D745C);
+            v35 = motion_sets::current();
             v36 = i32(v35 + 0x74);
             if (v36 != 0) {
                 i32(b + 4) = 0;
@@ -1399,7 +1400,7 @@ DECOMP_PORT(002A0AF0, kDiffNoResult)
 
 // MotionAllowIn
 static void decomp_002A0B00(void) {
-    i32(i32(0x3D745C) + 0x78) = 0;
+    i32(motion_sets::current() + 0x78) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B00, kDiffNoResult)
@@ -1413,42 +1414,42 @@ DECOMP_PORT(002A0B10, kDiffNoResult)
 
 // MotionGoBackwards
 static void decomp_002A0B20(void) {
-    i32(i32(0x3D745C) + 0x80) = 1;
+    i32(motion_sets::current() + 0x80) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B20, kDiffNoResult)
 
 // MotionLeave
 static void decomp_002A0B38(void) {
-    i32(i32(0x3D745C) + 0x78) = 1;
+    i32(motion_sets::current() + 0x78) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B38, kDiffNoResult)
 
 // MotionHoldOutOff
 static void decomp_002A0B50(void) {
-    i32(i32(0x3D745C) + 0x74) = 0;
+    i32(motion_sets::current() + 0x74) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B50, 0)
 
 // MotionHoldInOff
 static void decomp_002A0B60(void) {
-    i32(i32(0x3D745C) + 0x70) = 0;
+    i32(motion_sets::current() + 0x70) = 0;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B60, 0)
 
 // MotionHoldOut
 static void decomp_002A0B70(void) {
-    i32(i32(0x3D745C) + 0x74) = 1;
+    i32(motion_sets::current() + 0x74) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B70, 0)
 
 // MotionHoldIn
 static void decomp_002A0B88(void) {
-    i32(i32(0x3D745C) + 0x70) = 1;
+    i32(motion_sets::current() + 0x70) = 1;
     return ret(0x3D0000);
 }
 DECOMP_PORT(002A0B88, 0)
@@ -1456,7 +1457,7 @@ DECOMP_PORT(002A0B88, 0)
 // MotionUseGroup
 static void decomp_002A0BA0(void) {
     const int32_t self = arg(0);
-    int32_t v4 = i32(0x3D745C) + self * 4;
+    int32_t v4 = motion_sets::current() + self * 4;
     if (i32(v4) == 0) i32(v4) = 1;
     return ret(1);
 }
@@ -1466,8 +1467,8 @@ DECOMP_PORT(002A0BA0, kDiffNoResult)
 static void decomp_002A0BC8(void) {
     Frame frame(0x30);
     int32_t v9;
-    int32_t v6 = i32(0x3D745C);
-    int32_t v7 = i32(0x3D7458);
+    int32_t v6 = motion_sets::current();
+    int32_t v7 = motion_sets::first();
     if (v7 != v6) {
         int32_t v12 = v7;
         int32_t v13 = i32(v12 + 0x84);
@@ -1479,13 +1480,13 @@ static void decomp_002A0BC8(void) {
                 if (v14 == v6) break;
             }
         }
-        v9 = call(f_002A0D48, 0x2A0C34, i32(0x3D745C));
-        i32(0x3D745C) = v12;
+        v9 = call(f_002A0D48, 0x2A0C34, motion_sets::current());
+        motion_sets::current() = v12;
         i32(v12 + 0x84) = 0;
     } else {
         v9 = call(f_002A0D48, 0x2A0BF4, v6);
-        i32(0x3D7458) = 0;
-        i32(0x3D745C) = 0;
+        motion_sets::first() = 0;
+        motion_sets::current() = 0;
     }
     return ret(v9);
 }
@@ -1495,15 +1496,15 @@ DECOMP_PORT(002A0BC8, kDiffNoResult)
 static void decomp_002A0C50(void) {
     Frame frame(0x20);
     int32_t v6;
-    if (i32(0x3D7458) != 0) {
+    if (motion_sets::first() != 0) {
         v6 = call(f_002A0D68, 0x2A0C88);
-        i32(i32(0x3D745C) + 0x84) = v6;
+        i32(motion_sets::current() + 0x84) = v6;
     } else {
         v6 = call(f_002A0D68, 0x2A0C74);
-        i32(0x3D7458) = v6;
+        motion_sets::first() = v6;
     }
-    i32(0x3D745C) = v6;
-    int32_t v14 = i32(0x3D745C);
+    motion_sets::current() = v6;
+    int32_t v14 = motion_sets::current();
     int32_t v17 = i32(0x3D7468);
     int32_t v18 = i32(0x3D7464) ^ 1;
     i32(v14 + 0x80) = 0;

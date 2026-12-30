@@ -315,7 +315,7 @@ static void decomp_002BD990(void) {
 }
 DECOMP_PORT(002BD990, 0)
 
-// PageInit11
+// PageDestroy10
 static void decomp_002BD998(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -895,7 +895,7 @@ static void decomp_002BEA28(void) {
 }
 DECOMP_PORT(002BEA28, 0)
 
-// ReadyCheckInit
+// ReadyCheckDestroy2
 static void decomp_002BEA30(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1028,7 +1028,7 @@ static void decomp_002BEAE0(void) {
 }
 DECOMP_PORT(002BEAE0, 0)
 
-// PageInit12
+// PageDestroy11
 static void decomp_002BEAE8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

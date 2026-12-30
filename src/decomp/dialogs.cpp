@@ -213,16 +213,16 @@ static void decomp_00272548(void) {
     const int32_t self = arg(0);
     i32(frame.sp) = self;
     call(f_00274E00, 0x272564);
-    if (i32(0x4A1A7C) != i32(0x4A1A80)) {
-        if (i32(0x4A1A80) >= 0) {
-            i32(frame.sp + 4) = call(f_00273A88, 0x2725A8, i32(0x4A1A84), i32(0x4A1A80), 0);
+    if (i32(0x4A1A7C) != file_dialog::row()) {
+        if (file_dialog::row() >= 0) {
+            i32(frame.sp + 4) = call(f_00273A88, 0x2725A8, i32(0x4A1A84), file_dialog::row(), 0);
             if (i32(frame.sp + 4) == 0) {
-                i32(0x4A1A80) = -1;
+                file_dialog::row() = -1;
             } else {
-                call(f_003A778C, 0x2725CC, i32(0x4A1A88), i32(frame.sp + 4));
+                call(f_003A778C, 0x2725CC, file_dialog::name(), i32(frame.sp + 4));
             }
         }
-        i32(0x4A1A7C) = i32(0x4A1A80);
+        i32(0x4A1A7C) = file_dialog::row();
     }
     return ret(0);
 }
@@ -234,7 +234,7 @@ static void decomp_00272618(void) {
     const int32_t self = arg(0);
     int32_t v7;
     i32(frame.sp) = self;
-    if (i32(0x4A1A80) < 0) {
+    if (file_dialog::row() < 0) {
         v7 = 0;
     } else {
         v7 = 1;
@@ -276,7 +276,7 @@ static void decomp_002726E0(void) {
     i32(frame.sp + 0xC) = d;
     i32(frame.sp + 0x10) = e;
     i32(frame.sp + 0x14) = f;
-    i32(0x4A1A80) = -1;
+    file_dialog::row() = -1;
     i32(0x4A1A7C) = -1;
     i8(frame.sp + 0x20) = u8(0x410608);
     call(f_003A5FD0, 0x272750, frame.sp + 0x21, 0, 0x12B);
@@ -288,7 +288,7 @@ static void decomp_002726E0(void) {
     call(f_00273790, 0x2727D0, frame.sp + 0x270, 0x100, 0x20);
     call(f_00279CB0, 0x2727EC, frame.sp + 0x290, 0x100, 0x10, 0);
     i32(0x4A1A84) = frame.sp + 0x270;
-    i32(0x4A1A88) = frame.sp + 0x20;
+    file_dialog::name() = frame.sp + 0x20;
     i32(0x4A1A8C) = i32(frame.sp + 0x14);
     i32(0x4A1A90) = call(f_003A7E30, 0x272820, i32(frame.sp + 8), 0x2E);
     i32(frame.sp + 0x3B0) = call(f_003300A8, 0x272844, frame.sp + 0x150, frame.sp + 0x2A0, 0x104);
@@ -311,7 +311,7 @@ static void decomp_002726E0(void) {
             if (call(f_00330030, 0x272940, i32(frame.sp + 0x3B0), frame.sp + 0x2A0, 0x104) == 0) {
                 call(f_0032FD58, 0x272964, i32(frame.sp + 0x3B0));
                 call(f_00273D20, 0x272974, frame.sp + 0x270);
-                i32(0x4A1A80) = 0;
+                file_dialog::row() = 0;
                 break;
             }
         }
@@ -361,14 +361,14 @@ static void decomp_00272CC8(void) {
     int32_t v58;
     i32(frame.sp) = self;
     i32(frame.sp + 4) = 0;
-    i32(frame.sp + 8) = i32(0x4A1A88);
+    i32(frame.sp + 8) = file_dialog::name();
     for (;;) {
         if (i8(i32(frame.sp + 8)) == 0) {
-            if (i32(frame.sp + 4) == 0) i32(frame.sp + 4) = call(f_003306B0, 0x272D64, i32(0x4A1A88));
+            if (i32(frame.sp + 4) == 0) i32(frame.sp + 4) = call(f_003306B0, 0x272D64, file_dialog::name());
             if (i32(frame.sp + 4) == 0) {
                 int32_t v19 = i32(0x4A1A90);
                 if (i32(0x4A1A90) == 0) v19 = 0x40F820;
-                call(f_003A7068, 0x272DC0, frame.sp + 0x10, 0x410680 /* "%s%s%s" */, i32(0x4A1A8C), i32(0x4A1A88), v19);
+                call(f_003A7068, 0x272DC0, frame.sp + 0x10, 0x410680 /* "%s%s%s" */, i32(0x4A1A8C), file_dialog::name(), v19);
                 if (call(f_003306F8, 0x272DD0, frame.sp + 0x10) != 0 && call(f_00330668, 0x272DE8, frame.sp + 0x10) == 0) {
                     call(f_00331E48, 0x272E08, 0x410688 /* "Save: %s is not writable" */, frame.sp + 0x10);
                     call(f_00271D08, 0x272E20, 0x4106A8 /* "Save" */, 0x4106B0 /* "Can't save over!" */);
@@ -376,11 +376,11 @@ static void decomp_00272CC8(void) {
                     return ret(v58);
                 }
             }
-            if (i8(i32(0x4A1A88)) == 0) i32(frame.sp + 4) = 1;
+            if (i8(file_dialog::name()) == 0) i32(frame.sp + 4) = 1;
             if (i32(frame.sp + 4) == 0) {
                 v58 = 1;
             } else {
-                call(f_00331E48, 0x272E6C, 0x4106C8 /* "Save: Bad filename %s" */, i32(0x4A1A88));
+                call(f_00331E48, 0x272E6C, 0x4106C8 /* "Save: Bad filename %s" */, file_dialog::name());
                 call(f_00271D08, 0x272E84, 0x4106A8 /* "Save" */, 0x4106E0 /* "Bad filename" */);
                 v58 = 0;
             }
@@ -400,7 +400,7 @@ static void decomp_00272EB8(void) {
     i32(frame.sp) = self;
     int32_t v8 = i32(0x4A1A90);
     if (i32(0x4A1A90) == 0) v8 = 0x40F820;
-    call(f_003A7068, 0x272F18, frame.sp + 0x10, 0x410680 /* "%s%s%s" */, i32(0x4A1A8C), i32(0x4A1A88), v8);
+    call(f_003A7068, 0x272F18, frame.sp + 0x10, 0x410680 /* "%s%s%s" */, i32(0x4A1A8C), file_dialog::name(), v8);
     if (call(f_00330668, 0x272F28, frame.sp + 0x10) != 0) {
         if (call(f_00271D50, 0x272F88, 0x410710 /* "Delete" */, 0x410728 /* "Really delete?" */, 0) == 0) {
             v42 = 0;
@@ -424,9 +424,9 @@ static void decomp_00272FF0(void) {
     i32(frame.sp) = self;
     i32(frame.sp + 4) = 0;
     for (;;) {
-        int32_t length = call(f_003A78A0, 0x273018, i32(0x4A1A88));
+        int32_t length = call(f_003A78A0, 0x273018, file_dialog::name());
         if ((uint32_t)i32(frame.sp + 4) >= (uint32_t)length) return ret(call(f_00272548, 0x273098, i32(frame.sp)));
-        if (call(f_003A74B8, 0x273058, i32(0x3D7400), i8(i32(0x4A1A88) + i32(frame.sp + 4))) != 0) i8(i32(0x4A1A88) + i32(frame.sp + 4)) = 0x5F;
+        if (call(f_003A74B8, 0x273058, i32(0x3D7400), i8(file_dialog::name() + i32(frame.sp + 4))) != 0) i8(file_dialog::name() + i32(frame.sp + 4)) = 0x5F;
         i32(frame.sp + 4) = i32(frame.sp + 4) + 1;
     }
 }
@@ -449,7 +449,7 @@ static void decomp_002730C0(void) {
     i32(frame.sp + 0xC) = d;
     i32(frame.sp + 0x10) = e;
     i32(frame.sp + 0x14) = f;
-    i32(0x4A1A80) = 0;
+    file_dialog::row() = 0;
     i32(0x4A1A7C) = -1;
     call(f_003A7068, 0x27312C, frame.sp + 0x150, 0x410610 /* "%s%s" */, i32(frame.sp + 0x14), i32(frame.sp + 8), e, f);
     call(f_003A778C, 0x273140, frame.sp + 0x20, i32(frame.sp + 0xC));
@@ -460,7 +460,7 @@ static void decomp_002730C0(void) {
     call(f_00273790, 0x273194, frame.sp + 0x270, 0x100, 0x20);
     call(f_00279CB0, 0x2731B0, frame.sp + 0x290, 0x100, 0x10, 0);
     i32(0x4A1A84) = frame.sp + 0x270;
-    i32(0x4A1A88) = frame.sp + 0x20;
+    file_dialog::name() = frame.sp + 0x20;
     i32(0x4A1A8C) = i32(frame.sp + 0x14);
     i32(0x4A1A90) = call(f_003A7E30, 0x2731E4, i32(frame.sp + 8), 0x2E);
     i32(frame.sp + 0x2A0) = 0;

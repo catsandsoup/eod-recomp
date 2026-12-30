@@ -4,6 +4,7 @@
 // Called by: widgets, ui_layout, widgets_more, widgets_events, town_places, town, career_pages, widgets_scroll, ui_loading.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/menus.h"
 #include "layout/widget.h"
 #include "layout/window.h"
@@ -1281,7 +1282,7 @@ static void decomp_0027D5C8(void) {
                 if (window::still_picture(self) != 0) {
                     v39 = window::widget_count(self);
                 } else {
-                    call(f_0033F260, 0x27D67C, u64(0x3DD5B0));
+                    call(f_0033F260, 0x27D67C, colours::black());
                     v39 = window::widget_count(self);
                 }
             } else {
@@ -1339,7 +1340,7 @@ static void decomp_0027D5C8(void) {
                         if (v106 == 0) {
                             v114 = window::picture(self);
                             if (v114 == 0) {
-                                if (window::still_picture(self) == 0) call(f_0033F260, 0x27D7B0, u64(0x3DD5B0));
+                                if (window::still_picture(self) == 0) call(f_0033F260, 0x27D7B0, colours::black());
                             } else {
                                 call(f_00342778, 0x27D798, v114, 0, 0);
                             }

@@ -76,7 +76,7 @@ static void decomp_002C49F0(void) {
 }
 DECOMP_PORT(002C49F0, 0)
 
-// SaveDialogEndDestroy
+// SaveDialogEndInit
 static void decomp_002C4B58(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
@@ -497,7 +497,7 @@ static void decomp_002C57B0(void) {
 }
 DECOMP_PORT(002C57B0, 0)
 
-// SaveDialogDestroy
+// SaveDialogInit
 static void decomp_002C5818(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -515,7 +515,7 @@ static void decomp_002C5818(void) {
 }
 DECOMP_PORT(002C5818, 0)
 
-// PageInit19
+// PageDestroy18
 static void decomp_002C58B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

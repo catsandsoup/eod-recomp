@@ -6,6 +6,7 @@
 // Called by: race_screens, widgets_more, eves, menu_players, race_loop, widgets, menu_champion, career_counters, menu_eves.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_001326F8(void), f_00132C18(void);
@@ -66,7 +67,7 @@ DECOMP_PORT(0029C578, kDiffNoResult)
 
 // ArtBegin
 static void decomp_0029C758(void) {
-    if (i32(0x3D7448) == 0) return ret(0x3D0000);
+    if (art_list::first() == 0) return ret(0x3D0000);
     return tail(f_00331DF0, 0x413AF0 /* "gArt started twice. (tracker != NULL)" */);
 }
 DECOMP_PORT(0029C758, kDiffNoResult)
@@ -86,7 +87,7 @@ static void decomp_0029C778(void) {
         i16(frame.sp + 8) = v29;
         i8(frame.sp + 0xA) = v28;
     }
-    int32_t v31 = i32(0x3D7448);
+    int32_t v31 = art_list::first();
     for (;;) {
         if (v31 == 0) break;
         if (call(f_003A72D8, 0x29C804, frame.sp, i32(v31)) == 0) {
@@ -114,7 +115,7 @@ static void decomp_0029C778(void) {
     }
     call(f_003A738C, 0x29C8C8, frame.sp + 0x80, 0x413C10 /* ".tab" */);
     call(f_0029C578, 0x29C8D4, v47, frame.sp + 0x80);
-    int32_t v98 = i32(0x3D7448);
+    int32_t v98 = art_list::first();
     if (v47 != 0) {
         int32_t v99 = v98;
         if (v98 != 0) {
@@ -131,7 +132,7 @@ static void decomp_0029C778(void) {
             i32(v99 + 4) = v103;
         } else {
             v103 = call(f_0012E870, 0x29C8F4, 8, 0x413A48 /* "gArt tracker" */);
-            i32(0x3D7448) = v103;
+            art_list::first() = v103;
         }
         i32(v103 + 4) = 0;
         i32(v103) = v47;
@@ -165,7 +166,7 @@ static void decomp_0029C968(void) {
         }
     }
     call(f_00351320, 0x29C9B8, i32(self + 0x84));
-    v20 = i32(0x3D7448);
+    v20 = art_list::first();
     if (i32(v20) == self) {
         v25 = i32(v20 + 4);
     } else {
@@ -180,7 +181,7 @@ static void decomp_0029C968(void) {
             }
         }
     }
-    i32(0x3D7448) = v25;
+    art_list::first() = v25;
 L29C9F8:
     i32(v20 + 4) = 0;
     i32(v20) = 0;
@@ -1329,16 +1330,16 @@ DECOMP_PORT(0029E138, 0)
 // ArtEnd
 static void decomp_0029E4C8(void) {
     Frame frame(0x30);
-    int32_t v5 = i32(0x3D7448);
+    int32_t v5 = art_list::first();
     if (v5 != 0) {
         call(f_00331E48, 0x29E4F0, 0x413B18 /* "gArt: Doing some cleanup that you should've done yourself:" */);
-        v5 = i32(0x3D7448);
+        v5 = art_list::first();
         if (v5 != 0) {
-            v5 = i32(0x3D7448);
+            v5 = art_list::first();
             for (;;) {
                 call(f_00331E48, 0x29E510, 0x413B58, i32(v5));
-                call(f_0029C968, 0x29E51C, i32(i32(0x3D7448)));
-                v5 = i32(0x3D7448);
+                call(f_0029C968, 0x29E51C, i32(art_list::first()));
+                v5 = art_list::first();
                 if (v5 == 0) break;
             }
         }

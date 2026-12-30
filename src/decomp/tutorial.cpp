@@ -6,6 +6,7 @@
 // Called by: town, bets, town_places, career_saving, upgrades, career_choice, race_screens, dealer.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_0011CA78(void), f_0011E510(void), f_0011E8C0(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void);
@@ -321,7 +322,7 @@ static void decomp_00383770(void) {
                 v37 = i32(v32);
             }
         }
-        i32(0x3E5C70) = i;
+        info_text::count() = i;
         if (i > 0) i32(0x3E5C6C) = 1;
         call(f_00134D60, 0x3839E0, v20);
         int32_t v186 = call(f_0029C778, 0x3839E8, 0x42E9F0 /* "replayps.art" */);
@@ -357,7 +358,7 @@ static void decomp_00383A98(void) {
         v121 = 0;
     } else {
         i = 0;
-        if (i32(0x3E5C70) > 0) {
+        if (info_text::count() > 0) {
             for (;;) {
                 v21 = i * 0x128;
                 ++i;
@@ -402,10 +403,10 @@ static void decomp_00383A98(void) {
                     call(f_00270C10, 0x383C94, frame.sp + 0x1C0, -999, -999, 3);
                     call(f_002E0C50, 0x383C9C, self);
                     j = 0;
-                    if (i32(0x3E5C70) > 0) {
+                    if (info_text::count() > 0) {
                         for (;;) {
                             v105 = j * 0x128;
-                            v108 = i32(0x3E5C70);
+                            v108 = info_text::count();
                             if (i32(v105 + 0x3E5C88) == self) {
                                 v111 = i32(v105 + 0x3E5C8C);
                                 if (v111 == 9) {
@@ -426,7 +427,7 @@ L383D00:
                     v121 = 1;
                     return ret(v121);
                 }
-                if (i >= i32(0x3E5C70)) break;
+                if (i >= info_text::count()) break;
             }
         }
         v121 = 0;
@@ -452,7 +453,7 @@ static void decomp_00383D30(void) {
             int32_t slot = call(f_00179920, 0x383DE8, -1);
             int32_t i = 0;
             int32_t car = call(f_00179A08, 0x383DF4, slot);
-            if (i32(0x3E5C70) > 0) {
+            if (info_text::count() > 0) {
                 for (;;) {
                     int32_t v59 = i * 0x128;
                     v61 = i32(v59 + 0x3E5C88);
@@ -480,10 +481,10 @@ static void decomp_00383D30(void) {
                             i32(0x3E65CC) = v91;
                             call(f_002E0C50, 0x383EB8, v61);
                             int32_t j = 0;
-                            if (i32(0x3E5C70) > 0) {
+                            if (info_text::count() > 0) {
                                 int32_t v101 = 0x3E5C88;
                                 for (;;) {
-                                    int32_t v105 = i32(0x3E5C70);
+                                    int32_t v105 = info_text::count();
                                     if (i32(v101) == v61) {
                                         int32_t v106 = i32(v101 + 4);
                                         v86 = 1;
@@ -502,7 +503,7 @@ static void decomp_00383D30(void) {
                         }
                     }
                     ++i;
-                    if (i >= i32(0x3E5C70)) break;
+                    if (i >= info_text::count()) break;
                 }
             }
             v86 = 0;
@@ -546,7 +547,7 @@ static void decomp_00383FC8(void) {
     v3 = i32(0x3E5C64);
     if (v3 >= 0) {
         i = 0;
-        if (i32(0x3E5C70) <= 0) {
+        if (info_text::count() <= 0) {
             v28 = frame.sp + 1;
             v39 = 0;
         } else {
@@ -558,7 +559,7 @@ static void decomp_00383FC8(void) {
                     v39 = v33 + 0x3E5C88;
                     break;
                 }
-                if (i >= i32(0x3E5C70)) {
+                if (i >= info_text::count()) {
                     v39 = 0;
                     break;
                 }
@@ -691,7 +692,7 @@ static void decomp_00384510(void) {
     call(f_00381D08, 0x38452C, i32(0x3E65D0));
     i32(0x3E5C64) = -1;
     i32(0x3E5C6C) = 0;
-    i32(0x3E5C70) = 0;
+    info_text::count() = 0;
     i32(0x3E5C68) = 0;
     i32(0x3E65CC) = 0;
     call(f_0023BDE0, 0x384564, 0x3E65C8);

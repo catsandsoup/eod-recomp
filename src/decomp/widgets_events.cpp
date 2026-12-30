@@ -2470,7 +2470,7 @@ static void decomp_002920A8(void) {
 }
 DECOMP_PORT(002920A8, 0)
 
-// UiImageInit2
+// UiImageDestroy2
 static void decomp_002920D0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

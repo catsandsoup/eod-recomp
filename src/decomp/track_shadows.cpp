@@ -7,6 +7,7 @@
 // Called by: effects.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0011B8C8(void), f_00120C80(void), f_00125388(void), f_0012DC30(void), f_0012E870(void), f_001326F8(void);
@@ -25,7 +26,7 @@ static void decomp_0032A978(void) {
     if (i32(v5 + 0xC) == 2) r11 = 0.2f;
     f32(0x3DC190) = r11;
     call(f_003A5FD0, 0x32A9CC, 0x4AF058, 0, 0x100);
-    i32(0x3DC18C) = 0;
+    ground_light::count() = 0;
     call(f_0032AC00, 0x32A9D8);
     i32(0x3DC194) = -1;
     int32_t v29 = call(f_00120C80, 0x32A9E8);
@@ -118,20 +119,20 @@ static void decomp_0032AC00(void) {
         int32_t v51 = call_at(i32(i32(v33) + 8), 0x32ACAC, v33, 0x423D90 /* "global" */);
         f32(0x3DC190) = call_f_at(i32(i32(v51) + 0x28), 0x32ACC8, v51, 0x423D98 /* "brightness" */, Num(f32(0x3DC190)));
     }
-    i32(0x3DC18C) = 0;
+    ground_light::count() = 0;
     int32_t i = 0;
     for (;;) {
         if (call_at(i32(i32(v33) + 0xC), 0x32ACFC, v33, i) == 0) break;
         int32_t v82 = call_at(i32(i32(v33) + 0xC), 0x32AD14, v33, i);
         int32_t v90 = call_at(i32(i32(v82) + 8), 0x32AD28, v82);
         int32_t v95 = call(f_003A72D8, 0x32AD34, v90, 0x423D90 /* "global" */);
-        int32_t v99 = i32(0x3DC18C);
+        int32_t v99 = ground_light::count();
         if (v95 != 0) {
             int32_t v101 = call(f_0032AAA0, 0x32AD44, v82);
-            int32_t v104 = i32(0x3DC18C);
-            i32(0x3DC18C) = v104 + 1;
+            int32_t v104 = ground_light::count();
+            ground_light::count() = v104 + 1;
             i32(v104 * 4 + 0x4AF058) = v101;
-            v99 = i32(0x3DC18C);
+            v99 = ground_light::count();
         }
         ++i;
         if (v99 >= 0x40) break;
@@ -598,16 +599,16 @@ static void decomp_0032BDA8(void) {
     Frame frame(0x70);
     int32_t v28;
     int32_t i = 0;
-    if (i32(0x3DC18C) <= 0) {
+    if (ground_light::count() <= 0) {
         v28 = i32(0x3DC194);
     } else {
         for (;;) {
             int32_t v16 = i * 4;
             int32_t v18 = i32(v16 + 0x4AF058);
-            int32_t v19 = i32(0x3DC18C);
+            int32_t v19 = ground_light::count();
             if (v18 != 0) {
                 call_at(i32(i32(v18) + 8), 0x32BE10, v18, 3);
-                v19 = i32(0x3DC18C);
+                v19 = ground_light::count();
             }
             ++i;
             i32(v16 + 0x4AF058) = 0;
@@ -617,7 +618,7 @@ static void decomp_0032BDA8(void) {
             }
         }
     }
-    i32(0x3DC18C) = 0;
+    ground_light::count() = 0;
     if (v28 != -1) {
         call(f_00351320, 0x32BE4C, v28);
         i32(0x3DC194) = -1;

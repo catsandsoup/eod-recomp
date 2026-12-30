@@ -6,6 +6,7 @@
 // State: 0x4A8218, 0x4A8220, 0x4A8210, 0x4A8244, 0x4A8230, 0x4A823C, 0x3D7564, 0x3D7568, 0x3D7560, 0x4A8240.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -1001,7 +1002,7 @@ static void decomp_002B55D0(void) {
     } else {
         call(f_0033ED98, 0x2B5608, frame.sp, view::screen_width(), view::screen_height());
         call(f_00348C40, 0x2B5610, frame.sp);
-        call(f_0033F260, 0x2B561C, u64(0x3DD5B0));
+        call(f_0033F260, 0x2B561C, colours::black());
         if (call(f_0033ED00, 0x2B5628, frame.sp + 0x30) != 0) {
             call(f_00348C40, 0x2B5638, frame.sp + 0x30);
             call(f_00342778, 0x2B5648, frame.sp, 0, 0);

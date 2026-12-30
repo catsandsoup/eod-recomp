@@ -7,6 +7,8 @@
 // Called by: effects, drones.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/track_effects.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012F4F0(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void);
@@ -110,14 +112,14 @@ static void decomp_00327BB8(void) {
     int32_t v22;
     int32_t v24;
     i = 0;
-    if (i32(0x3DC164) > 0) {
+    if (track_effects::count() > 0) {
         for (;;) {
             v8 = i * 4;
             if (i32(v8 + 0x4AEFE8) == self) {
-                v11 = i32(0x3DC164);
+                v11 = track_effects::count();
                 v12 = i;
                 v14 = i < v11 - 1;
-                i32(0x3DC164) = v11 - 1;
+                track_effects::count() = v11 - 1;
                 if (v14 != 0) {
                     v16 = v8 + 0x4AEFE8;
                     v18 = (v11 - 1 - i) & 3;
@@ -162,7 +164,7 @@ L327C6C:
                 return ret(v14);
             }
             ++i;
-            if (i >= i32(0x3DC164)) break;
+            if (i >= track_effects::count()) break;
         }
     }
     return tail(f_00331DF0, 0x423940 /* "trackefx: could not remove effect" */, i, 0x3E0000);
@@ -212,7 +214,7 @@ static void decomp_00327DB0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     i32(self) = 0x423C10;
-    call(f_002EFFD8, 0x327DDC, i32(self + 4));
+    call(f_002EFFD8, 0x327DDC, scrolling_effect::system(self));
     return tail(frame, f_0032A950, self, b);
 }
 DECOMP_PORT(00327DB0, 0)
@@ -227,53 +229,53 @@ static void decomp_00327DF8(void) {
     Num r24;
     Num r40;
     Num r123;
-    if ((i32(self + 8) & 2) == 0) {
+    if ((scrolling_effect::flags(self) & 2) == 0) {
         if (frame.sp != self + 0x3C) {
-            Num r41 = f32(self + 0x3C);
-            r24 = f32(self + 0xC);
-            Num r49 = f32(self + 0x10);
-            f32(frame.sp) = r41 * r24 + f32(self + 0x40) * f32(self + 0x18) + f32(self + 0x44) * f32(self + 0x24);
-            Num r57 = f32(self + 0x14);
-            f32(frame.sp + 4) = r41 * r49 + f32(self + 0x40) * f32(self + 0x1C) + f32(self + 0x44) * f32(self + 0x28);
-            r40 = r41 * r57 + f32(self + 0x40) * f32(self + 0x20) + f32(self + 0x44) * f32(self + 0x2C);
+            Num r41 = scrolling_effect::offset_x(self);
+            r24 = scrolling_effect::place_x_x(self);
+            Num r49 = scrolling_effect::place_x_y(self);
+            f32(frame.sp) = r41 * r24 + scrolling_effect::offset_y(self) * scrolling_effect::place_y_x(self) + scrolling_effect::offset_z(self) * scrolling_effect::place_z_x(self);
+            Num r57 = scrolling_effect::place_x_z(self);
+            f32(frame.sp + 4) = r41 * r49 + scrolling_effect::offset_y(self) * scrolling_effect::place_y_y(self) + scrolling_effect::offset_z(self) * scrolling_effect::place_z_y(self);
+            r40 = r41 * r57 + scrolling_effect::offset_y(self) * scrolling_effect::place_y_z(self) + scrolling_effect::offset_z(self) * scrolling_effect::place_z_z(self);
         } else {
             Num r21 = f32(frame.sp);
             Num r22 = f32(frame.sp + 4);
             Num r23 = f32(frame.sp + 8);
-            r24 = f32(self + 0xC);
-            Num r29 = f32(self + 0x10);
-            Num r30 = f32(self + 0x28);
-            Num r31 = f32(self + 0x1C);
-            r40 = r21 * f32(self + 0x14) + r22 * f32(self + 0x20) + r23 * f32(self + 0x2C);
-            f32(frame.sp) = r21 * r24 + r22 * f32(self + 0x18) + r23 * f32(self + 0x24);
+            r24 = scrolling_effect::place_x_x(self);
+            Num r29 = scrolling_effect::place_x_y(self);
+            Num r30 = scrolling_effect::place_z_y(self);
+            Num r31 = scrolling_effect::place_y_y(self);
+            r40 = r21 * scrolling_effect::place_x_z(self) + r22 * scrolling_effect::place_y_z(self) + r23 * scrolling_effect::place_z_z(self);
+            f32(frame.sp) = r21 * r24 + r22 * scrolling_effect::place_y_x(self) + r23 * scrolling_effect::place_z_x(self);
             f32(frame.sp + 4) = r21 * r29 + r22 * r31 + r23 * r30;
         }
         f32(frame.sp + 8) = r40;
-        f32(frame.sp) = f32(frame.sp) + f32(self + 0x30);
-        f32(frame.sp + 4) = f32(frame.sp + 4) + f32(self + 0x34);
-        f32(frame.sp + 8) = f32(frame.sp + 8) + f32(self + 0x38);
+        f32(frame.sp) = f32(frame.sp) + scrolling_effect::x(self);
+        f32(frame.sp + 4) = f32(frame.sp + 4) + scrolling_effect::y(self);
+        f32(frame.sp + 8) = f32(frame.sp + 8) + scrolling_effect::z(self);
         if (frame.sp + 0x10 != self + 0x48) {
-            Num r96 = f32(self + 0x48);
-            Num r104 = f32(self + 0x10);
-            f32(frame.sp + 0x10) = r96 * r24 + f32(self + 0x4C) * f32(self + 0x18) + f32(self + 0x50) * f32(self + 0x24);
-            Num r112 = f32(self + 0x2C);
-            f32(frame.sp + 0x14) = r96 * r104 + f32(self + 0x4C) * f32(self + 0x1C) + f32(self + 0x50) * f32(self + 0x28);
-            f32(frame.sp + 0x18) = r96 * f32(self + 0x14) + f32(self + 0x4C) * f32(self + 0x20) + f32(self + 0x50) * r112;
+            Num r96 = scrolling_effect::velocity_x(self);
+            Num r104 = scrolling_effect::place_x_y(self);
+            f32(frame.sp + 0x10) = r96 * r24 + scrolling_effect::velocity_y(self) * scrolling_effect::place_y_x(self) + scrolling_effect::velocity_z(self) * scrolling_effect::place_z_x(self);
+            Num r112 = scrolling_effect::place_z_z(self);
+            f32(frame.sp + 0x14) = r96 * r104 + scrolling_effect::velocity_y(self) * scrolling_effect::place_y_y(self) + scrolling_effect::velocity_z(self) * scrolling_effect::place_z_y(self);
+            f32(frame.sp + 0x18) = r96 * scrolling_effect::place_x_z(self) + scrolling_effect::velocity_y(self) * scrolling_effect::place_y_z(self) + scrolling_effect::velocity_z(self) * r112;
         } else {
-            Num r76 = f32(self + 0x50);
-            Num r77 = f32(self + 0x4C);
-            Num r78 = f32(self + 0x48);
-            Num r81 = f32(self + 0x10);
-            Num r85 = f32(self + 0x1C);
-            Num r86 = f32(self + 0x28);
-            Num r87 = f32(self + 0x2C);
-            Num r91 = f32(self + 0x14);
-            Num r92 = f32(self + 0x20);
-            f32(frame.sp + 0x10) = r78 * r24 + r77 * f32(self + 0x18) + r76 * f32(self + 0x24);
+            Num r76 = scrolling_effect::velocity_z(self);
+            Num r77 = scrolling_effect::velocity_y(self);
+            Num r78 = scrolling_effect::velocity_x(self);
+            Num r81 = scrolling_effect::place_x_y(self);
+            Num r85 = scrolling_effect::place_y_y(self);
+            Num r86 = scrolling_effect::place_z_y(self);
+            Num r87 = scrolling_effect::place_z_z(self);
+            Num r91 = scrolling_effect::place_x_z(self);
+            Num r92 = scrolling_effect::place_y_z(self);
+            f32(frame.sp + 0x10) = r78 * r24 + r77 * scrolling_effect::place_y_x(self) + r76 * scrolling_effect::place_z_x(self);
             f32(frame.sp + 0x14) = r78 * r81 + r77 * r85 + r76 * r86;
             f32(frame.sp + 0x18) = r78 * r91 + r77 * r92 + r76 * r87;
         }
-        v15 = i32(self + 0x5C);
+        v15 = scrolling_effect::is_on(self);
     } else {
         int32_t v12 = i32(self + 0x44);
         u64(frame.sp) = u64(self + 0x3C);
@@ -281,25 +283,25 @@ static void decomp_00327DF8(void) {
         int32_t v14 = i32(self + 0x50);
         u64(frame.sp + 0x10) = u64(self + 0x48);
         i32(frame.sp + 0x18) = v14;
-        v15 = i32(self + 0x5C);
+        v15 = scrolling_effect::is_on(self);
     }
     if (v15 != 0) {
         call(f_00327CC0, 0x328058, frame.sp);
         v15 = result();
         r123 = result_f();
-        if (!(f32(self + 0x54) < r123)) {
-            v15 = i32(self + 8) & 1;
+        if (!(scrolling_effect::reach_squared(self) < r123)) {
+            v15 = scrolling_effect::flags(self) & 1;
             if (v15 == 0) {
-                v137 = i32(self + 4);
+                v137 = scrolling_effect::system(self);
             } else {
                 Num r129 = f32(self + 0x60);
                 Num r131 = f32(self + 0x68) + x0;
                 f32(self + 0x68) = r131;
                 if (r129 + f32(self + 0x64) < r131) i32(self + 0x68) = 0;
                 if (f32(self + 0x68) < r129) return ret(v15);
-                v137 = i32(self + 4);
+                v137 = scrolling_effect::system(self);
             }
-            v15 = call_at(i32(i32(v137) + 0x18), 0x3280E4, v137, frame.sp, frame.sp + 0x10, i16(0x406408), -1, Num(f32(self + 0x58)));
+            v15 = call_at(i32(i32(v137) + 0x18), 0x3280E4, v137, frame.sp, frame.sp + 0x10, i16(0x406408), -1, Num(scrolling_effect::random_scalar(self)));
         }
     }
     return ret(v15);
@@ -322,14 +324,14 @@ static void decomp_003280F8(void) {
     }
     int32_t v37 = call(f_003032B0, 0x328170, v27);
     int32_t v45 = i32(i32(b) + 0x28);
-    i32(self + 4) = v37;
+    scrolling_effect::system(self) = v37;
     Num r50 = call_f_at(v45, 0x328194, b, 0x423980 /* "dist" */, Num(1000.0f));
     int32_t v56 = i32(i32(b) + 0x28);
-    f32(self + 0x54) = r50 * r50;
+    scrolling_effect::reach_squared(self) = r50 * r50;
     call_at(v56, 0x3281BC, b, 0x423988 /* "random_scalar" */, Num(1.0f));
     v60 = result();
     r62 = result_f();
-    f32(self + 0x58) = r62;
+    scrolling_effect::random_scalar(self) = r62;
     if (v18 != 0) {
         v60 = call_at(i32(i32(b) + 0x54), 0x3281E0, b, 0x423998 /* "period" */);
         if (v60 != 0) {
@@ -359,14 +361,14 @@ static void decomp_00328290(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     int32_t v15 = call(f_00329EE8, 0x3282C4, self);
-    int32_t v19 = i32(self + 0x58);
+    int32_t v19 = light_bugs::detail_count(self);
     if (v15 != v19) {
         v19 = 0x20;
         int32_t v22 = quotient(0x20, v15 + 1);
-        int32_t v24 = i32(self + 0x44);
+        int32_t v24 = light_bugs::step_count(self);
         int32_t v29 = 0;
         Num r31 = 1.0f - (x0 + x0);
-        i32(self + 0x44) = v24 + 1;
+        light_bugs::step_count(self) = v24 + 1;
         if (v22 > 0) {
             int32_t v33 = self + 0x68;
             int32_t v34 = self + 0x5C;
@@ -430,7 +432,7 @@ static void decomp_00328450(void) {
     int32_t v72;
     v10 = call(f_00329EE8, 0x328474, self);
     v16 = v10 + 1;
-    if (v10 != i32(self + 0x58)) {
+    if (v10 != light_bugs::detail_count(self)) {
         v17 = 0;
         v19 = quotient(0x20, v16);
         v22 = 0;
@@ -569,41 +571,41 @@ static void decomp_00328758(void) {
     u64(self + 0x10) = u64(frame.sp);
     i32(self + 0x18) = v33;
     if (self + 4 != frame.sp && self + 4 != frame.sp + 0x10) {
-        f32(self + 4) = r28 * r28 - r30 * r26;
-        f32(self + 8) = r30 * r31 - r25 * r28;
-        f32(self + 0xC) = f32(frame.sp) * f32(frame.sp + 0x14) - f32(frame.sp + 4) * f32(frame.sp + 0x10);
+        light_bugs::place_x_x(self) = r28 * r28 - r30 * r26;
+        light_bugs::place_x_y(self) = r30 * r31 - r25 * r28;
+        light_bugs::place_x_z(self) = f32(frame.sp) * f32(frame.sp + 0x14) - f32(frame.sp + 4) * f32(frame.sp + 0x10);
     } else {
-        f32(self + 4) = r28 * r28 - r30 * r26;
-        f32(self + 0xC) = r25 * r26 - r28 * r31;
-        f32(self + 8) = r30 * r31 - r25 * r28;
+        light_bugs::place_x_x(self) = r28 * r28 - r30 * r26;
+        light_bugs::place_x_z(self) = r25 * r26 - r28 * r31;
+        light_bugs::place_x_y(self) = r30 * r31 - r25 * r28;
     }
     if (self + 0x1C != self + 4 && self + 0x1C != self + 0x10) {
-        Num r54 = f32(self + 0xC);
-        f32(self + 0x1C) = f32(self + 8) * f32(self + 0x18) - r54 * f32(self + 0x14);
-        f32(self + 0x20) = r54 * f32(self + 0x10) - f32(self + 4) * f32(self + 0x18);
-        f32(self + 0x24) = f32(self + 4) * f32(self + 0x14) - f32(self + 8) * f32(self + 0x10);
+        Num r54 = light_bugs::place_x_z(self);
+        light_bugs::place_z_x(self) = light_bugs::place_x_y(self) * light_bugs::place_y_z(self) - r54 * light_bugs::place_y_y(self);
+        light_bugs::place_z_y(self) = r54 * light_bugs::place_y_x(self) - light_bugs::place_x_x(self) * light_bugs::place_y_z(self);
+        light_bugs::place_z_z(self) = light_bugs::place_x_x(self) * light_bugs::place_y_y(self) - light_bugs::place_x_y(self) * light_bugs::place_y_x(self);
     } else {
-        Num r69 = f32(self + 0x14);
-        Num r70 = f32(self + 0x18);
-        Num r71 = f32(self + 8);
-        Num r72 = f32(self + 0xC);
-        Num r73 = f32(self + 0x10);
-        Num r76 = f32(self + 4);
-        f32(self + 0x1C) = r71 * r70 - r72 * r69;
-        f32(self + 0x24) = r76 * r69 - r71 * r73;
-        f32(self + 0x20) = r72 * r73 - r76 * r70;
+        Num r69 = light_bugs::place_y_y(self);
+        Num r70 = light_bugs::place_y_z(self);
+        Num r71 = light_bugs::place_x_y(self);
+        Num r72 = light_bugs::place_x_z(self);
+        Num r73 = light_bugs::place_y_x(self);
+        Num r76 = light_bugs::place_x_x(self);
+        light_bugs::place_z_x(self) = r71 * r70 - r72 * r69;
+        light_bugs::place_z_z(self) = r76 * r69 - r71 * r73;
+        light_bugs::place_z_y(self) = r72 * r73 - r76 * r70;
     }
     Num r81 = f32(b + 0x30);
     Num r83 = f32(b + 0x34);
     Num r85 = f32(b + 0x2C);
     int32_t v92 = i32(i32(c) + 0x14);
-    f32(self + 0x34) = sqrt(r85 * r85 + r81 * r81 + r83 * r83);
-    f32(self + 0x38) = f32(b + 0x38);
-    f32(self + 0x3C) = f32(b + 0x3C);
+    light_bugs::length(self) = sqrt(r85 * r85 + r81 * r81 + r83 * r83);
+    light_bugs::radius_at_lamp(self) = f32(b + 0x38);
+    light_bugs::radius_at_end(self) = f32(b + 0x3C);
     int32_t v96 = call_at(v92, 0x32895C, c, 0x423A60 /* "texture" */, c, b + 0x2C, b);
     int32_t v101 = call(f_00355290, 0x328968, v96, 0);
     int32_t v104 = i32(c);
-    i32(self + 0x44) = 0;
+    light_bugs::step_count(self) = 0;
     int32_t v107 = i32(v104 + 0x54);
     i32(self + 0x40) = v101;
     int32_t v110 = call_at(v107, 0x328988, c, 0x423A68 /* "lod" */, v104);
@@ -617,9 +619,9 @@ static void decomp_003289B0(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r17 = call_f(f_002E8648, 0x3289E4, Num(0.0f), Num(f32(self + 0x34)));
-    Num r20 = f32(self + 0x38);
-    Num r33 = call_f(f_002E8648, 0x328A1C, Num(0.0f), Num((r20 + (f32(self + 0x3C) - r20) * (r17 / f32(self + 0x34))) * 0.7071f));
+    Num r17 = call_f(f_002E8648, 0x3289E4, Num(0.0f), Num(light_bugs::length(self)));
+    Num r20 = light_bugs::radius_at_lamp(self);
+    Num r33 = call_f(f_002E8648, 0x328A1C, Num(0.0f), Num((r20 + (light_bugs::radius_at_end(self) - r20) * (r17 / light_bugs::length(self))) * 0.7071f));
     Num r35 = -r33;
     f32(frame.sp) = call_f(f_002E8648, 0x328A30, r35, r33);
     f32(frame.sp + 4) = r17;
@@ -628,26 +630,26 @@ static void decomp_003289B0(void) {
     if (b != frame.sp) {
         Num r68 = f32(frame.sp);
         Num r69 = f32(frame.sp + 4);
-        f32(b) = r68 * f32(self + 4) + r69 * f32(self + 0x10) + r45 * f32(self + 0x1C);
-        f32(b + 4) = r68 * f32(self + 8) + r69 * f32(self + 0x14) + r45 * f32(self + 0x20);
-        f32(b + 8) = r68 * f32(self + 0xC) + r69 * f32(self + 0x18) + r45 * f32(self + 0x24);
+        f32(b) = r68 * light_bugs::place_x_x(self) + r69 * light_bugs::place_y_x(self) + r45 * light_bugs::place_z_x(self);
+        f32(b + 4) = r68 * light_bugs::place_x_y(self) + r69 * light_bugs::place_y_y(self) + r45 * light_bugs::place_z_y(self);
+        f32(b + 8) = r68 * light_bugs::place_x_z(self) + r69 * light_bugs::place_y_z(self) + r45 * light_bugs::place_z_z(self);
     } else {
         Num r50 = f32(frame.sp);
         Num r51 = f32(frame.sp + 4);
-        Num r56 = f32(self + 0xC);
-        Num r57 = f32(self + 0x18);
-        Num r58 = f32(self + 0x24);
-        Num r59 = f32(self + 0x10);
-        Num r63 = f32(self + 0x1C);
-        Num r64 = f32(self + 4);
-        f32(frame.sp + 4) = r50 * f32(self + 8) + r51 * f32(self + 0x14) + r45 * f32(self + 0x20);
+        Num r56 = light_bugs::place_x_z(self);
+        Num r57 = light_bugs::place_y_z(self);
+        Num r58 = light_bugs::place_z_z(self);
+        Num r59 = light_bugs::place_y_x(self);
+        Num r63 = light_bugs::place_z_x(self);
+        Num r64 = light_bugs::place_x_x(self);
+        f32(frame.sp + 4) = r50 * light_bugs::place_x_y(self) + r51 * light_bugs::place_y_y(self) + r45 * light_bugs::place_z_y(self);
         f32(frame.sp) = r50 * r64 + r51 * r59 + r45 * r63;
         f32(frame.sp + 8) = r50 * r56 + r51 * r57 + r45 * r58;
     }
     Num r94 = f32(b + 8);
-    f32(b) = f32(b) + f32(self + 0x28);
-    f32(b + 4) = f32(b + 4) + f32(self + 0x2C);
-    Num r97 = f32(self + 0x30);
+    f32(b) = f32(b) + light_bugs::x(self);
+    f32(b + 4) = f32(b + 4) + light_bugs::y(self);
+    Num r97 = light_bugs::z(self);
     i32(frame.sp + 0x10) = 0;
     i32(frame.sp + 0x14) = 0;
     i32(frame.sp + 0x18) = 0;
@@ -666,30 +668,30 @@ static void decomp_00328B98(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r7 = f32(self + 0x10);
-    Num r9 = f32(b) - f32(self + 0x28);
+    Num r7 = light_bugs::place_y_x(self);
+    Num r9 = f32(b) - light_bugs::x(self);
     Num r10 = f32(b + 4);
     Num r11 = f32(b + 8);
     f32(frame.sp) = r9;
-    Num r14 = r10 - f32(self + 0x2C);
+    Num r14 = r10 - light_bugs::y(self);
     f32(frame.sp + 4) = r14;
-    Num r16 = r11 - f32(self + 0x30);
+    Num r16 = r11 - light_bugs::z(self);
     f32(frame.sp + 8) = r16;
-    Num r21 = r9 * r7 + r14 * f32(self + 0x14) + r16 * f32(self + 0x18);
+    Num r21 = r9 * r7 + r14 * light_bugs::place_y_y(self) + r16 * light_bugs::place_y_z(self);
     int32_t v23 = 0;
     if (!(r21 < 0.0f)) {
-        Num r24 = f32(self + 0x34);
+        Num r24 = light_bugs::length(self);
         if (!(r24 < r21)) {
             Num r26 = -r21;
-            Num r27 = f32(self + 0x38);
+            Num r27 = light_bugs::radius_at_lamp(self);
             Num r28 = r21 / r24;
-            Num r29 = f32(self + 0x3C);
+            Num r29 = light_bugs::radius_at_end(self);
             Num r32 = r9 + r7 * r26;
             f32(frame.sp + 0x10) = r32;
             Num r34 = r27 + (r29 - r27) * r28;
-            Num r38 = r14 + f32(self + 0x14) * r26;
+            Num r38 = r14 + light_bugs::place_y_y(self) * r26;
             f32(frame.sp + 0x14) = r38;
-            Num r41 = r16 + f32(self + 0x18) * r26;
+            Num r41 = r16 + light_bugs::place_y_z(self) * r26;
             Num r44 = r32 * r32 + r38 * r38 + r41 * r41;
             f32(frame.sp + 0x18) = r41;
             if (!(r34 * r34 < r44)) v23 = to_int((1.0f - r28 * 0.5f) * ((1.0f - sqrt(r44) / r34) * 255.0f)) & 0xFF;
@@ -705,7 +707,7 @@ static void decomp_00328CD0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     i32(self) = 0x423BB0;
-    call(f_0034B968, 0x328CFC, i32(self + 4));
+    call(f_0034B968, 0x328CFC, swinging_effect::model(self));
     return tail(frame, f_0032A950, self, b);
 }
 DECOMP_PORT(00328CD0, 0)
@@ -716,23 +718,23 @@ static void decomp_00328D18(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     Num r15;
-    if (i32(self + 0x7C) == 0) {
-        r15 = x0 * f32(self + 0x68);
+    if (swinging_effect::has_limit(self) == 0) {
+        r15 = x0 * swinging_effect::speed(self);
     } else {
-        Num r9 = f32(self + 0x78);
-        Num r13 = f32(self + 0x70);
-        Num r14 = f32(self + 0x74);
-        r15 = r9 * x0 * f32(self + 0x68);
+        Num r9 = swinging_effect::direction(self);
+        Num r13 = swinging_effect::angle(self);
+        Num r14 = swinging_effect::max_angle(self);
+        r15 = r9 * x0 * swinging_effect::speed(self);
         Num r17 = r13 + r15;
         if (!(r14 * r14 < r17 * r17)) {
-            f32(self + 0x70) = r17;
+            swinging_effect::angle(self) = r17;
         } else {
             Num r22 = -1.0f;
             Num r27 = r9 * (r14 + r14 - abs(r17));
             r15 = r27 - r13;
-            f32(self + 0x70) = r27;
+            swinging_effect::angle(self) = r27;
             if (0.0f < r9) r22 = 1.0f;
-            f32(self + 0x78) = -r22;
+            swinging_effect::direction(self) = -r22;
         }
     }
     Num r34 = call_f(f_0039BB28, 0x328DC0, r15);
@@ -748,25 +750,25 @@ static void decomp_00328D18(void) {
     i32(frame.sp + 0x14) = 0;
     i32(frame.sp + 0x1C) = 0;
     Num r44 = f32(frame.sp + 4);
-    Num r45 = f32(self + 8);
-    Num r46 = f32(self + 0x14);
-    Num r47 = f32(self + 0x20);
-    Num r54 = f32(self + 0xC);
-    Num r58 = f32(self + 0x18);
-    Num r59 = f32(self + 0x24);
-    Num r60 = f32(self + 0x10);
-    Num r64 = f32(self + 0x1C);
-    Num r68 = f32(self + 0x28);
+    Num r45 = swinging_effect::turned_x_x(self);
+    Num r46 = swinging_effect::turned_y_x(self);
+    Num r47 = swinging_effect::turned_z_x(self);
+    Num r54 = swinging_effect::turned_x_y(self);
+    Num r58 = swinging_effect::turned_y_y(self);
+    Num r59 = swinging_effect::turned_z_y(self);
+    Num r60 = swinging_effect::turned_x_z(self);
+    Num r64 = swinging_effect::turned_y_z(self);
+    Num r68 = swinging_effect::turned_z_z(self);
     Num r74 = r60 * r39 + r64 * r44 + r68 * r34;
-    f32(self + 8) = r45 * r34 + r46 * r44 + r47 * r40;
-    f32(self + 0x10) = r60 * r34 + r64 * r44 + r68 * r40;
-    f32(self + 0x28) = r74;
-    f32(self + 0x14) = r45 * r44 + r46 * 1.0f + r47 * r44;
-    f32(self + 0x20) = r45 * r39 + r46 * r44 + r47 * r34;
-    f32(self + 0xC) = r54 * r34 + r58 * r44 + r59 * r40;
-    f32(self + 0x18) = r54 * r44 + r58 * 1.0f + r59 * r44;
-    f32(self + 0x24) = r54 * r39 + r58 * r44 + r59 * r34;
-    f32(self + 0x1C) = r60 * r44 + r64 * 1.0f + r68 * r44;
+    swinging_effect::turned_x_x(self) = r45 * r34 + r46 * r44 + r47 * r40;
+    swinging_effect::turned_x_z(self) = r60 * r34 + r64 * r44 + r68 * r40;
+    swinging_effect::turned_z_z(self) = r74;
+    swinging_effect::turned_y_x(self) = r45 * r44 + r46 * 1.0f + r47 * r44;
+    swinging_effect::turned_z_x(self) = r45 * r39 + r46 * r44 + r47 * r34;
+    swinging_effect::turned_x_y(self) = r54 * r34 + r58 * r44 + r59 * r40;
+    swinging_effect::turned_y_y(self) = r54 * r44 + r58 * 1.0f + r59 * r44;
+    swinging_effect::turned_z_y(self) = r54 * r39 + r58 * r44 + r59 * r34;
+    swinging_effect::turned_y_z(self) = r60 * r44 + r64 * 1.0f + r68 * r44;
     return ret_f(r74, self + 8);
 }
 DECOMP_PORT(00328D18, kDiffFloatRet)
@@ -776,58 +778,58 @@ static void decomp_00328ED0(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     if (frame.sp + 0x24 != self + 0x2C) {
-        Num r32 = f32(self + 0x2C);
-        f32(frame.sp + 0x24) = r32 * f32(self + 0x38) + f32(self + 0x30) * f32(self + 0x44) + f32(self + 0x34) * f32(self + 0x50);
-        f32(frame.sp + 0x28) = r32 * f32(self + 0x3C) + f32(self + 0x30) * f32(self + 0x48) + f32(self + 0x34) * f32(self + 0x54);
-        f32(frame.sp + 0x2C) = r32 * f32(self + 0x40) + f32(self + 0x30) * f32(self + 0x4C) + f32(self + 0x34) * f32(self + 0x58);
+        Num r32 = swinging_effect::offset_x(self);
+        f32(frame.sp + 0x24) = r32 * swinging_effect::place_x_x(self) + swinging_effect::offset_y(self) * swinging_effect::place_y_x(self) + swinging_effect::offset_z(self) * swinging_effect::place_z_x(self);
+        f32(frame.sp + 0x28) = r32 * swinging_effect::place_x_y(self) + swinging_effect::offset_y(self) * swinging_effect::place_y_y(self) + swinging_effect::offset_z(self) * swinging_effect::place_z_y(self);
+        f32(frame.sp + 0x2C) = r32 * swinging_effect::place_x_z(self) + swinging_effect::offset_y(self) * swinging_effect::place_y_z(self) + swinging_effect::offset_z(self) * swinging_effect::place_z_z(self);
     } else {
-        Num r11 = f32(self + 0x2C);
+        Num r11 = swinging_effect::offset_x(self);
         Num r12 = f32(frame.sp + 0x28);
         Num r13 = f32(frame.sp + 0x2C);
-        Num r20 = f32(self + 0x40);
-        Num r21 = f32(self + 0x4C);
-        Num r22 = f32(self + 0x58);
-        Num r23 = f32(self + 0x44);
-        Num r27 = f32(self + 0x50);
-        Num r28 = f32(self + 0x38);
-        f32(frame.sp + 0x28) = r11 * f32(self + 0x3C) + r12 * f32(self + 0x48) + r13 * f32(self + 0x54);
-        f32(self + 0x2C) = r11 * r28 + r12 * r23 + r13 * r27;
+        Num r20 = swinging_effect::place_x_z(self);
+        Num r21 = swinging_effect::place_y_z(self);
+        Num r22 = swinging_effect::place_z_z(self);
+        Num r23 = swinging_effect::place_y_x(self);
+        Num r27 = swinging_effect::place_z_x(self);
+        Num r28 = swinging_effect::place_x_x(self);
+        f32(frame.sp + 0x28) = r11 * swinging_effect::place_x_y(self) + r12 * swinging_effect::place_y_y(self) + r13 * swinging_effect::place_z_y(self);
+        swinging_effect::offset_x(self) = r11 * r28 + r12 * r23 + r13 * r27;
         f32(frame.sp + 0x2C) = r11 * r20 + r12 * r21 + r13 * r22;
     }
-    f32(frame.sp + 0x24) = f32(frame.sp + 0x24) + f32(self + 0x5C);
-    f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + f32(self + 0x60);
-    f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + f32(self + 0x64);
+    f32(frame.sp + 0x24) = f32(frame.sp + 0x24) + swinging_effect::x(self);
+    f32(frame.sp + 0x28) = f32(frame.sp + 0x28) + swinging_effect::y(self);
+    f32(frame.sp + 0x2C) = f32(frame.sp + 0x2C) + swinging_effect::z(self);
     if (frame.sp != self + 8 && frame.sp != self + 0x38) {
-        Num r67 = f32(self + 0x38);
-        Num r68 = f32(self + 8);
-        f32(frame.sp) = r67 * r68 + f32(self + 0x44) * f32(self + 0xC) + f32(self + 0x50) * f32(self + 0x10);
-        f32(frame.sp + 0xC) = r67 * f32(self + 0x14) + f32(self + 0x44) * f32(self + 0x18) + f32(self + 0x50) * f32(self + 0x1C);
-        f32(frame.sp + 0x18) = r67 * f32(self + 0x20) + f32(self + 0x44) * f32(self + 0x24) + f32(self + 0x50) * f32(self + 0x28);
-        f32(frame.sp + 4) = f32(self + 0x3C) * r68 + f32(self + 0x48) * f32(self + 0xC) + f32(self + 0x54) * f32(self + 0x10);
-        f32(frame.sp + 0x10) = f32(self + 0x3C) * f32(self + 0x14) + f32(self + 0x48) * f32(self + 0x18) + f32(self + 0x54) * f32(self + 0x1C);
-        f32(frame.sp + 0x1C) = f32(self + 0x3C) * f32(self + 0x20) + f32(self + 0x48) * f32(self + 0x24) + f32(self + 0x54) * f32(self + 0x28);
-        f32(frame.sp + 8) = f32(self + 0x40) * r68 + f32(self + 0x4C) * f32(self + 0xC) + f32(self + 0x58) * f32(self + 0x10);
-        f32(frame.sp + 0x14) = f32(self + 0x40) * f32(self + 0x14) + f32(self + 0x4C) * f32(self + 0x18) + f32(self + 0x58) * f32(self + 0x1C);
-        f32(frame.sp + 0x20) = f32(self + 0x40) * f32(self + 0x20) + f32(self + 0x4C) * f32(self + 0x24) + f32(self + 0x58) * f32(self + 0x28);
+        Num r67 = swinging_effect::place_x_x(self);
+        Num r68 = swinging_effect::turned_x_x(self);
+        f32(frame.sp) = r67 * r68 + swinging_effect::place_y_x(self) * swinging_effect::turned_x_y(self) + swinging_effect::place_z_x(self) * swinging_effect::turned_x_z(self);
+        f32(frame.sp + 0xC) = r67 * swinging_effect::turned_y_x(self) + swinging_effect::place_y_x(self) * swinging_effect::turned_y_y(self) + swinging_effect::place_z_x(self) * swinging_effect::turned_y_z(self);
+        f32(frame.sp + 0x18) = r67 * swinging_effect::turned_z_x(self) + swinging_effect::place_y_x(self) * swinging_effect::turned_z_y(self) + swinging_effect::place_z_x(self) * swinging_effect::turned_z_z(self);
+        f32(frame.sp + 4) = swinging_effect::place_x_y(self) * r68 + swinging_effect::place_y_y(self) * swinging_effect::turned_x_y(self) + swinging_effect::place_z_y(self) * swinging_effect::turned_x_z(self);
+        f32(frame.sp + 0x10) = swinging_effect::place_x_y(self) * swinging_effect::turned_y_x(self) + swinging_effect::place_y_y(self) * swinging_effect::turned_y_y(self) + swinging_effect::place_z_y(self) * swinging_effect::turned_y_z(self);
+        f32(frame.sp + 0x1C) = swinging_effect::place_x_y(self) * swinging_effect::turned_z_x(self) + swinging_effect::place_y_y(self) * swinging_effect::turned_z_y(self) + swinging_effect::place_z_y(self) * swinging_effect::turned_z_z(self);
+        f32(frame.sp + 8) = swinging_effect::place_x_z(self) * r68 + swinging_effect::place_y_z(self) * swinging_effect::turned_x_y(self) + swinging_effect::place_z_z(self) * swinging_effect::turned_x_z(self);
+        f32(frame.sp + 0x14) = swinging_effect::place_x_z(self) * swinging_effect::turned_y_x(self) + swinging_effect::place_y_z(self) * swinging_effect::turned_y_y(self) + swinging_effect::place_z_z(self) * swinging_effect::turned_y_z(self);
+        f32(frame.sp + 0x20) = swinging_effect::place_x_z(self) * swinging_effect::turned_z_x(self) + swinging_effect::place_y_z(self) * swinging_effect::turned_z_y(self) + swinging_effect::place_z_z(self) * swinging_effect::turned_z_z(self);
     } else {
-        Num r144 = f32(self + 0x24);
-        Num r145 = f32(self + 0x28);
-        Num r146 = f32(self + 0x58);
-        Num r147 = f32(self + 0x20);
-        Num r148 = f32(self + 0x3C);
-        Num r149 = f32(self + 0x48);
-        Num r150 = f32(self + 0x54);
-        Num r151 = f32(self + 0x40);
-        Num r155 = f32(self + 0x4C);
-        Num r156 = f32(self + 0x44);
-        Num r160 = f32(self + 0x50);
-        Num r161 = f32(self + 0x38);
-        Num r162 = f32(self + 0xC);
-        Num r166 = f32(self + 0x10);
-        Num r167 = f32(self + 0x14);
-        Num r168 = f32(self + 0x18);
-        Num r169 = f32(self + 0x1C);
-        Num r170 = f32(self + 8);
+        Num r144 = swinging_effect::turned_z_y(self);
+        Num r145 = swinging_effect::turned_z_z(self);
+        Num r146 = swinging_effect::place_z_z(self);
+        Num r147 = swinging_effect::turned_z_x(self);
+        Num r148 = swinging_effect::place_x_y(self);
+        Num r149 = swinging_effect::place_y_y(self);
+        Num r150 = swinging_effect::place_z_y(self);
+        Num r151 = swinging_effect::place_x_z(self);
+        Num r155 = swinging_effect::place_y_z(self);
+        Num r156 = swinging_effect::place_y_x(self);
+        Num r160 = swinging_effect::place_z_x(self);
+        Num r161 = swinging_effect::place_x_x(self);
+        Num r162 = swinging_effect::turned_x_y(self);
+        Num r166 = swinging_effect::turned_x_z(self);
+        Num r167 = swinging_effect::turned_y_x(self);
+        Num r168 = swinging_effect::turned_y_y(self);
+        Num r169 = swinging_effect::turned_y_z(self);
+        Num r170 = swinging_effect::turned_x_x(self);
         f32(frame.sp + 0x20) = r151 * r147 + r155 * r144 + r146 * r145;
         f32(frame.sp) = r161 * r170 + r156 * r162 + r160 * r166;
         f32(frame.sp + 0xC) = r161 * r167 + r156 * r168 + r160 * r169;
@@ -838,7 +840,7 @@ static void decomp_00328ED0(void) {
         f32(frame.sp + 8) = r151 * r170 + r155 * r162 + r146 * r166;
         f32(frame.sp + 0x14) = r151 * r167 + r155 * r168 + r146 * r169;
     }
-    return ret(call(f_0034BF78, 0x329248, i32(self + 4), frame.sp));
+    return ret(call(f_0034BF78, 0x329248, swinging_effect::model(self), frame.sp));
 }
 DECOMP_PORT(00328ED0, 0)
 
@@ -900,33 +902,33 @@ static void decomp_00329260(void) {
     } else {
         if (self + 8 != frame.sp + 0x30) {
             r52 = f32(frame.sp + 0x28);
-            f32(self + 8) = f32(frame.sp + 0x24) * r46 - r52 * r47;
-            f32(self + 0xC) = r52 * r48 - r44 * r46;
-            f32(self + 0x10) = f32(frame.sp + 0x20) * f32(frame.sp + 0x34) - f32(frame.sp + 0x24) * f32(frame.sp + 0x30);
+            swinging_effect::turned_x_x(self) = f32(frame.sp + 0x24) * r46 - r52 * r47;
+            swinging_effect::turned_x_y(self) = r52 * r48 - r44 * r46;
+            swinging_effect::turned_x_z(self) = f32(frame.sp + 0x20) * f32(frame.sp + 0x34) - f32(frame.sp + 0x24) * f32(frame.sp + 0x30);
             goto L3293C8;
         }
         r51 = f32(frame.sp + 0x28);
     }
     r64 = f32(frame.sp + 0x24);
-    f32(self + 8) = r64 * r46 - r51 * r47;
-    f32(self + 0xC) = r51 * r48 - r44 * r46;
-    f32(self + 0x10) = r44 * r47 - r64 * r48;
+    swinging_effect::turned_x_x(self) = r64 * r46 - r51 * r47;
+    swinging_effect::turned_x_y(self) = r51 * r48 - r44 * r46;
+    swinging_effect::turned_x_z(self) = r44 * r47 - r64 * r48;
 L3293C8:
     if (self + 0x20 != self + 8 && self + 0x20 != self + 0x14) {
-        r75 = f32(self + 0x10);
-        f32(self + 0x20) = f32(self + 0xC) * f32(self + 0x1C) - r75 * f32(self + 0x18);
-        f32(self + 0x24) = r75 * f32(self + 0x14) - f32(self + 8) * f32(self + 0x1C);
-        f32(self + 0x28) = f32(self + 8) * f32(self + 0x18) - f32(self + 0xC) * f32(self + 0x14);
+        r75 = swinging_effect::turned_x_z(self);
+        swinging_effect::turned_z_x(self) = swinging_effect::turned_x_y(self) * swinging_effect::turned_y_z(self) - r75 * swinging_effect::turned_y_y(self);
+        swinging_effect::turned_z_y(self) = r75 * swinging_effect::turned_y_x(self) - swinging_effect::turned_x_x(self) * swinging_effect::turned_y_z(self);
+        swinging_effect::turned_z_z(self) = swinging_effect::turned_x_x(self) * swinging_effect::turned_y_y(self) - swinging_effect::turned_x_y(self) * swinging_effect::turned_y_x(self);
     } else {
-        r90 = f32(self + 0x18);
-        r91 = f32(self + 0x1C);
-        r92 = f32(self + 0xC);
-        r93 = f32(self + 0x10);
-        r94 = f32(self + 0x14);
-        r97 = f32(self + 8);
-        f32(self + 0x20) = r92 * r91 - r93 * r90;
-        f32(self + 0x28) = r97 * r90 - r92 * r94;
-        f32(self + 0x24) = r93 * r94 - r97 * r91;
+        r90 = swinging_effect::turned_y_y(self);
+        r91 = swinging_effect::turned_y_z(self);
+        r92 = swinging_effect::turned_x_y(self);
+        r93 = swinging_effect::turned_x_z(self);
+        r94 = swinging_effect::turned_y_x(self);
+        r97 = swinging_effect::turned_x_x(self);
+        swinging_effect::turned_z_x(self) = r92 * r91 - r93 * r90;
+        swinging_effect::turned_z_z(self) = r97 * r90 - r92 * r94;
+        swinging_effect::turned_z_y(self) = r93 * r94 - r97 * r91;
     }
     call(f_00329728, 0x329474, self, b, v49, v50);
     u64(self + 0x38) = u64(self + 8);
@@ -969,29 +971,29 @@ static void decomp_003294F0(void) {
     u64(self + 0x14) = u64(frame.sp);
     i32(self + 0x1C) = v31;
     if (self + 8 != frame.sp && self + 8 != frame.sp + 0x10) {
-        f32(self + 8) = r26 * r26 - r28 * r24;
-        f32(self + 0xC) = r28 * r29 - r23 * r26;
-        f32(self + 0x10) = f32(frame.sp) * f32(frame.sp + 0x14) - f32(frame.sp + 4) * f32(frame.sp + 0x10);
+        swinging_effect::turned_x_x(self) = r26 * r26 - r28 * r24;
+        swinging_effect::turned_x_y(self) = r28 * r29 - r23 * r26;
+        swinging_effect::turned_x_z(self) = f32(frame.sp) * f32(frame.sp + 0x14) - f32(frame.sp + 4) * f32(frame.sp + 0x10);
     } else {
-        f32(self + 8) = r26 * r26 - r28 * r24;
-        f32(self + 0x10) = r23 * r24 - r26 * r29;
-        f32(self + 0xC) = r28 * r29 - r23 * r26;
+        swinging_effect::turned_x_x(self) = r26 * r26 - r28 * r24;
+        swinging_effect::turned_x_z(self) = r23 * r24 - r26 * r29;
+        swinging_effect::turned_x_y(self) = r28 * r29 - r23 * r26;
     }
     if (self + 0x20 != self + 8 && self + 0x20 != self + 0x14) {
-        Num r52 = f32(self + 0x10);
-        f32(self + 0x20) = f32(self + 0xC) * f32(self + 0x1C) - r52 * f32(self + 0x18);
-        f32(self + 0x24) = r52 * f32(self + 0x14) - f32(self + 8) * f32(self + 0x1C);
-        f32(self + 0x28) = f32(self + 8) * f32(self + 0x18) - f32(self + 0xC) * f32(self + 0x14);
+        Num r52 = swinging_effect::turned_x_z(self);
+        swinging_effect::turned_z_x(self) = swinging_effect::turned_x_y(self) * swinging_effect::turned_y_z(self) - r52 * swinging_effect::turned_y_y(self);
+        swinging_effect::turned_z_y(self) = r52 * swinging_effect::turned_y_x(self) - swinging_effect::turned_x_x(self) * swinging_effect::turned_y_z(self);
+        swinging_effect::turned_z_z(self) = swinging_effect::turned_x_x(self) * swinging_effect::turned_y_y(self) - swinging_effect::turned_x_y(self) * swinging_effect::turned_y_x(self);
     } else {
-        Num r67 = f32(self + 0x18);
-        Num r68 = f32(self + 0x1C);
-        Num r69 = f32(self + 0xC);
-        Num r70 = f32(self + 0x10);
-        Num r71 = f32(self + 0x14);
-        Num r74 = f32(self + 8);
-        f32(self + 0x20) = r69 * r68 - r70 * r67;
-        f32(self + 0x28) = r74 * r67 - r69 * r71;
-        f32(self + 0x24) = r70 * r71 - r74 * r68;
+        Num r67 = swinging_effect::turned_y_y(self);
+        Num r68 = swinging_effect::turned_y_z(self);
+        Num r69 = swinging_effect::turned_x_y(self);
+        Num r70 = swinging_effect::turned_x_z(self);
+        Num r71 = swinging_effect::turned_y_x(self);
+        Num r74 = swinging_effect::turned_x_x(self);
+        swinging_effect::turned_z_x(self) = r69 * r68 - r70 * r67;
+        swinging_effect::turned_z_z(self) = r74 * r67 - r69 * r71;
+        swinging_effect::turned_z_y(self) = r70 * r71 - r74 * r68;
     }
     call(f_00329728, 0x3296AC, self, c, v31);
     u64(self + 0x38) = u64(self + 8);
@@ -1013,8 +1015,8 @@ static void decomp_00329728(void) {
     int32_t v15 = call_at(i32(i32(b) + 0x14), 0x329758, b, 0x423AB0 /* "model" */);
     int32_t v19 = call(f_0034CE78, 0x329760, v15);
     int32_t v22 = i32(b);
-    i32(self + 4) = v19;
-    f32(self + 0x68) = call_f_at(i32(v22 + 0x24), 0x32977C, b, 0x423AB8 /* "rads_per_sec" */);
+    swinging_effect::model(self) = v19;
+    swinging_effect::speed(self) = call_f_at(i32(v22 + 0x24), 0x32977C, b, 0x423AB8 /* "rads_per_sec" */);
     return tail(frame, f_003297A0, self, b);
 }
 DECOMP_PORT(00329728, kDiffNoResult)
@@ -1027,18 +1029,18 @@ static void decomp_003297A0(void) {
     int32_t v16 = call_at(i32(i32(b) + 0x30), 0x3297D4, b, 0x423AC8 /* "limit_to_arc" */, 0);
     if (v16 != 0) {
         int32_t v20 = i32(b);
-        i32(self + 0x70) = 0;
+        swinging_effect::angle(self) = 0.0f;
         Num r27 = call_f_at(i32(v20 + 0x24), 0x3297F4, b, 0x423AD8 /* "max_angle" */);
-        i32(self + 0x7C) = 1;
-        f32(self + 0x78) = 1.0f;
-        f32(self + 0x74) = r27;
+        swinging_effect::has_limit(self) = 1;
+        swinging_effect::direction(self) = 1.0f;
+        swinging_effect::max_angle(self) = r27;
         if (!(r27 < 0.0f)) {
             v16 = 0;
             if (!(abs(r27) <= 1.1920929e-07f)) return ret(v16);
         }
         return tail(frame, f_00331DF0, 0x423AE8 /* "trackefx: zero or negative max_angle!" */);
     }
-    i32(self + 0x7C) = 0;
+    swinging_effect::has_limit(self) = 0;
     return ret(v16);
 }
 DECOMP_PORT(003297A0, kDiffNoResult)
@@ -1262,32 +1264,32 @@ DECOMP_PORT(00329D40, 0)
 // SwingingTrackEffectInit
 static void decomp_00329D88(void) {
     const int32_t self = arg(0);
-    f32(self + 8) = 1.0f;
-    f32(self + 0x28) = 1.0f;
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    f32(self + 0x18) = 1.0f;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x2C) = 0;
-    i32(self + 0x34) = 0;
-    i32(self + 0x30) = 0;
-    f32(self + 0x38) = 1.0f;
-    f32(self + 0x58) = 1.0f;
-    i32(self + 0x3C) = 0;
-    i32(self + 0x40) = 0;
-    i32(self + 0x44) = 0;
-    f32(self + 0x48) = 1.0f;
-    i32(self + 0x4C) = 0;
-    i32(self + 0x50) = 0;
-    i32(self + 0x54) = 0;
-    i32(self + 0x5C) = 0;
+    swinging_effect::turned_x_x(self) = 1.0f;
+    swinging_effect::turned_z_z(self) = 1.0f;
+    swinging_effect::turned_x_y(self) = 0.0f;
+    swinging_effect::turned_x_z(self) = 0.0f;
+    swinging_effect::turned_y_x(self) = 0.0f;
+    swinging_effect::turned_y_y(self) = 1.0f;
+    swinging_effect::turned_y_z(self) = 0.0f;
+    swinging_effect::turned_z_x(self) = 0.0f;
+    swinging_effect::turned_z_y(self) = 0.0f;
+    swinging_effect::offset_x(self) = 0.0f;
+    swinging_effect::offset_z(self) = 0.0f;
+    swinging_effect::offset_y(self) = 0.0f;
+    swinging_effect::place_x_x(self) = 1.0f;
+    swinging_effect::place_z_z(self) = 1.0f;
+    swinging_effect::place_x_y(self) = 0.0f;
+    swinging_effect::place_x_z(self) = 0.0f;
+    swinging_effect::place_y_x(self) = 0.0f;
+    swinging_effect::place_y_y(self) = 1.0f;
+    swinging_effect::place_y_z(self) = 0.0f;
+    swinging_effect::place_z_x(self) = 0.0f;
+    swinging_effect::place_z_y(self) = 0.0f;
+    swinging_effect::x(self) = 0.0f;
     i32(self) = 0x423BB0;
-    i32(self + 4) = -1;
-    i32(self + 0x64) = 0;
-    i32(self + 0x60) = 0;
+    swinging_effect::model(self) = -1;
+    swinging_effect::z(self) = 0.0f;
+    swinging_effect::y(self) = 0.0f;
     i32(self + 0x6C) = 0;
     return ret(self);
 }
@@ -1298,17 +1300,17 @@ static void decomp_00329E20(void) {
     Frame frame(0x70);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    i32(self + 0x58) = 0;
+    light_bugs::detail_count(self) = 0;
     for (;;) {
-        call(f_003A7068, 0x329E60, frame.sp, 0x423A70 /* "lod%d" */, i32(self + 0x58));
+        call(f_003A7068, 0x329E60, frame.sp, 0x423A70 /* "lod%d" */, light_bugs::detail_count(self));
         if (call_at(i32(i32(b) + 0xC), 0x329E74, b, frame.sp) == 0) break;
         Num r34 = call_f_at(i32(i32(b) + 0x24), 0x329E8C, b, frame.sp);
-        int32_t v35 = i32(self + 0x58);
+        int32_t v35 = light_bugs::detail_count(self);
         f32(self + v35 * 4 + 0x48) = r34 * r34;
-        i32(self + 0x58) = v35 + 1;
+        light_bugs::detail_count(self) = v35 + 1;
         if (v35 + 1 >= 4) break;
     }
-    int32_t v41 = i32(self + 0x58);
+    int32_t v41 = light_bugs::detail_count(self);
     if (v41 <= 0) v41 = call(f_00331DF0, 0x329EC8, 0x423A78 /* "trackefx: effect needs at least 1 lod distance" */);
     return ret(v41);
 }
@@ -1320,7 +1322,7 @@ static void decomp_00329EE8(void) {
     const int32_t self = arg(0);
     int32_t v18;
     Num r9 = call_f(f_00327CC0, 0x329F00, self + 0x28);
-    int32_t v10 = i32(self + 0x58);
+    int32_t v10 = light_bugs::detail_count(self);
     int32_t i = 0;
     if (v10 > 0) {
         int32_t v14 = i * 4;
@@ -1388,7 +1390,7 @@ DECOMP_PORT(00329F58, 0)
 static void decomp_0032A078(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x44) = 0;
+    light_bugs::step_count(self) = 0;
     return;
 }
 DECOMP_PORT(0032A078, 0)
@@ -1397,19 +1399,19 @@ DECOMP_PORT(0032A078, 0)
 static void decomp_0032A080(void) {
     const int32_t self = arg(0);
     i32(self) = 0x423BE0;
-    f32(self + 4) = 1.0f;
-    f32(self + 0x24) = 1.0f;
-    i32(self + 8) = 0;
-    i32(self + 0xC) = 0;
-    i32(self + 0x10) = 0;
-    f32(self + 0x14) = 1.0f;
-    i32(self + 0x18) = 0;
-    i32(self + 0x1C) = 0;
-    i32(self + 0x20) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x30) = 0;
-    i32(self + 0x2C) = 0;
-    i32(self + 0x58) = 0;
+    light_bugs::place_x_x(self) = 1.0f;
+    light_bugs::place_z_z(self) = 1.0f;
+    light_bugs::place_x_y(self) = 0.0f;
+    light_bugs::place_x_z(self) = 0.0f;
+    light_bugs::place_y_x(self) = 0.0f;
+    light_bugs::place_y_y(self) = 1.0f;
+    light_bugs::place_y_z(self) = 0.0f;
+    light_bugs::place_z_x(self) = 0.0f;
+    light_bugs::place_z_y(self) = 0.0f;
+    light_bugs::x(self) = 0.0f;
+    light_bugs::z(self) = 0.0f;
+    light_bugs::y(self) = 0.0f;
+    light_bugs::detail_count(self) = 0;
     i32(self + 0x3DC) = 0;
     return ret(self);
 }
@@ -1453,7 +1455,7 @@ static void decomp_0032A170(void) {
     u64(self + 0x48) = v12;
     i32(self + 0x50) = v13;
     call(f_003280F8, 0x32A1C0, self, c, kKeep, kKeep, v12);
-    i32(self + 0x5C) = 1;
+    scrolling_effect::is_on(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(0032A170, 0)
@@ -1480,7 +1482,7 @@ static void decomp_0032A1D8(void) {
     u64(self + 0x48) = u64(frame.sp);
     i32(self + 0x50) = v35;
     call(f_003280F8, 0x32A288, self, b, v35);
-    i32(self + 0x5C) = 1;
+    scrolling_effect::is_on(self) = 1;
     return ret(1);
 }
 DECOMP_PORT(0032A1D8, 0)
@@ -1499,8 +1501,8 @@ static void decomp_0032A2A8(void) {
     uint64_t v7 = u64(b + 0x28);
     u64(self + 0x2C) = u64(b + 0x20);
     u64(self + 0x34) = v7;
-    int32_t v10 = i32(self + 8) & -3;
-    i32(self + 8) = v10;
+    int32_t v10 = scrolling_effect::flags(self) & -3;
+    scrolling_effect::flags(self) = v10;
     return ret(v10);
 }
 DECOMP_PORT(0032A2A8, 0)
@@ -1522,22 +1524,22 @@ DECOMP_PORT(0032A328, 0)
 // ScrollingTrackEffectInit
 static void decomp_0032A330(void) {
     const int32_t self = arg(0);
-    f32(self + 0xC) = 1.0f;
-    f32(self + 0x2C) = 1.0f;
-    i32(self + 0x10) = 0;
-    i32(self + 0x14) = 0;
-    i32(self + 0x18) = 0;
-    f32(self + 0x1C) = 1.0f;
-    i32(self + 0x20) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x30) = 0;
+    scrolling_effect::place_x_x(self) = 1.0f;
+    scrolling_effect::place_z_z(self) = 1.0f;
+    scrolling_effect::place_x_y(self) = 0.0f;
+    scrolling_effect::place_x_z(self) = 0.0f;
+    scrolling_effect::place_y_x(self) = 0.0f;
+    scrolling_effect::place_y_y(self) = 1.0f;
+    scrolling_effect::place_y_z(self) = 0.0f;
+    scrolling_effect::place_z_x(self) = 0.0f;
+    scrolling_effect::place_z_y(self) = 0.0f;
+    scrolling_effect::x(self) = 0.0f;
     i32(self) = 0x423C10;
-    i32(self + 8) = 2;
-    i32(self + 0x38) = 0;
-    i32(self + 4) = 0;
-    i32(self + 0x34) = 0;
-    i32(self + 0x5C) = 0;
+    scrolling_effect::flags(self) = 2;
+    scrolling_effect::z(self) = 0.0f;
+    scrolling_effect::system(self) = 0;
+    scrolling_effect::y(self) = 0.0f;
+    scrolling_effect::is_on(self) = 0;
     return ret(self);
 }
 DECOMP_PORT(0032A330, 0)
@@ -1572,12 +1574,12 @@ DECOMP_PORT(0032A398, 0)
 static void decomp_0032A428(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
-    int32_t v8 = i32(0x3DC164);
+    int32_t v8 = track_effects::count();
     if (v8 >= 0x18) {
         call(f_00331DF0, 0x32A460, 0x423910 /* "trackefx: exceeded track effect limit of %d" */, 0x18);
-        v8 = i32(0x3DC164);
+        v8 = track_effects::count();
     }
-    i32(0x3DC164) = v8 + 1;
+    track_effects::count() = v8 + 1;
     i32(v8 * 4 + 0x4AEFE8) = self;
     return ret(0x4AEFE8);
 }
@@ -1646,13 +1648,13 @@ static void decomp_0032A640(void) {
     int32_t v2 = 1;
     int32_t i = 0;
     i32(0x3DC16C) = 1;
-    if (i32(0x3DC164) > 0) {
+    if (track_effects::count() > 0) {
         int32_t v13 = i * 4;
         for (;;) {
             int32_t v16 = i32(v13 + 0x4AEFE8);
             ++i;
             call_at(i32(i32(v16) + 0x14), 0x32A69C, v16);
-            v2 = i < i32(0x3DC164);
+            v2 = i < track_effects::count();
             v13 = i * 4;
             if (v2 == 0) break;
         }
@@ -1671,13 +1673,13 @@ static void decomp_0032A6D0(void) {
         v17 = 1;
         i32(0x3DC168) = 1;
         int32_t i = 0;
-        if (i32(0x3DC164) > 0) {
+        if (track_effects::count() > 0) {
             int32_t v25 = i * 4;
             for (;;) {
                 int32_t v29 = i32(v25 + 0x4AEFE8);
                 ++i;
                 call_at(i32(i32(v29) + 0x10), 0x32A760, v29, r10);
-                v17 = i < i32(0x3DC164);
+                v17 = i < track_effects::count();
                 v25 = i * 4;
                 if (v17 == 0) break;
             }
@@ -1696,13 +1698,13 @@ static void decomp_0032A798(void) {
     int32_t v2 = 1;
     int32_t i = 0;
     i32(0x3DC170) = 1;
-    if (i32(0x3DC164) > 0) {
+    if (track_effects::count() > 0) {
         int32_t v13 = i * 4;
         for (;;) {
             int32_t v16 = i32(v13 + 0x4AEFE8);
             ++i;
             call_at(i32(i32(v16) + 0xC), 0x32A7F4, v16);
-            v2 = i < i32(0x3DC164);
+            v2 = i < track_effects::count();
             v13 = i * 4;
             if (v2 == 0) break;
         }
@@ -1723,7 +1725,7 @@ DECOMP_PORT(0032A828, kDiffNoResult)
 static void decomp_0032A830(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x32A84C, 0x4AEFE8, 0, 0x60);
-    i32(0x3DC164) = 0;
+    track_effects::count() = 0;
     return ret(v7);
 }
 DECOMP_PORT(0032A830, kDiffNoResult)
@@ -1831,7 +1833,7 @@ static void decomp_0032A938(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     // reads register 2 on entry: v2
-    i32(self + 0x5C) = b;
+    scrolling_effect::is_on(self) = b;
     return;
 }
 DECOMP_PORT(0032A938, 0)
@@ -1839,7 +1841,7 @@ DECOMP_PORT(0032A938, 0)
 // ScrollingTrackEffectIsEnabled
 static void decomp_0032A940(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x5C));
+    return ret(scrolling_effect::is_on(self));
 }
 DECOMP_PORT(0032A940, 0)
 

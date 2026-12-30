@@ -1,3 +1,4 @@
+#include "../core/original_menus.h"
 #include "../../src/play_stats.h"
 #include "../../src/added_car_files.h"
 #include "../../src/mod_tracks.h"
@@ -5079,7 +5080,7 @@ void overlay_frame() {
     }
     // The original main menu never stands uncovered: whatever closed the hub there (F1, Back, a failed start), it returns.
     static int uncovered = 0;
-    uncovered = g_available && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
+    uncovered = g_available && !original_menus_for_test() && !g_open && !unified_results::active() && !eod::editor::is_open() && !Studio::instance().is_open() &&
                 session_main_menu_idle() && !netplay::session().event_starting() ? uncovered + 1 : 0;
     if (uncovered >= 3) { uncovered = 0; session_return_to_hub(); }
     if (g_available && g_resumed_invite) {

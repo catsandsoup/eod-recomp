@@ -10,6 +10,7 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/career_pages.h"
 #include "layout/page.h"
 
 extern "C" {
@@ -1530,19 +1531,19 @@ static void decomp_00370EE0(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     int32_t v14 = -21504;
-    if (10.0f < f32(self + 0x2C)) v14 = (int32_t)0xFFD6003Cu;
-    call(f_00297BD0, 0x370F48, v14, Num(f32(self + 0x18)), Num(f32(self + 0x1C)), Num(f32(self + 0x20)), Num(f32(self + 0x24)), Num(0.0f));
-    Num r28 = to_float(i32(self + 8));
-    Num r29 = f32(self + 0x18);
-    Num r30 = f32(self + 0x1C);
+    if (10.0f < stat_number::shown(self)) v14 = (int32_t)0xFFD6003Cu;
+    call(f_00297BD0, 0x370F48, v14, Num(stat_number::x0(self)), Num(stat_number::y0(self)), Num(stat_number::x1(self)), Num(stat_number::y1(self)), Num(0.0f));
+    Num r28 = to_float(stat_number::width(self));
+    Num r29 = stat_number::x0(self);
+    Num r30 = stat_number::y0(self);
     call(f_00297BD0, 0x370F78, (int32_t)0xFF000000u, Num(r29 - 2.0f), Num(r30 + 2.0f), Num(r29 + r28 + 2.0f), r30, Num(0.0f));
-    Num r41 = f32(self + 0x18);
-    call(f_00297BD0, 0x370F94, (int32_t)0xFF000000u, Num(r41 - 2.0f), Num(f32(self + 0x1C)), r41, Num(f32(self + 0x24)), Num(0.0f));
-    Num r50 = f32(self + 0x18);
-    Num r52 = f32(self + 0x24);
+    Num r41 = stat_number::x0(self);
+    call(f_00297BD0, 0x370F94, (int32_t)0xFF000000u, Num(r41 - 2.0f), Num(stat_number::y0(self)), r41, Num(stat_number::y1(self)), Num(0.0f));
+    Num r50 = stat_number::x0(self);
+    Num r52 = stat_number::y1(self);
     call(f_00297BD0, 0x370FB8, (int32_t)0xFF000000u, Num(r50 - 2.0f), r52, Num(r50 + r28 + 2.0f), Num(r52 - 2.0f), Num(0.0f));
-    Num r65 = f32(self + 0x18) + r28;
-    return tail(frame, f_00297BD0, (int32_t)0xFF000000u, r65, Num(f32(self + 0x1C)), Num(r65 + 2.0f), Num(f32(self + 0x24)), Num(0.0f));
+    Num r65 = stat_number::x0(self) + r28;
+    return tail(frame, f_00297BD0, (int32_t)0xFF000000u, r65, Num(stat_number::y0(self)), Num(r65 + 2.0f), Num(stat_number::y1(self)), Num(0.0f));
 }
 DECOMP_PORT(00370EE0, kDiffFloatRet)
 
@@ -1551,19 +1552,19 @@ static void decomp_00370FF0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     Num r20;
-    if (!(f32(self + 0x2C) < to_float(i32(self + 0x28)))) {
+    if (!(stat_number::shown(self) < to_float(stat_number::goal(self)))) {
         Num r23 = call_f(f_002718F8, 0x371050);
-        r20 = max(to_float(i32(self + 0x28)), f32(self + 0x2C) - r23 * 20.0f);
+        r20 = max(to_float(stat_number::goal(self)), stat_number::shown(self) - r23 * 20.0f);
     } else {
         Num r12 = call_f(f_002718F8, 0x371024);
-        r20 = min(to_float(i32(self + 0x28)), f32(self + 0x2C) + r12 * 20.0f);
+        r20 = min(to_float(stat_number::goal(self)), stat_number::shown(self) + r12 * 20.0f);
     }
-    f32(self + 0x2C) = r20;
-    call(f_003A7068, 0x371088, self + 0x30, 0x42B920 /* "%2d" */, i32(self + 0x28));
-    int32_t v42 = call(f_002979A8, 0x37109C, self + 0x18, self + 0x1C, i32(self), i32(self + 4));
-    Num r62 = f32(self + 0x1C) - to_float(i32(self + 0xC));
-    f32(self + 0x24) = r62;
-    f32(self + 0x20) = f32(self + 0x18) + to_float(i32(self + 8)) * max(0.0f, min(f32(self + 0x2C), 10.0f)) * 0.1f;
+    stat_number::shown(self) = r20;
+    call(f_003A7068, 0x371088, self + 0x30, 0x42B920 /* "%2d" */, stat_number::goal(self));
+    int32_t v42 = call(f_002979A8, 0x37109C, self + 0x18, self + 0x1C, stat_number::left(self), stat_number::top(self));
+    Num r62 = stat_number::y0(self) - to_float(stat_number::height(self));
+    stat_number::y1(self) = r62;
+    stat_number::x1(self) = stat_number::x0(self) + to_float(stat_number::width(self)) * max(0.0f, min(stat_number::shown(self), 10.0f)) * 0.1f;
     return ret_f(r62, v42);
 }
 DECOMP_PORT(00370FF0, kDiffFloatRet)
@@ -1699,7 +1700,7 @@ static void decomp_003711A0(void) {
 }
 DECOMP_PORT(003711A0, 0)
 
-// PageInit24
+// PageDestroy23
 static void decomp_003711A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

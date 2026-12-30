@@ -4,6 +4,7 @@
 // Called by: paint_shop, widgets, widgets_more, pictures, fonts, town_pages, widgets_scroll, backdrops, menu_main.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 #include "layout/draw_state.h"
 
 extern "C" {
@@ -669,7 +670,7 @@ static void decomp_002983E8(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v8 = i32(0x3D743C);
+    int32_t v8 = fonts::kept();
     int32_t v13 = i32(v8 + 0x168);
     i32(v8 + 0x168) = v13 + 1;
     int32_t v18 = v13 * 0xC + v8;
@@ -699,11 +700,11 @@ static void decomp_00298458(void) {
     int32_t v52;
     int32_t v57;
     i = 0;
-    if (i32(i32(0x3D743C) + 0x168) > 0) {
+    if (i32(fonts::kept() + 0x168) > 0) {
         v17 = 0;
         for (;;) {
-            v22 = call(f_003A72D8, 0x2984B4, i32(i32(0x3D743C) + v17 + 4), self);
-            v25 = i32(0x3D743C);
+            v22 = call(f_003A72D8, 0x2984B4, i32(fonts::kept() + v17 + 4), self);
+            v25 = fonts::kept();
             if (v22 == 0) {
                 v26 = i;
                 goto L2984DC;
@@ -716,17 +717,17 @@ static void decomp_00298458(void) {
     v26 = -1;
 L2984DC:
     v33 = v26 * 0xC;
-    v34 = i32(0x3D743C) + v33;
+    v34 = fonts::kept() + v33;
     v36 = i32(v34 + 8) - 1;
     i32(v34 + 8) = v36;
     if (v36 <= 0) {
         call(f_00354D08, 0x298508, i32(i32(v34)));
         call(f_00132548, 0x298510, i32(v34));
         v46 = i32(v34 + 4);
-        v47 = i32(0x3D743C);
+        v47 = fonts::kept();
         if (v46 != 0) {
             call(f_0012DC38, 0x298524, v46);
-            v47 = i32(0x3D743C);
+            v47 = fonts::kept();
         }
         v51 = i32(v47 + 0x168);
         v52 = v33 + v47;

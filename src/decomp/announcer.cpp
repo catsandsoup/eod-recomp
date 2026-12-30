@@ -992,9 +992,9 @@ L2571D4:
     call(f_003A5FD0, 0x257278, 0x3D7270, 0, 0x18);
     call(f_003A5FD0, 0x25728C, 0x3D7288, 0, 0x1C);
     call(f_00266568, 0x257298, i32(0x3D2420));
-    i32(0x3D22D8) = 0;
+    announcer::has_eve_drivers() = 0;
     call(f_00120D10, 0x2572A8, 0x496750);
-    i32(0x3D22D8) = 1;
+    announcer::has_eve_drivers() = 1;
     call(f_0023EE48, 0x2572B4);
     v159 = call(f_0023BF38, 0x2572C0, 0x40D510 /* "announcer" */);
     i32(0x4A0CA0) = v159;
@@ -2361,7 +2361,7 @@ DECOMP_PORT(00259F28, kDiffFloatRet)
 
 // AnnounceNode977Check
 static void decomp_00259F88(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(1.8299999f <= r4)) {
         announcer::node() = -1;
         return ret_f(r4, -1);

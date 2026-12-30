@@ -494,19 +494,19 @@ static void decomp_00250DD0(void) {
     int32_t v35;
     int32_t v42;
     int32_t v9 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x250E04, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x250E20, v9);
     int32_t v25 = call_at(i32(i32(driver) + 0x1C), 0x250E34, driver);
     int32_t v28 = i32(v25 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v35 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v35 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x250E4C, 0x496750);
-        i32(0x3D22D8) = 1;
-        v35 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v35 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v35 <= 0) {

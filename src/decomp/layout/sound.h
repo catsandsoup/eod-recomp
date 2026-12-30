@@ -44,6 +44,19 @@ inline I32 far_changed(int32_t self) { return i32(self + 0x90); }
 namespace decomp_lang::sound_manager {
 inline I32 manager() { return i32(0x3D21B8); }                 // [pointer]
 constexpr int32_t kListeners = 0x60, kListenerSize = 0x40;     // a player each: number, how the ear stands (0x30 bytes), how fast it moves (12)
+inline I32 plays_all(int32_t self) { return i32(self + 0x4); }         // 1: no class of sound is held back
+inline I32 waits(int32_t self) { return i32(self + 0x8); }             // SoundManagerWaitStep sleeps until the sound step clears it
+inline I32 sounds(int32_t self) { return i32(self + 0x10); }           // [pointer] all sounds, 2048
+inline I32 sound_count(int32_t self) { return i32(self + 0x14); }
+inline I32 mixer(int32_t self) { return i32(self + 0x160); }           // [pointer] makes the sounds
+inline I32 dying_count(int32_t self) { return i32(self + 0x564); }     // in the list at +0x164: sounds deleted once they have stopped; [limit] 256
+inline I32 replaced_count(int32_t self) { return i32(self + 0x56C); }  // in the list at +0x568: at most one
+inline I32 asked_file(int32_t self) { return i32(self + 0x570); }      // another thread wants a sound made: the sound thread makes it
+inline I32 asked_class(int32_t self) { return i32(self + 0x574); }
+inline I32 answer(int32_t self) { return i32(self + 0x578); }          // [pointer] the new sound
+inline I32 is_answered(int32_t self) { return i32(self + 0x57C); }
+inline I32 stops_answering(int32_t self) { return i32(self + 0x580); } // 1 while everything is thrown away
+inline I32 thread(int32_t self) { return i32(self + 0x588); }          // the one that steps the sound; others have to ask
 }  // namespace decomp_lang::sound_manager
 
 // Volumes that turn every sound down (a fade, a pause, the menu). [limit] 8, none freed in between.
@@ -73,3 +86,7 @@ namespace decomp_lang::sound_pools {
 inline I32 first_free_3d() { return i32(0x3D2260); }               // [pointer] sounds in the world come from a pool that grows
 inline I32 free_3d_count() { return i32(0x3D2264); }               // sounds waiting in it
 }  // namespace decomp_lang::sound_pools
+
+namespace decomp_lang::sound_mixers {
+inline I32 count() { return i32(0x496618); }                       // in the list at 0x496600; [limit] 6
+}  // namespace decomp_lang::sound_mixers

@@ -112,14 +112,14 @@ static void decomp_002A4FC8(void) {
     call(f_002A7AE8, 0x2A503C, frame.sp + 0x98);
     i32(frame.sp + 0x3D0) = frame.sp + 0xA4;
     call(f_002A7AE8, 0x2A5048, frame.sp + 0xA4);
-    v37 = i32(0x3D74E4);
+    v37 = menu_state::car_page_count();
     v39 = v37 + 1;
     if (v37 == 0) {
         call(f_002A7B10, 0x2A505C);
-        v39 = i32(0x3D74E4) + 1;
+        v39 = menu_state::car_page_count() + 1;
     }
     i32(frame.sp + 0x24) = 0;
-    i32(0x3D74E4) = v39;
+    menu_state::car_page_count() = v39;
     i32(frame.sp + 0x18) = v39;
     i32(frame.sp + 0x20) = 0;
     i32(frame.sp + 0x1C) = 0;
@@ -2150,9 +2150,9 @@ static void decomp_002A8518(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v3 = i32(0x3D74E4);
+    int32_t v3 = menu_state::car_page_count();
     i32(self + 0x14) = 0x415620;
-    i32(0x3D74E4) = v3 - 1;
+    menu_state::car_page_count() = v3 - 1;
     if (v3 == 1) call(f_002A8F40, 0x2A8558);
     call(f_002A8F28, 0x2A8564, self + 0xA4, 2);
     call(f_002A8F28, 0x2A8570, self + 0x98, 2);
@@ -2296,7 +2296,7 @@ static void decomp_002A8800(void) {
 }
 DECOMP_PORT(002A8800, 0)
 
-// ChoiceInit3
+// ChoiceDestroy3
 static void decomp_002A88B0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -2443,7 +2443,7 @@ static void decomp_002A8970(void) {
 }
 DECOMP_PORT(002A8970, 0)
 
-// PageInit6
+// PageDestroy5
 static void decomp_002A8978(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -79,7 +79,7 @@ DECOMP_PORT(002621F8, 0)
 
 // AnnounceNode270Check
 static void decomp_00262278(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0x10F;
         return ret_f(r3, 0x10F);
@@ -122,7 +122,7 @@ DECOMP_PORT(00262320, 0)
 
 // AnnounceNode257Check
 static void decomp_00262330(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(2.6599998f < r4)) {
         announcer::node() = 0x102;
         return ret_f(r4, 0x102);
@@ -168,7 +168,7 @@ DECOMP_PORT(002623C8, 0)
 
 // AnnounceNode253Check
 static void decomp_00262448(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0xFE;
         return ret_f(r3, 0xFE);
@@ -465,7 +465,7 @@ DECOMP_PORT(00262D00, 0)
 
 // AnnounceNode241Check
 static void decomp_00262EB0(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(2.6599998f <= r4)) {
         announcer::node() = 0xF2;
         return ret_f(r4, 0xF2);
@@ -491,7 +491,7 @@ DECOMP_PORT(00262EF0, 0)
 
 // AnnounceNode239Check
 static void decomp_00262F48(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(r4 < 2.6599998f)) {
         announcer::node() = 0xF0;
         return ret_f(r4, 0xF0);
@@ -503,7 +503,7 @@ DECOMP_PORT(00262F48, kDiffFloatRet)
 
 // AnnounceNode238Check
 static void decomp_00262F88(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0xEF;
         return ret_f(r3, 0xEF);
@@ -679,7 +679,7 @@ DECOMP_PORT(002634D8, 0)
 
 // AnnounceNode228Check
 static void decomp_00263558(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0x13B;
         return ret_f(r3, 0x13B);
@@ -893,7 +893,7 @@ DECOMP_PORT(00263BC0, 0)
 
 // AnnounceNode217Check
 static void decomp_00263C40(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0xDA;
         return ret_f(r3, 0xDA);
@@ -1138,7 +1138,7 @@ DECOMP_PORT(00264430, 0)
 
 // AnnounceNode203Check
 static void decomp_002644B0(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0xCC;
         return ret_f(r3, 0xCC);
@@ -2246,11 +2246,11 @@ L265B44:
                 i32(v111 + 0x3C) = v308;
                 if (i32(v111 + 0xC) != 0 || v308 != 0) i32(frame.sp + 8) = 1;
             }
-            f32(v111 + 0x68) = x0;
+            accident::force(v111) = x0;
             f32(v111 + 0x6C) = announcer::race_time();
             i32(v111 + 0x64) = call(f_0023E8D8, 0x265F5C, v111);
         } else {
-            if (f32(v111 + 0x68) < x0) f32(v111 + 0x68) = x0;
+            if (accident::force(v111) < x0) accident::force(v111) = x0;
             if (b == 0xA) {
                 v117 = 0;
                 if (i32(v111 + 0xC) != 0) goto L265F68;
@@ -2337,7 +2337,7 @@ L266018:
         } else {
             v366 = i32(frame.sp + 4);
             if (v358 != 0) {
-                call(f_002010C8, 0x2660BC, i32(v111 + 4), i32(v111 + 8), i32(v111 + 0x34), i32(v111 + 0x38), i32(v111 + 0x64), Num(f32(v111 + 0x68)));
+                call(f_002010C8, 0x2660BC, i32(v111 + 4), i32(v111 + 8), i32(v111 + 0x34), i32(v111 + 0x38), i32(v111 + 0x64), Num(accident::force(v111)));
                 v366 = i32(frame.sp + 4);
             }
         }

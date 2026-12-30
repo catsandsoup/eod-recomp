@@ -6,6 +6,7 @@
 // Called by: menu_video, race_loop, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 #include "layout/page.h"
 
 extern "C" {
@@ -482,17 +483,17 @@ static void decomp_00386B28(void) {
 }
 DECOMP_PORT(00386B28, 0)
 
-// SlidingGroupInit3
+// SlidingGroupDestroy3
 static void decomp_00386B58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     page::kind(self) = 0x4183F0;
-    i32(self + 0x24) = 1;
-    i32(self + 0x18) = 0;
-    i32(self + 0x4C) = 0;
-    i32(self + 0x58) = 0;
-    i32(self + 0x20) = 0;
-    i32(self + 0x40) = 0;
+    sliding_group::was_hidden(self) = 1;
+    sliding_group::is_open(self) = 0;
+    sliding_group::has_jump(self) = 0;
+    sliding_group::has_next(self) = 0;
+    sliding_group::is_hidden(self) = 0;
+    sliding_group::is_moving(self) = 0;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(00386B58, 0)
@@ -634,7 +635,7 @@ static void decomp_00386C20(void) {
 }
 DECOMP_PORT(00386C20, 0)
 
-// PageInit30
+// PageDestroy29
 static void decomp_00386C28(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -4,6 +4,7 @@
 // Called by: widgets, credits, widgets_events, drawing_flat.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -29,7 +30,7 @@ static void decomp_00295370(void) {
     int32_t v23;
     int32_t v96;
     if (self != 0) {
-        int32_t v25 = i32(0x3D742C);
+        int32_t v25 = backdrop::first();
         if (v25 != 0) {
             int32_t v29 = i32(v25);
             for (;;) {
@@ -64,7 +65,7 @@ static void decomp_00295370(void) {
             i32(v38 + 0x84) = 0x2D0;
             i32(v38 + 0x88) = 0x1E0;
         }
-        int32_t v91 = i32(0x3D742C);
+        int32_t v91 = backdrop::first();
         if (v38 != 0) {
             int32_t v92 = v91;
             if (v91 != 0) {
@@ -81,7 +82,7 @@ static void decomp_00295370(void) {
                 i32(v92 + 8) = v96;
             } else {
                 v96 = call(f_0012E870, 0x295518, 0xC, 0x4136E0 /* "gBack tracker" */);
-                i32(0x3D742C) = v96;
+                backdrop::first() = v96;
             }
             i32(v96 + 4) = 1;
             i32(v96 + 8) = 0;
@@ -104,7 +105,7 @@ static void decomp_002955B0(void) {
     int32_t v19;
     call(f_00295148, 0x2955C4, self);
     call(f_00351320, 0x2955CC, i32(self + 0x30));
-    v14 = i32(0x3D742C);
+    v14 = backdrop::first();
     if (i32(v14) == self) {
         v19 = i32(v14 + 8);
     } else {
@@ -119,7 +120,7 @@ static void decomp_002955B0(void) {
             }
         }
     }
-    i32(0x3D742C) = v19;
+    backdrop::first() = v19;
 L295610:
     i32(v14 + 4) = 0;
     i32(v14 + 8) = 0;
@@ -149,26 +150,26 @@ static void decomp_00295640(void) {
         Num r42 = f32(frame.sp + 0x28);
         Num r43 = f32(frame.sp + 0x2C);
         Num r44 = f32(frame.sp + 0x24);
-        f32(self + 0x24) = r44 * f32(v15) + r42 * f32(v15 + 0xC) + r43 * f32(v15 + 0x18);
-        f32(self + 0x28) = r44 * f32(v15 + 4) + r42 * f32(v15 + 0x10) + r43 * f32(v15 + 0x1C);
-        f32(self + 0x2C) = f32(frame.sp + 0x24) * f32(v15 + 8) + f32(frame.sp + 0x28) * f32(v15 + 0x14) + f32(frame.sp + 0x2C) * f32(v15 + 0x20);
+        backdrop_piece::x(self) = r44 * f32(v15) + r42 * f32(v15 + 0xC) + r43 * f32(v15 + 0x18);
+        backdrop_piece::y(self) = r44 * f32(v15 + 4) + r42 * f32(v15 + 0x10) + r43 * f32(v15 + 0x1C);
+        backdrop_piece::z(self) = f32(frame.sp + 0x24) * f32(v15 + 8) + f32(frame.sp + 0x28) * f32(v15 + 0x14) + f32(frame.sp + 0x2C) * f32(v15 + 0x20);
     } else {
-        Num r21 = f32(self + 0x24);
-        Num r22 = f32(self + 0x28);
-        Num r23 = f32(self + 0x2C);
+        Num r21 = backdrop_piece::x(self);
+        Num r22 = backdrop_piece::y(self);
+        Num r23 = backdrop_piece::z(self);
         Num r30 = f32(v15 + 4);
         Num r31 = f32(v15 + 0x1C);
         Num r32 = f32(v15 + 0x10);
         Num r36 = f32(v15 + 8);
         Num r37 = f32(v15 + 0x14);
         Num r38 = f32(v15 + 0x20);
-        f32(self + 0x24) = r21 * f32(v15) + r22 * f32(v15 + 0xC) + r23 * f32(v15 + 0x18);
-        f32(self + 0x28) = r21 * r30 + r22 * r32 + r23 * r31;
-        f32(self + 0x2C) = r21 * r36 + r22 * r37 + r23 * r38;
+        backdrop_piece::x(self) = r21 * f32(v15) + r22 * f32(v15 + 0xC) + r23 * f32(v15 + 0x18);
+        backdrop_piece::y(self) = r21 * r30 + r22 * r32 + r23 * r31;
+        backdrop_piece::z(self) = r21 * r36 + r22 * r37 + r23 * r38;
     }
-    f32(self + 0x24) = f32(self + 0x24) + f32(v15 + 0x24);
-    f32(self + 0x28) = f32(self + 0x28) + f32(v15 + 0x28);
-    f32(self + 0x2C) = f32(self + 0x2C) + f32(v15 + 0x2C);
+    backdrop_piece::x(self) = backdrop_piece::x(self) + f32(v15 + 0x24);
+    backdrop_piece::y(self) = backdrop_piece::y(self) + f32(v15 + 0x28);
+    backdrop_piece::z(self) = backdrop_piece::z(self) + f32(v15 + 0x2C);
     if (self != frame.sp && self != v15) {
         Num r85 = f32(frame.sp + 0xC);
         f32(self) = f32(v15) * f32(frame.sp) + f32(v15 + 0xC) * f32(frame.sp + 4) + f32(v15 + 0x18) * f32(frame.sp + 8);
@@ -223,12 +224,12 @@ DECOMP_PORT(00295640, kDiffNoResult)
 static void decomp_00295A30(void) {
     Frame frame(0x190);
     const int32_t self = arg(0);
-    Num r16 = f32(self + 0x7C);
-    Num r18 = to_float(i32(self + 0x80));
-    int32_t v21 = call(f_00297A00, 0x295A80, i32(self + 0x38));
-    Num r25 = to_float(i32(self + 0x84));
-    int32_t v26 = i32(self + 0x34);
-    Num r28 = to_float(i32(self + 0x88));
+    Num r16 = backdrop_piece::depth(self);
+    Num r18 = to_float(backdrop_piece::repeats(self));
+    int32_t v21 = call(f_00297A00, 0x295A80, backdrop_piece::colour(self));
+    Num r25 = to_float(backdrop_piece::half_width(self));
+    int32_t v26 = backdrop_piece::second_colour(self);
+    Num r28 = to_float(backdrop_piece::half_height(self));
     Num r32 = -r25;
     call(f_00297B60, 0x295AC4, frame.sp + 0x80, v21, v26, r32, r28, r16, Num(0.0f), Num(0.0f));
     Num r43 = -r28;
@@ -265,7 +266,7 @@ static void decomp_00295A30(void) {
     u64(frame.sp + 0xF0) = u64(self + 0x20);
     u64(frame.sp + 0xF8) = v104;
     call(f_00295640, 0x295CCC, frame.sp + 0xA0, frame.sp + 0xD0);
-    call(f_0034F928, 0x295CD8, i32(self + 0x30), frame.sp + 0xA0);
+    call(f_0034F928, 0x295CD8, backdrop_piece::texture(self), frame.sp + 0xA0);
     call(f_0034DB70, 0x295CEC, frame.sp, kKeep, frame.sp + 0x80, 6);
     return ret(call(f_0034F888, 0x295CF4));
 }
@@ -295,60 +296,60 @@ static void decomp_00295D30(void) {
     Num r48;
     int32_t v58;
     int32_t v61;
-    if (i32(self + 0x9C) != 0) {
-        v14 = to_int(f32(self + 0xA8) * 10000000.0f);
+    if (backdrop_piece::turns(self) != 0) {
+        v14 = to_int(backdrop_piece::turn_jitter(self) * 10000000.0f);
         v17 = call(f_0012F470, 0x295D78, 2, 0 - v14, v14 + 1);
-        r26 = f32(self + 0xAC);
-        r28 = f32(self + 0x8C) + to_float(v17) * 1e-07f;
-        f32(self + 0x8C) = r28;
+        r26 = backdrop_piece::turn_most(self);
+        r28 = backdrop_piece::turn_speed(self) + to_float(v17) * 1e-07f;
+        backdrop_piece::turn_speed(self) = r28;
         if (!(r26 < r28)) {
             r30 = -r26;
-            if (r28 < r30) f32(self + 0x8C) = r30;
+            if (r28 < r30) backdrop_piece::turn_speed(self) = r30;
         } else {
-            f32(self + 0x8C) = r26;
+            backdrop_piece::turn_speed(self) = r26;
         }
     }
-    v32 = i32(self + 0xA0);
+    v32 = backdrop_piece::drifts(self);
     if (v32 != 0) {
-        r34 = f32(self + 0xA4);
-        r35 = f32(self + 0x24);
+        r34 = backdrop_piece::drift_reach(self);
+        r35 = backdrop_piece::x(self);
         if (!(r34 < r35)) {
-            r39 = f32(self + 0xB0);
-            if (r35 < -r34) f32(self + 0x94) = f32(self + 0x94) + r39;
+            r39 = backdrop_piece::drift_jitter(self);
+            if (r35 < -r34) backdrop_piece::speed_x(self) = backdrop_piece::speed_x(self) + r39;
         } else {
-            r39 = f32(self + 0xB0);
-            f32(self + 0x94) = f32(self + 0x94) - r39;
+            r39 = backdrop_piece::drift_jitter(self);
+            backdrop_piece::speed_x(self) = backdrop_piece::speed_x(self) - r39;
         }
-        r45 = f32(self + 0x28);
+        r45 = backdrop_piece::y(self);
         if (!(r34 < r45)) {
             if (!(r45 < -r34)) goto L295E60;
-            r48 = f32(self + 0x98) + r39;
+            r48 = backdrop_piece::speed_y(self) + r39;
         } else {
-            r48 = f32(self + 0x98) - r39;
+            r48 = backdrop_piece::speed_y(self) - r39;
         }
-        f32(self + 0x98) = r48;
+        backdrop_piece::speed_y(self) = r48;
 L295E60:
         v58 = to_int(r39 * 10000000.0f);
         v61 = call(f_0012F470, 0x295E8C, 2, 0 - v58, v58 + 1);
-        r70 = f32(self + 0xB4);
-        r72 = f32(self + 0x94) + to_float(v61) * 1e-07f;
-        f32(self + 0x94) = r72;
+        r70 = backdrop_piece::drift_most(self);
+        r72 = backdrop_piece::speed_x(self) + to_float(v61) * 1e-07f;
+        backdrop_piece::speed_x(self) = r72;
         if (!(r70 < r72)) {
             r74 = -r70;
-            if (r72 < r74) f32(self + 0x94) = r74;
+            if (r72 < r74) backdrop_piece::speed_x(self) = r74;
         } else {
-            f32(self + 0x94) = r70;
+            backdrop_piece::speed_x(self) = r70;
         }
-        v83 = to_int(f32(self + 0xB0) * 10000000.0f);
+        v83 = to_int(backdrop_piece::drift_jitter(self) * 10000000.0f);
         v32 = call(f_0012F470, 0x295F10, 2, 0 - v83, v83 + 1);
-        r94 = f32(self + 0xB4);
-        r96 = f32(self + 0x98) + to_float(v32) * 1e-07f;
-        f32(self + 0x98) = r96;
+        r94 = backdrop_piece::drift_most(self);
+        r96 = backdrop_piece::speed_y(self) + to_float(v32) * 1e-07f;
+        backdrop_piece::speed_y(self) = r96;
         if (!(r94 < r96)) {
             r98 = -r94;
-            if (r96 < r98) f32(self + 0x98) = r98;
+            if (r96 < r98) backdrop_piece::speed_y(self) = r98;
         } else {
-            f32(self + 0x98) = r94;
+            backdrop_piece::speed_y(self) = r94;
         }
     }
     return ret(v32);
@@ -360,8 +361,8 @@ static void decomp_00295F78(void) {
     Frame frame(0xE0);
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
-    int32_t v16 = i32(self + 0x9C);
-    Num r17 = f32(self + 0x8C) * x0;
+    int32_t v16 = backdrop_piece::turns(self);
+    Num r17 = backdrop_piece::turn_speed(self) * x0;
     i32(frame.sp) = 0;
     i32(frame.sp + 4) = 0;
     f32(frame.sp + 8) = r17;
@@ -480,15 +481,15 @@ static void decomp_00295F78(void) {
         f32(self + 0x14) = r116 * r148 + r137 * r152 + r140 * r156;
         f32(self + 0x20) = r116 * r157 + r137 * r161 + r140 * r165;
     }
-    Num r180 = f32(self + 0x94) * x0;
-    int32_t v181 = i32(self + 0xA0);
-    Num r182 = f32(self + 0x98) * x0;
+    Num r180 = backdrop_piece::speed_x(self) * x0;
+    int32_t v181 = backdrop_piece::drifts(self);
+    Num r182 = backdrop_piece::speed_y(self) * x0;
     i32(frame.sp + 0x18) = 0;
     f32(frame.sp + 0x10) = r180;
     f32(frame.sp + 0x14) = r182;
     if (v181 != 0) {
         v181 = self + 0x24;
-        f32(self + 0x24) = f32(self + 0x24) + r180;
+        backdrop_piece::x(self) = backdrop_piece::x(self) + r180;
         f32(v181 + 4) = f32(v181 + 4) + r182;
         f32(v181 + 8) = f32(v181 + 8) + f32(frame.sp + 0x18);
     }
@@ -553,12 +554,12 @@ static void decomp_00296478(void) {
     int32_t v7;
     int32_t v8;
     int32_t v9;
-    v3 = i32(0x3D742C);
+    v3 = backdrop::first();
     v4 = v3;
     if (v3 != 0) {
         v5 = i32(v3);
         for (;;) {
-            v7 = i32(0x3D742C);
+            v7 = backdrop::first();
             if (v5 == self) goto L2964AC;
             v3 = i32(v3 + 8);
             if (v3 == 0) break;
@@ -566,7 +567,7 @@ static void decomp_00296478(void) {
         }
     }
     v3 = 0;
-    v7 = i32(0x3D742C);
+    v7 = backdrop::first();
 L2964AC:
     v8 = 0;
     if (v3 != v7) {
@@ -578,7 +579,7 @@ L2964AC:
                     i32(v3 + 8) = v4;
                     i32(v4 + 8) = v7;
                     if (v8 == 0) {
-                        i32(0x3D742C) = v3;
+                        backdrop::first() = v3;
                         return ret(v7);
                     }
                     i32(v8 + 8) = v3;
@@ -609,7 +610,7 @@ static void decomp_00296508(void) {
     int32_t v13;
     int32_t v14;
     int32_t v15;
-    v3 = i32(0x3D742C);
+    v3 = backdrop::first();
     v5 = v3;
     if (v3 != 0) {
         v6 = i32(v5);
@@ -623,12 +624,12 @@ static void decomp_00296508(void) {
     }
     v7 = 0;
 L296540:
-    if (v7 == i32(0x3D742C)) {
+    if (v7 == backdrop::first()) {
         v9 = i32(v7 + 8);
         v10 = i32(v9 + 8);
         i32(v7 + 8) = v10;
         i32(v10 + 8) = v7;
-        i32(0x3D742C) = v9;
+        backdrop::first() = v9;
         return ret(v10);
     }
     if (v3 != 0) {
@@ -669,7 +670,7 @@ DECOMP_PORT(002965C0, 0)
 
 // BackdropPieceCount
 static void decomp_00296610(void) {
-    int32_t v1 = i32(0x3D742C);
+    int32_t v1 = backdrop::first();
     int32_t i = 0;
     if (v1 != 0) {
         for (;;) {
@@ -686,7 +687,7 @@ DECOMP_PORT(00296610, 0)
 static void decomp_00296648(void) {
     Frame frame(0x30);
     int32_t v8 = result();
-    int32_t v5 = i32(0x3D742C);
+    int32_t v5 = backdrop::first();
     if (v5 != 0) {
         for (;;) {
             v8 = call(f_00296440, 0x296670, i32(v5));
@@ -694,7 +695,7 @@ static void decomp_00296648(void) {
             if (v5 == 0) break;
         }
     }
-    int32_t v11 = i32(0x3D742C);
+    int32_t v11 = backdrop::first();
     if (v11 != 0) {
         for (;;) {
             v8 = call(f_00295A30, 0x296690, i32(v11));
@@ -713,55 +714,55 @@ static void decomp_002966B0(void) {
     const Num x1 = arg_f(1);
     const Num x2 = arg_f(2);
     // reads register 2 on entry: v4
-    f32(self + 0x7C) = x2;
-    f32(self + 0x24) = x0;
-    f32(self + 0x28) = x1;
+    backdrop_piece::depth(self) = x2;
+    backdrop_piece::x(self) = x0;
+    backdrop_piece::y(self) = x1;
     return;
 }
 DECOMP_PORT(002966B0, 0)
 
-// BackdropPieceSetShake
+// BackdropPieceSetTurnJitter
 static void decomp_002966C0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
     // reads register 2 on entry: v3
-    f32(self + 0xAC) = x1;
-    f32(self + 0xA8) = x0;
+    backdrop_piece::turn_most(self) = x1;
+    backdrop_piece::turn_jitter(self) = x0;
     return;
 }
 DECOMP_PORT(002966C0, 0)
 
-// BackdropPieceSetB0
+// BackdropPieceSetDriftJitter
 static void decomp_002966D0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
     // reads register 2 on entry: v3
-    f32(self + 0xB4) = x1;
-    f32(self + 0xB0) = x0;
+    backdrop_piece::drift_most(self) = x1;
+    backdrop_piece::drift_jitter(self) = x0;
     return;
 }
 DECOMP_PORT(002966D0, 0)
 
-// BackdropPieceSetA4
+// BackdropPieceSetReach
 static void decomp_002966E0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     // reads register 2 on entry: v2
-    f32(self + 0xA4) = x0;
+    backdrop_piece::drift_reach(self) = x0;
     return;
 }
 DECOMP_PORT(002966E0, 0)
 
-// BackdropPieceSet9C
+// BackdropPieceSetMotion
 static void decomp_002966E8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     // reads register 2 on entry: v3
-    i32(self + 0xA0) = c;
-    i32(self + 0x9C) = b;
+    backdrop_piece::drifts(self) = c;
+    backdrop_piece::turns(self) = b;
     return;
 }
 DECOMP_PORT(002966E8, 0)
@@ -772,8 +773,8 @@ static void decomp_002966F8(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     int32_t v6 = ((int32_t)((uint32_t)b >> 0x1F) + b) >> 1;
-    i32(self + 0x84) = v6;
-    i32(self + 0x88) = ((int32_t)((uint32_t)c >> 0x1F) + c) >> 1;
+    backdrop_piece::half_width(self) = v6;
+    backdrop_piece::half_height(self) = ((int32_t)((uint32_t)c >> 0x1F) + c) >> 1;
     return ret(v6);
 }
 DECOMP_PORT(002966F8, 0)
@@ -783,17 +784,17 @@ static void decomp_00296720(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     // reads register 2 on entry: v2
-    i32(self + 0x38) = b;
+    backdrop_piece::colour(self) = b;
     return;
 }
 DECOMP_PORT(00296720, 0)
 
-// BackdropPieceSetBlend
+// BackdropPieceSetSecondColour
 static void decomp_00296728(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     // reads register 2 on entry: v2
-    i32(self + 0x34) = b;
+    backdrop_piece::second_colour(self) = b;
     return;
 }
 DECOMP_PORT(00296728, 0)
@@ -810,14 +811,14 @@ static void decomp_00296730(void) {
     i32(self + 0x14) = 0;
     i32(self + 0x18) = 0;
     i32(self + 0x1C) = 0;
-    i32(self + 0x24) = 0;
-    i32(self + 0x2C) = 0;
-    i32(self + 0x28) = 0;
-    i32(self + 0x34) = (int32_t)0xFF000000u;
-    i32(self + 0x38) = -1;
-    i32(self + 0x98) = 0;
-    i32(self + 0x8C) = 0;
-    i32(self + 0x94) = 0;
+    backdrop_piece::x(self) = 0.0f;
+    backdrop_piece::z(self) = 0.0f;
+    backdrop_piece::y(self) = 0.0f;
+    backdrop_piece::second_colour(self) = (int32_t)0xFF000000u;
+    backdrop_piece::colour(self) = -1;
+    backdrop_piece::speed_y(self) = 0.0f;
+    backdrop_piece::turn_speed(self) = 0.0f;
+    backdrop_piece::speed_x(self) = 0.0f;
     return ret(-1);
 }
 DECOMP_PORT(00296730, kDiffNoResult)
@@ -826,7 +827,7 @@ DECOMP_PORT(00296730, kDiffNoResult)
 static void decomp_00296790(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
-    int32_t v4 = i32(0x3D742C);
+    int32_t v4 = backdrop::first();
     if (v4 != 0) {
         for (;;) {
             v2 = call(f_00295A30, 0x2967B0, i32(v4));
@@ -841,7 +842,7 @@ DECOMP_PORT(00296790, 0)
 // BackdropPieceFind
 static void decomp_002967D0(void) {
     const int32_t self = arg(0);
-    int32_t v1 = i32(0x3D742C);
+    int32_t v1 = backdrop::first();
     if (v1 != 0) {
         int32_t v2 = i32(v1);
         for (;;) {
@@ -861,11 +862,11 @@ static void decomp_00296808(void) {
     int32_t v5 = call(f_00296610, 0x29681C);
     if (v5 != 0) {
         v5 = call(f_00331E48, 0x296830, 0x4136A8 /* "gBack: Some backgrounds still set, deallocating now:" */);
-        int32_t v13 = i32(0x3D742C);
+        int32_t v13 = backdrop::first();
         if (v13 != 0) {
             call(f_002955B0, 0x296844, i32(v13));
             v5 = i32(v13 + 8);
-            i32(0x3D742C) = v5;
+            backdrop::first() = v5;
         }
     }
     return ret(v5);
@@ -875,7 +876,7 @@ DECOMP_PORT(00296808, kDiffNoResult)
 // BackdropBegin
 static void decomp_00296868(void) {
     Frame frame(0x10);
-    if (i32(0x3D742C) != 0) call(f_00331DF0, 0x296888, 0x413660 /* "gBack system started twice.  Next time just call gBackBegin " */);
+    if (backdrop::first() != 0) call(f_00331DF0, 0x296888, 0x413660 /* "gBack system started twice.  Next time just call gBackBegin " */);
     i8(0x4A7D5C) = u8(0x413658);
     return ret(0x410000);
 }

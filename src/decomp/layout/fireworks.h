@@ -51,4 +51,32 @@ inline I32 lists() { return i32(0x3DC0EC); }                       // [pointer] 
 inline I32 list_count() { return i32(0x3DC0F0); }                 
 inline I32 effects() { return i32(0x3DC0F8); }                     // [pointer] [limit] 8
 inline I32 effect_count() { return i32(0x3DC0FC); }               
+inline I32 node_pool() { return i32(0x3DC120); }                   // [pointer] pool that grows when empty, 0x10 bytes each
+inline I32 nodes_in_use() { return i32(0x3DC124); }
 }  // namespace decomp_lang::firework_files
+
+// Sparks that draw a line behind them, 0x74 bytes, made by FireworkTrailsInit from two entries of the file: the spark (+4) and its line (+0x3C).
+namespace decomp_lang::firework_trails {
+inline I32 max_count(int32_t self) { return i32(self + 0x4); }         // sparks
+inline I32 per_spew(int32_t self) { return i32(self + 0x8); }          // new ones at a time
+inline F32 life(int32_t self) { return f32(self + 0xC); }              // seconds
+inline F32 gravity(int32_t self) { return f32(self + 0x1C); }          // metres per second squared (9.81 x the file)
+inline F32 drag(int32_t self) { return f32(self + 0x20); }
+inline F32 radius(int32_t self) { return f32(self + 0x24); }
+inline F32 alpha_ramp(int32_t self) { return f32(self + 0x28); }       // per second
+inline F32 alpha_constant(int32_t self) { return f32(self + 0x2C); }
+inline I32 texture(int32_t self) { return i32(self + 0x30); }
+inline I32 sparks(int32_t self) { return i32(self + 0x34); }           // [pointer] 0x24 bytes each: place, velocity, birth
+inline I32 spark_count(int32_t self) { return i32(self + 0x38); }
+inline I32 line_max_count(int32_t self) { return i32(self + 0x3C); }   // points
+inline F32 line_life(int32_t self) { return f32(self + 0x40); }        // seconds
+inline F32 line_step(int32_t self) { return f32(self + 0x44); }        // seconds between two points
+inline F32 line_gravity(int32_t self) { return f32(self + 0x48); }
+inline F32 line_drag(int32_t self) { return f32(self + 0x4C); }
+inline I32 line_texture(int32_t self) { return i32(self + 0x5C); }
+inline I32 points(int32_t self) { return i32(self + 0x60); }           // [pointer] 0x14 bytes each: place, birth, next
+inline I32 free_point(int32_t self) { return i32(self + 0x64); }       // [pointer]
+inline I32 lines(int32_t self) { return i32(self + 0x68); }            // [pointer] first point per spark
+inline I32 ended_lines(int32_t self) { return i32(self + 0x6C); }      // [pointer] 0x24 bytes each: lines whose spark is gone
+inline I32 ended_line_count(int32_t self) { return i32(self + 0x70); }
+}  // namespace decomp_lang::firework_trails

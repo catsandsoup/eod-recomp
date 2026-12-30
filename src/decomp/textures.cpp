@@ -3626,7 +3626,7 @@ static void decomp_00354838(void) {
 }
 DECOMP_PORT(00354838, kDiffNoResult)
 
-// TextureCacheDestructor
+// TextureCacheDestroyWhole
 static void decomp_00354908(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);

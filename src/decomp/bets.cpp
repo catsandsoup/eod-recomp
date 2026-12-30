@@ -6,6 +6,7 @@
 // Called by: upgrades, tutorial, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/career_pages.h"
 #include "layout/page.h"
 
 extern "C" {
@@ -139,25 +140,25 @@ static void decomp_003806A8(void) {
     const int32_t self = arg(0);
     int32_t v15;
     call(f_0036DEE0, 0x3806BC, self);
-    Num r9 = f32(self + 0x38);
+    Num r9 = stat_number::upgraded_shown(self);
     Num r12 = abs(r9);
     if (!(r12 <= 1.1920929e-07f)) {
-        Num r23 = f32(self + 0x2C) + r9;
-        Num r32 = f32(self + 0x18);
-        Num r37 = r32 + to_float(i32(self + 8)) * max(0.0f, min(r23, 10.0f)) * 0.1f;
+        Num r23 = stat_number::shown(self) + r9;
+        Num r32 = stat_number::x0(self);
+        Num r37 = r32 + to_float(stat_number::width(self)) * max(0.0f, min(r23, 10.0f)) * 0.1f;
         if (!(10.1f < r23)) {
-            Num r45 = f32(self + 0x20);
+            Num r45 = stat_number::x1(self);
             if (!(r45 < r37)) {
-                call(f_00297BD0, 0x3807AC, (int32_t)0xFFD6003Cu, r37, Num(f32(self + 0x1C)), r45, Num(f32(self + 0x24)), Num(0.0f));
+                call(f_00297BD0, 0x3807AC, (int32_t)0xFFD6003Cu, r37, Num(stat_number::y0(self)), r45, Num(stat_number::y1(self)), Num(0.0f));
                 v15 = result();
                 r12 = result_f();
             } else {
-                call(f_00297BD0, 0x38078C, (int32_t)0xFF3C9600u, r45, Num(f32(self + 0x1C)), r37, Num(f32(self + 0x24)), Num(0.0f));
+                call(f_00297BD0, 0x38078C, (int32_t)0xFF3C9600u, r45, Num(stat_number::y0(self)), r37, Num(stat_number::y1(self)), Num(0.0f));
                 v15 = result();
                 r12 = result_f();
             }
         } else {
-            call(f_00297BD0, 0x380758, (int32_t)0xFFD6003Cu, r32, Num(f32(self + 0x1C)), Num(f32(self + 0x20)), Num(f32(self + 0x24)), Num(0.0f));
+            call(f_00297BD0, 0x380758, (int32_t)0xFFD6003Cu, r32, Num(stat_number::y0(self)), Num(stat_number::x1(self)), Num(stat_number::y1(self)), Num(0.0f));
             v15 = result();
             r12 = result_f();
         }
@@ -175,29 +176,29 @@ static void decomp_003807C0(void) {
     int32_t v78;
     Num r82;
     Num r22;
-    if (!(f32(self + 0x2C) < to_float(i32(self + 0x28)))) {
+    if (!(stat_number::shown(self) < to_float(stat_number::goal(self)))) {
         Num r25 = call_f(f_002718F8, 0x380828);
-        r22 = max(to_float(i32(self + 0x28)), f32(self + 0x2C) - r25 * 20.0f);
+        r22 = max(to_float(stat_number::goal(self)), stat_number::shown(self) - r25 * 20.0f);
     } else {
         Num r14 = call_f(f_002718F8, 0x3807FC);
-        r22 = min(to_float(i32(self + 0x28)), f32(self + 0x2C) + r14 * 20.0f);
+        r22 = min(to_float(stat_number::goal(self)), stat_number::shown(self) + r14 * 20.0f);
     }
-    f32(self + 0x2C) = r22;
-    call(f_003A7068, 0x380864, self + 0x30, 0x42DEE8 /* "%2d" */, i32(self + 0x28));
-    call(f_002979A8, 0x380878, self + 0x18, self + 0x1C, i32(self), i32(self + 4));
-    f32(self + 0x24) = f32(self + 0x1C) - to_float(i32(self + 0xC));
-    f32(self + 0x20) = f32(self + 0x18) + to_float(i32(self + 8)) * max(0.0f, min(f32(self + 0x2C), 10.0f)) * 0.1f;
-    if (!(f32(self + 0x38) < to_float(i32(self + 0x34)))) {
+    stat_number::shown(self) = r22;
+    call(f_003A7068, 0x380864, self + 0x30, 0x42DEE8 /* "%2d" */, stat_number::goal(self));
+    call(f_002979A8, 0x380878, self + 0x18, self + 0x1C, stat_number::left(self), stat_number::top(self));
+    stat_number::y1(self) = stat_number::y0(self) - to_float(stat_number::height(self));
+    stat_number::x1(self) = stat_number::x0(self) + to_float(stat_number::width(self)) * max(0.0f, min(stat_number::shown(self), 10.0f)) * 0.1f;
+    if (!(stat_number::upgraded_shown(self) < to_float(stat_number::upgraded_goal(self)))) {
         Num r85 = call_f(f_002718F8, 0x380920);
-        v78 = i32(self + 0x34);
-        r82 = max(to_float(v78), f32(self + 0x38) - r85 * 6.0f);
+        v78 = stat_number::upgraded_goal(self);
+        r82 = max(to_float(v78), stat_number::upgraded_shown(self) - r85 * 6.0f);
     } else {
         Num r73 = call_f(f_002718F8, 0x3808EC);
-        v78 = i32(self + 0x34);
-        r82 = min(to_float(v78), f32(self + 0x38) + r73 * 6.0f);
+        v78 = stat_number::upgraded_goal(self);
+        r82 = min(to_float(v78), stat_number::upgraded_shown(self) + r73 * 6.0f);
     }
-    f32(self + 0x38) = r82;
-    return tail(frame, f_003A7068, self + 0x30, 0x42DEE8 /* "%2d" */, i32(self + 0x28) + v78);
+    stat_number::upgraded_shown(self) = r82;
+    return tail(frame, f_003A7068, self + 0x30, 0x42DEE8 /* "%2d" */, stat_number::goal(self) + v78);
 }
 DECOMP_PORT(003807C0, 0)
 
@@ -215,19 +216,19 @@ static void decomp_00380990(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
     int32_t v14 = -21504;
-    if (10.0f < f32(self + 0x2C)) v14 = (int32_t)0xFFD6003Cu;
-    call(f_00297BD0, 0x3809F8, v14, Num(f32(self + 0x18)), Num(f32(self + 0x1C)), Num(f32(self + 0x20)), Num(f32(self + 0x24)), Num(0.0f));
-    Num r28 = to_float(i32(self + 8));
-    Num r29 = f32(self + 0x18);
-    Num r30 = f32(self + 0x1C);
+    if (10.0f < stat_number::shown(self)) v14 = (int32_t)0xFFD6003Cu;
+    call(f_00297BD0, 0x3809F8, v14, Num(stat_number::x0(self)), Num(stat_number::y0(self)), Num(stat_number::x1(self)), Num(stat_number::y1(self)), Num(0.0f));
+    Num r28 = to_float(stat_number::width(self));
+    Num r29 = stat_number::x0(self);
+    Num r30 = stat_number::y0(self);
     call(f_00297BD0, 0x380A28, (int32_t)0xFF000000u, Num(r29 - 2.0f), Num(r30 + 2.0f), Num(r29 + r28 + 2.0f), r30, Num(0.0f));
-    Num r41 = f32(self + 0x18);
-    call(f_00297BD0, 0x380A44, (int32_t)0xFF000000u, Num(r41 - 2.0f), Num(f32(self + 0x1C)), r41, Num(f32(self + 0x24)), Num(0.0f));
-    Num r50 = f32(self + 0x18);
-    Num r52 = f32(self + 0x24);
+    Num r41 = stat_number::x0(self);
+    call(f_00297BD0, 0x380A44, (int32_t)0xFF000000u, Num(r41 - 2.0f), Num(stat_number::y0(self)), r41, Num(stat_number::y1(self)), Num(0.0f));
+    Num r50 = stat_number::x0(self);
+    Num r52 = stat_number::y1(self);
     call(f_00297BD0, 0x380A68, (int32_t)0xFF000000u, Num(r50 - 2.0f), r52, Num(r50 + r28 + 2.0f), Num(r52 - 2.0f), Num(0.0f));
-    Num r65 = f32(self + 0x18) + r28;
-    return tail(frame, f_00297BD0, (int32_t)0xFF000000u, r65, Num(f32(self + 0x1C)), Num(r65 + 2.0f), Num(f32(self + 0x24)), Num(0.0f));
+    Num r65 = stat_number::x0(self) + r28;
+    return tail(frame, f_00297BD0, (int32_t)0xFF000000u, r65, Num(stat_number::y0(self)), Num(r65 + 2.0f), Num(stat_number::y1(self)), Num(0.0f));
 }
 DECOMP_PORT(00380990, kDiffFloatRet)
 
@@ -236,19 +237,19 @@ static void decomp_00380AA0(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
     Num r20;
-    if (!(f32(self + 0x2C) < to_float(i32(self + 0x28)))) {
+    if (!(stat_number::shown(self) < to_float(stat_number::goal(self)))) {
         Num r23 = call_f(f_002718F8, 0x380B00);
-        r20 = max(to_float(i32(self + 0x28)), f32(self + 0x2C) - r23 * 20.0f);
+        r20 = max(to_float(stat_number::goal(self)), stat_number::shown(self) - r23 * 20.0f);
     } else {
         Num r12 = call_f(f_002718F8, 0x380AD4);
-        r20 = min(to_float(i32(self + 0x28)), f32(self + 0x2C) + r12 * 20.0f);
+        r20 = min(to_float(stat_number::goal(self)), stat_number::shown(self) + r12 * 20.0f);
     }
-    f32(self + 0x2C) = r20;
-    call(f_003A7068, 0x380B38, self + 0x30, 0x42DEE8 /* "%2d" */, i32(self + 0x28));
-    int32_t v42 = call(f_002979A8, 0x380B4C, self + 0x18, self + 0x1C, i32(self), i32(self + 4));
-    Num r62 = f32(self + 0x1C) - to_float(i32(self + 0xC));
-    f32(self + 0x24) = r62;
-    f32(self + 0x20) = f32(self + 0x18) + to_float(i32(self + 8)) * max(0.0f, min(f32(self + 0x2C), 10.0f)) * 0.1f;
+    stat_number::shown(self) = r20;
+    call(f_003A7068, 0x380B38, self + 0x30, 0x42DEE8 /* "%2d" */, stat_number::goal(self));
+    int32_t v42 = call(f_002979A8, 0x380B4C, self + 0x18, self + 0x1C, stat_number::left(self), stat_number::top(self));
+    Num r62 = stat_number::y0(self) - to_float(stat_number::height(self));
+    stat_number::y1(self) = r62;
+    stat_number::x1(self) = stat_number::x0(self) + to_float(stat_number::width(self)) * max(0.0f, min(stat_number::shown(self), 10.0f)) * 0.1f;
     return ret_f(r62, v42);
 }
 DECOMP_PORT(00380AA0, kDiffFloatRet)
@@ -384,7 +385,7 @@ static void decomp_00380C50(void) {
 }
 DECOMP_PORT(00380C50, 0)
 
-// PageInit28
+// PageDestroy27
 static void decomp_00380C58(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

@@ -147,11 +147,11 @@ DECOMP_PORT(0030A7E0, kDiffNoResult)
 // ShadowCasterKeep
 static void decomp_0030A8D8(void) {
     const int32_t self = arg(0);
-    int32_t v3 = i32(0x3DC058);
+    int32_t v3 = shadow_casters::count();
     int32_t v6 = 0x4B0000;
     if (v3 < 0x180) {
         v6 -= 0x1678;
-        i32(0x3DC058) = v3 + 1;
+        shadow_casters::count() = v3 + 1;
         i32(v3 * 4 + v6) = self;
     }
     return ret(v6);
@@ -162,7 +162,7 @@ DECOMP_PORT(0030A8D8, kDiffNoResult)
 static void decomp_0030A910(void) {
     Frame frame(0x60);
     int32_t v30;
-    int32_t v5 = i32(0x3DC058);
+    int32_t v5 = shadow_casters::count();
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
@@ -173,9 +173,9 @@ static void decomp_0030A910(void) {
                 int32_t v33 = i32(v13 + 0x4AE988);
                 int32_t v37 = call_at(i32(i32(v33) + 0x24), 0x30A9A4, v33);
                 call(f_0034C208, 0x30A9B8, v37, i32(v13 + 0x4AE988) + 4, r21);
-                v30 = i32(0x3DC058);
+                v30 = shadow_casters::count();
             } else {
-                v30 = i32(0x3DC058);
+                v30 = shadow_casters::count();
             }
             ++i;
             v5 = i < v30;
@@ -210,7 +210,7 @@ DECOMP_PORT(0030AA70, kDiffNoResult)
 static void decomp_0030AA78(void) {
     Frame frame(0x10);
     call(f_0030AB08, 0x30AA88);
-    i32(0x3DC058) = 0;
+    shadow_casters::count() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(0030AA78, kDiffNoResult)
@@ -283,7 +283,7 @@ DECOMP_PORT(0030ABA0, kDiffNoResult)
 
 // ShadowCastersClear
 static void decomp_0030AC08(void) {
-    i32(0x3DC058) = 0;
+    shadow_casters::count() = 0;
     return ret(0x3E0000);
 }
 DECOMP_PORT(0030AC08, kDiffNoResult)
@@ -294,13 +294,13 @@ static void decomp_0030AC18(void) {
     int32_t v15 = call(f_0012E870, 0x30AC54, 0xB4, 0x421CC8 /* "GroundFireMan" */);
     fire_managers::ground() = call(f_00310EA0, 0x30AC60, v15);
     int32_t v26 = call(f_0012E870, 0x30AC74, 0x104, 0x421CD8 /* "FireBaseMan" */);
-    fire_managers::cars() = call(f_00310A88, 0x30AC80, v26);
+    fire_managers::glow() = call(f_00310A88, 0x30AC80, v26);
     int32_t v37 = call(f_0012E870, 0x30AC94, 0xC, 0x421CE8 /* "EngineFireMan" */);
-    i32(0x3DC088) = call(f_0030B950, 0x30AC9C, v37);
+    fire_managers::engines() = call(f_0030B950, 0x30AC9C, v37);
     int32_t v47 = call(f_0012E870, 0x30ACB0, 0x44, 0x421CF8 /* "FuelLeakMan" */);
-    i32(0x3DC090) = call(f_003102B8, 0x30ACB8, v47);
+    fire_managers::car_fires() = call(f_003102B8, 0x30ACB8, v47);
     int32_t v57 = call(f_0012E870, 0x30ACCC, 0xA04, 0x421D08 /* "BackfireMan" */);
-    i32(0x3DC098) = call(f_0030F400, 0x30ACD4, v57);
+    fire_managers::exhaust_torches() = call(f_0030F400, 0x30ACD4, v57);
     int32_t v67 = call(f_0012E870, 0x30ACE8, 4, 0x421D18 /* "MiscFireMan" */);
     i32(0x3DC09C) = call(f_0030F310, 0x30ACF0, v67);
     call(f_0030D3D0, 0x30AD00, fire_managers::objects());

@@ -61,12 +61,16 @@ namespace decomp_lang::sparks {
 inline I32 short_sparks() { return i32(0x3D946C); }                // [pointer] particle_system
 inline I32 long_sparks() { return i32(0x3D9470); }                 // [pointer]
 inline I32 feathers() { return i32(0x3D9474); }                    // [pointer] made at the first hit that needs them
+inline I32 debris() { return i32(0x3D9478); }                      // [pointer] the bits of car thrown off at a hit
 }  // namespace decomp_lang::sparks
 
 namespace decomp_lang::fire_managers {
 inline I32 ground() { return i32(0x3DC080); }                      // [pointer] GroundFireMan, 4 places at once
-inline I32 cars() { return i32(0x3DC084); }                        // [pointer] fires on cars
+inline I32 glow() { return i32(0x3DC084); }                        // [pointer] FireBaseMan: the glow on the ground under a fire
 inline I32 objects() { return i32(0x3DC094); }                     // [pointer] things that can burn, 256
+inline I32 engines() { return i32(0x3DC088); }                     // [pointer] EngineFireMan
+inline I32 car_fires() { return i32(0x3DC090); }                   // [pointer] FuelLeakMan
+inline I32 exhaust_torches() { return i32(0x3DC098); }             // [pointer]
 }  // namespace decomp_lang::fire_managers
 
 namespace decomp_lang::static_shadows {
@@ -88,3 +92,24 @@ inline I32 model_count() { return i32(0x3DC1B4); }
 namespace decomp_lang::flares {
 inline I32 waiting() { return i32(0x3D94F0); }                     // flares in the list to draw at the end of this view
 }  // namespace decomp_lang::flares
+
+namespace decomp_lang::track_effects {
+inline I32 count() { return i32(0x3DC164); }                       // in the list at 0x4AEFE8; [limit] 24
+}  // namespace decomp_lang::track_effects
+
+namespace decomp_lang::flipbooks {
+inline I32 first() { return i32(0x3DC048); }                       // [pointer] books in use, linked at +0x20; users at +0x28
+}  // namespace decomp_lang::flipbooks
+
+namespace decomp_lang::shadow_casters {
+inline I32 count() { return i32(0x3DC058); }                       // in the list at 0x4AE988; [limit] 384
+}  // namespace decomp_lang::shadow_casters
+
+namespace decomp_lang::efx_lists {
+inline I32 models() { return i32(0x3D943C); }                      // [pointer] efx_model, one per kind of car
+inline I32 cars() { return i32(0x3D9420); }                        // [pointer] efx_car, one per car
+}  // namespace decomp_lang::efx_lists
+
+namespace decomp_lang::ground_light {
+inline I32 count() { return i32(0x3DC18C); }                       // entries read by GroundLightRead
+}  // namespace decomp_lang::ground_light

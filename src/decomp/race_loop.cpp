@@ -1,6 +1,7 @@
 // The loop a race runs in: pause, finish, pit stalls and the ghost car.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/view.h"
 
 extern "C" {
@@ -292,7 +293,7 @@ L1113E4:
                 v120 = v109 + quotient(e, v40);
 L111480:
                 ++i;
-                call(f_0033FED0, 0x111490, v109, v114, v120 - 1, v104, u64(0x3DD5B0));
+                call(f_0033FED0, 0x111490, v109, v114, v120 - 1, v104, colours::black());
                 v31 = i < v40;
                 if (v31 == 0) break;
             }

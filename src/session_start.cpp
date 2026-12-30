@@ -54,6 +54,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include "../runtime/core/original_menus.h"
 #include <vector>
 
 void race_replay_run();    // src/race_replay.cpp
@@ -64,6 +65,9 @@ extern "C" {
 void port_002A1298(void);
 void port_002BEC08(void);
 void port_00270C10(void);
+void port_002C7340(void);
+void port_002A75E0(void);
+void f_00116558_orig(void);
 }
 extern uint64_t kernel_vblank_count();
 void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)());
@@ -1370,7 +1374,7 @@ extern "C" void f_002BEC08(void) {
         ret_s32(1);
         return;
     }
-    if (!pad_script_frame_exact()) {  // Home is the first screen; the opening films have run by now
+    if (!pad_script_frame_exact() && !original_menus_for_test()) {  // Home is the first screen; the opening films have run by now
         std::fprintf(stderr, "[BOOT] title screen skipped\n");
         ret_s32(1);
         return;
@@ -1397,6 +1401,7 @@ extern "C" void f_002A1298(void) {
         eod::vfs::global_vfs().unmount(eod::vfs::Layer::EphemeralPie);
         if (std::getenv("EOD_CATALOG_DUMP") && session_catalog::refresh()) session_catalog::dump();
     }
+    if (original_menus_for_test()) { port_002A1298(); return; }
     // Clear unwind flags and previous launch-scoped offline match on arrival at MainMenu.
     if (g_unwind_active || g_unwind_career || (P.armed && P.event_done)) end_offline_match_layers();
     if (g_unwind_active || g_unwind_career) {
@@ -1548,12 +1553,13 @@ static void race_not_started(const std::string &why) {
     g_unwind_watchdog_frames = 0;
 }
 bool original_pause_refused() {
+    if (original_menus_for_test()) return false;
     std::fprintf(stderr, "[SESSION] original pause menu refused\n");
     overlay_ask_pause();
     return true;
 }
 // Every original menu over a race (Resume, Restart, Quit; also "reconnect the controller") is shown by this call.
-extern "C" void f_00116558(void) { original_pause_refused(); }
+extern "C" void f_00116558(void) { if (!original_pause_refused()) f_00116558_orig(); }
 static bool original_menu_allowed(uint32_t caller) {
     if (P.career || ee_r32(kMode) == 0x130 || pad_script_frame_exact()) return true;
     switch (caller) {
@@ -1564,6 +1570,12 @@ static bool original_menu_allowed(uint32_t caller) {
 
 extern "C" void f_00270C10(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
+    if (original_menus_for_test()) {
+        std::fprintf(stderr, "[MENU_RUN] opens caller=%08x\n", caller);
+        eod_menu_00270C10();
+        std::fprintf(stderr, "[MENU_RUN] caller=%08x result=%d vblank=%llu\n", caller, g_ee.r[2].sw[0], (unsigned long long)kernel_vblank_count());
+        return;
+    }
     if (ee_r32(0x004A1AD8) == 0x0036E568 || (caller >= 0x00376000 && caller < 0x0037B000)) {
         clear_held_black_fader_for_menu();
     }
@@ -1746,6 +1758,7 @@ extern "C" void f_002A75E0(void) {
         ret_s32(1);
         return;
     }
+    if (original_menus_for_test()) { port_002A75E0(); return; }
     race_not_started("No car was chosen.");
     ret_s32(0);
 }
@@ -1927,6 +1940,7 @@ extern "C" void f_002C7340(void) {
         ret_s32(1);
         return;
     }
+    if (original_menus_for_test()) { port_002C7340(); return; }
     race_not_started("No track was chosen.");
     ret_s32(0);
 }
@@ -2224,7 +2238,7 @@ extern "C" void f_00114358() {
     const bool career = career_eve_contest();
     if (career) g_in_career_eve = true;
     eod_race_00114358();
-    if (career) show_eve_event_results();
+    if (career && !original_menus_for_test()) show_eve_event_results();
     if (!session_match) return;
     ee_w32(0x00437BA8, 1);
 }
@@ -2254,7 +2268,7 @@ static void record_finish() {
 
 extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
-    if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
+    if (original_menus_for_test() || (!session_unified_match() && !career)) { f_001039B0_orig(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
     if (!career && !P.net && !g_unwind_active && match_hooks::goes_on && match_hooks::goes_on()) return;
     const bool finished = !g_unwind_active && ee_r32(0x00437BAC) == 0;
@@ -2303,7 +2317,7 @@ bool session_split_results_ready() { return session_unified_match() && !P.net &&
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
-    if (!session_unified_match() && !career_eve_contest()) { f_0010BBA0_orig(); return; }
+    if (original_menus_for_test() || (!session_unified_match() && !career_eve_contest())) { f_0010BBA0_orig(); return; }
     if (!g_finished_results_ready || P.net) { log("post-race screen 0x10BBA0 skipped"); return; }
     // Our own results page, with the race still loaded behind it: that is what the replay needs.
     g_finished_results_ready = false;

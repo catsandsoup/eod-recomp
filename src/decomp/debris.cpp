@@ -156,7 +156,7 @@ static void decomp_002EDB00(void) {
     int32_t v82 = sparks::short_sparks();
     call_at(i32(i32(v82) + 0x2C), 0x2EDCB8, v82);
     call(f_00308560, 0x2EDCC4);
-    i32(0x3D9478) = call(f_003068D0, 0x2EDCD4, 0, 0x41FED0 /* "debris" */);
+    sparks::debris() = call(f_003068D0, 0x2EDCD4, 0, 0x41FED0 /* "debris" */);
     i32(0x4AE698) = call(f_00309E00, 0x2EDCE8, 0x41FED8 /* "expseq.val" */);
     i32(0x4AE688) = 0;
     call(f_002EE160, 0x2EDCFC);
@@ -178,9 +178,9 @@ static void decomp_002EDD50(void) {
     int32_t v30 = i32(0x4AE698);
     if (v30 != 0) v19 = call(f_0030A0B8, 0x2EDDC4, v30);
     i32(0x4AE698) = 0;
-    int32_t v34 = i32(0x3D9478);
+    int32_t v34 = sparks::debris();
     if (v34 != 0) v19 = call_at(i32(i32(v34) + 8), 0x2EDDE4, v34, 3);
-    i32(0x3D9478) = 0;
+    sparks::debris() = 0;
     int32_t v42 = sparks::short_sparks();
     if (v42 != 0) v19 = call_at(i32(i32(v42) + 8), 0x2EDE08, v42, 3);
     sparks::short_sparks() = 0;
@@ -208,7 +208,7 @@ static void decomp_002EDE48(void) {
     int32_t v33 = sparks::feathers();
     int32_t v34 = i32(v33);
     call_at(i32(v34 + 0x14), 0x2EDEBC, v33, v34, r12);
-    int32_t v42 = i32(0x3D9478);
+    int32_t v42 = sparks::debris();
     int32_t v43 = i32(v42);
     call_at(i32(v43 + 0x10), 0x2EDED4, v42, v43);
     if (!(abs(call_f(f_002114B0, 0x2EDEDC)) <= 1.1920929e-07f)) {
@@ -383,14 +383,14 @@ static void decomp_002EE2A8(void) {
             if (v87 == 0x6E) {
                 r90 = f32(self + 0x24);
                 r96 = r90 * r74 + f32(self + 0x28) * r81 + f32(self + 0x2C) * r88;
-                v98 = i32(0x3D9478);
+                v98 = sparks::debris();
                 if (!(r96 < 0.0f)) goto L2EE478;
                 r99 = -r96;
                 f32(frame.sp + 0x10) = r74 + r90 * r99;
                 f32(frame.sp + 0x14) = r81 + f32(self + 0x28) * r99;
                 f32(frame.sp + 0x18) = r88 + f32(self + 0x2C) * r99;
             }
-            v98 = i32(0x3D9478);
+            v98 = sparks::debris();
 L2EE478:
             ++i;
             call_at(i32(i32(v98) + 0x18), 0x2EE498, v98, self + 0xC, frame.sp + 0x10, v47, i32(self + 0x30));
@@ -608,7 +608,7 @@ DECOMP_PORT(002EEA98, kDiffNoResult)
 // FeathersDraw
 static void decomp_002EEAD8(void) {
     Frame frame(0x10);
-    int32_t v4 = i32(0x3D9478);
+    int32_t v4 = sparks::debris();
     return ret(call_at(i32(i32(v4) + 0x14), 0x2EEAF8, v4));
 }
 DECOMP_PORT(002EEAD8, kDiffNoResult)
@@ -624,7 +624,7 @@ static void decomp_002EEB08(void) {
     int32_t v20 = sparks::feathers();
     int32_t v21 = i32(v20);
     call_at(i32(v21 + 0xC), 0x2EEB58, v20, v21);
-    int32_t v28 = i32(0x3D9478);
+    int32_t v28 = sparks::debris();
     int32_t v29 = i32(v28);
     return ret(call_at(i32(v29 + 0xC), 0x2EEB70, v28, v29));
 }

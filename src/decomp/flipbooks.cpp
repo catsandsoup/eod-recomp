@@ -6,6 +6,7 @@
 // Called by: smoke, fire, debris, fireworks, effects, particles.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/effects.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_001326F8(void), f_00134D60(void);
@@ -421,7 +422,7 @@ static void decomp_00308E10(void) {
     int32_t v118;
     int32_t v120;
     int32_t v123;
-    v8 = i32(0x3DC048);
+    v8 = flipbooks::first();
     if (v8 != 0) {
         v18 = self;
         for (;;) {
@@ -560,8 +561,8 @@ L309038:
 L30917C:
     i32(v23 + 0x28) = v24 + 1;
     if (v24 == 0) {
-        i32(v23 + 0x20) = i32(0x3DC048);
-        i32(0x3DC048) = v23;
+        i32(v23 + 0x20) = flipbooks::first();
+        flipbooks::first() = v23;
     }
     v169 = v23;
     return ret(v169);
@@ -785,10 +786,10 @@ static void decomp_00309648(void) {
     int32_t v11 = i32(self + 0x28) - 1;
     i32(self + 0x28) = v11;
     if (v11 == 0) {
-        int32_t v13 = i32(0x3DC048);
+        int32_t v13 = flipbooks::first();
         if (v13 != 0) {
             if (v13 != self) {
-                int32_t v16 = i32(0x3DC048);
+                int32_t v16 = flipbooks::first();
                 for (;;) {
                     int32_t v17 = i32(v16 + 0x20);
                     int32_t v18 = v16 + 0x20;
@@ -800,7 +801,7 @@ static void decomp_00309648(void) {
                     v16 = i32(v18);
                 }
             } else {
-                i32(0x3DC048) = i32(self + 0x20);
+                flipbooks::first() = i32(self + 0x20);
             }
         }
         v11 = self;
@@ -871,7 +872,7 @@ static void decomp_00309818(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     int32_t v14;
-    int32_t v5 = i32(0x3DC048);
+    int32_t v5 = flipbooks::first();
     if (v5 != 0) {
         int32_t v9 = self;
         for (;;) {
@@ -896,10 +897,10 @@ static void decomp_00309878(void) {
     int32_t v11 = i32(self + 0x28) - 1;
     i32(self + 0x28) = v11;
     if (v11 == 0) {
-        int32_t v13 = i32(0x3DC048);
+        int32_t v13 = flipbooks::first();
         if (v13 != 0) {
             if (v13 != self) {
-                int32_t v16 = i32(0x3DC048);
+                int32_t v16 = flipbooks::first();
                 for (;;) {
                     int32_t v17 = i32(v16 + 0x20);
                     int32_t v18 = v16 + 0x20;
@@ -911,7 +912,7 @@ static void decomp_00309878(void) {
                     v16 = i32(v18);
                 }
             } else {
-                i32(0x3DC048) = i32(self + 0x20);
+                flipbooks::first() = i32(self + 0x20);
             }
         }
         v11 = self;
@@ -956,9 +957,9 @@ static void decomp_00309990(void) {
     int32_t v3 = i32(self + 0x28) + 1;
     i32(self + 0x28) = v3;
     if (v3 == 1) {
-        v3 = i32(0x3DC048);
+        v3 = flipbooks::first();
         i32(self + 0x20) = v3;
-        i32(0x3DC048) = self;
+        flipbooks::first() = self;
     }
     return ret(v3);
 }

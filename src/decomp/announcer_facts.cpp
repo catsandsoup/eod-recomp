@@ -21,11 +21,11 @@ static void decomp_0023E7B8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     int32_t v44;
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x23E7EC, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
-    int32_t v18 = i32(0x496930);
+    int32_t v18 = announcer::eve_driver_count();
     int32_t i = 0;
     if (v18 > 0) {
         int32_t v21 = i * 0x10;
@@ -305,19 +305,19 @@ static void decomp_0023EEF8(void) {
             int32_t v20 = announcer::lap_count();
             if (v17 != (v20 + (int32_t)((uint32_t)v20 >> 0x1F)) >> 1) {
                 int32_t v27 = announcer_facts::other_car();
-                if (i32(0x3D22D8) == 0) {
+                if (announcer::has_eve_drivers() == 0) {
                     call(f_00120D10, 0x23EFA0, 0x496750, kKeep, 0x3D6048);
-                    i32(0x3D22D8) = 1;
+                    announcer::has_eve_drivers() = 1;
                 }
                 int32_t driver = call(f_001BBEE8, 0x23EFB8, v27);
                 int32_t v42 = call_at(i32(i32(driver) + 0x1C), 0x23EFCC, driver);
                 int32_t v45 = i32(v42 + 0x248);
-                if (i32(0x3D22D8) != 0) {
-                    v51 = i32(0x496930);
+                if (announcer::has_eve_drivers() != 0) {
+                    v51 = announcer::eve_driver_count();
                 } else {
                     call(f_00120D10, 0x23EFE4, 0x496750);
-                    i32(0x3D22D8) = 1;
-                    v51 = i32(0x496930);
+                    announcer::has_eve_drivers() = 1;
+                    v51 = announcer::eve_driver_count();
                 }
                 int32_t i = 0;
                 if (v51 <= 0) {
@@ -540,19 +540,19 @@ static void decomp_0023F5F8(void) {
     int32_t v13 = call(f_00120C80, 0x23F62C);
     int32_t v19 = announcer_facts::car();
     int32_t v23 = u8(announcer::car_places() + v19);
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x23F65C, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x23F674, v19);
     int32_t v39 = call_at(i32(i32(driver) + 0x1C), 0x23F688, driver);
     int32_t v42 = i32(v39 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v51 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v51 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x23F6A4, 0x496750);
-        i32(0x3D22D8) = 1;
-        v51 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v51 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v51 <= 0) {
@@ -582,20 +582,20 @@ static void decomp_0023F5F8(void) {
                 v103 = v65 + 1;
             } else {
                 int32_t v78 = v65;
-                if (i32(0x3D22D8) == 0) {
+                if (announcer::has_eve_drivers() == 0) {
                     call(f_00120D10, 0x23F758, 0x496750);
-                    i32(0x3D22D8) = 1;
+                    announcer::has_eve_drivers() = 1;
                     v78 = v65;
                 }
                 int32_t driver2 = call(f_001BBEE8, 0x23F768, v78);
                 int32_t v91 = call_at(i32(i32(driver2) + 0x1C), 0x23F77C, driver2);
                 int32_t v94 = i32(v91 + 0x248);
-                if (i32(0x3D22D8) != 0) {
-                    v100 = i32(0x496930);
+                if (announcer::has_eve_drivers() != 0) {
+                    v100 = announcer::eve_driver_count();
                 } else {
                     call(f_00120D10, 0x23F794, 0x496750);
-                    i32(0x3D22D8) = 1;
-                    v100 = i32(0x496930);
+                    announcer::has_eve_drivers() = 1;
+                    v100 = announcer::eve_driver_count();
                 }
                 int32_t j = 0;
                 if (v100 <= 0) {
@@ -646,19 +646,19 @@ static void decomp_0023F890(void) {
     int32_t v99;
     int32_t v6 = announcer_facts::car();
     int32_t v9 = 0;
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x23F8E0, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x23F8F8, v6);
     int32_t v32 = call_at(i32(i32(driver) + 0x1C), 0x23F90C, driver);
     int32_t v35 = i32(v32 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v44 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v44 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x23F928, 0x496750);
-        i32(0x3D22D8) = 1;
-        v44 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v44 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v44 <= 0) {
@@ -680,19 +680,19 @@ static void decomp_0023F890(void) {
         int32_t v57 = call(f_00120C80, 0x23F998, kKeep, v44, 0x496754);
         int32_t v64 = announcer_facts::car();
         int32_t v68 = u8(announcer::car_places() + v64);
-        if (i32(0x3D22D8) == 0) {
+        if (announcer::has_eve_drivers() == 0) {
             call(f_00120D10, 0x23F9C8, 0x496750);
-            i32(0x3D22D8) = 1;
+            announcer::has_eve_drivers() = 1;
         }
         int32_t driver2 = call(f_001BBEE8, 0x23F9D8, v64);
         int32_t v83 = call_at(i32(i32(driver2) + 0x1C), 0x23F9EC, driver2);
         int32_t v86 = i32(v83 + 0x248);
-        if (i32(0x3D22D8) != 0) {
-            v93 = i32(0x496930);
+        if (announcer::has_eve_drivers() != 0) {
+            v93 = announcer::eve_driver_count();
         } else {
             call(f_00120D10, 0x23FA04, 0x496750);
-            i32(0x3D22D8) = 1;
-            v93 = i32(0x496930);
+            announcer::has_eve_drivers() = 1;
+            v93 = announcer::eve_driver_count();
         }
         int32_t j = 0;
         if (v93 <= 0) {
@@ -722,20 +722,20 @@ static void decomp_0023F890(void) {
                     v145 = v107 + 1;
                 } else {
                     int32_t v120 = v107;
-                    if (i32(0x3D22D8) == 0) {
+                    if (announcer::has_eve_drivers() == 0) {
                         call(f_00120D10, 0x23FAB0, 0x496750);
-                        i32(0x3D22D8) = 1;
+                        announcer::has_eve_drivers() = 1;
                         v120 = v107;
                     }
                     int32_t driver3 = call(f_001BBEE8, 0x23FAC0, v120);
                     int32_t v133 = call_at(i32(i32(driver3) + 0x1C), 0x23FAD4, driver3);
                     int32_t v136 = i32(v133 + 0x248);
-                    if (i32(0x3D22D8) != 0) {
-                        v142 = i32(0x496930);
+                    if (announcer::has_eve_drivers() != 0) {
+                        v142 = announcer::eve_driver_count();
                     } else {
                         call(f_00120D10, 0x23FAEC, 0x496750);
-                        i32(0x3D22D8) = 1;
-                        v142 = i32(0x496930);
+                        announcer::has_eve_drivers() = 1;
+                        v142 = announcer::eve_driver_count();
                     }
                     int32_t k = 0;
                     if (v142 <= 0) {
@@ -782,19 +782,19 @@ static void decomp_0023FBE8(void) {
     int32_t v35;
     int32_t v42;
     int32_t v9 = announcer_facts::other_car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x23FC1C, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x23FC38, v9);
     int32_t v25 = call_at(i32(i32(driver) + 0x1C), 0x23FC4C, driver);
     int32_t v28 = i32(v25 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v35 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v35 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x23FC64, 0x496750);
-        i32(0x3D22D8) = 1;
-        v35 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v35 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v35 <= 0) {
@@ -1190,19 +1190,19 @@ static void decomp_00240798(void) {
     if (v3 != 0) {
         for (;;) {
             v21 = u8(i32(frame.sp + 4) + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x240804, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             driver = call(f_001BBEE8, 0x240818, v21);
             v36 = call_at(i32(i32(driver) + 0x1C), 0x24082C, driver);
             v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x240844, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             i = 0;
             if (v46 <= 0) {
@@ -1224,19 +1224,19 @@ static void decomp_00240798(void) {
             if (i32(v52 * 0x10 + 0x496754) >= 2) {
                 i32(frame.sp + 8) = call(f_00120C80, 0x2408B0, kKeep, v46, 0x496754);
                 v67 = u8(announcer::car_places() + v21);
-                if (i32(0x3D22D8) == 0) {
+                if (announcer::has_eve_drivers() == 0) {
                     call(f_00120D10, 0x2408D4, 0x496750);
-                    i32(0x3D22D8) = 1;
+                    announcer::has_eve_drivers() = 1;
                 }
                 driver2 = call(f_001BBEE8, 0x2408E8, v21);
                 v82 = call_at(i32(i32(driver2) + 0x1C), 0x2408FC, driver2);
                 v85 = i32(v82 + 0x248);
-                if (i32(0x3D22D8) != 0) {
-                    v92 = i32(0x496930);
+                if (announcer::has_eve_drivers() != 0) {
+                    v92 = announcer::eve_driver_count();
                 } else {
                     call(f_00120D10, 0x240914, 0x496750);
-                    i32(0x3D22D8) = 1;
-                    v92 = i32(0x496930);
+                    announcer::has_eve_drivers() = 1;
+                    v92 = announcer::eve_driver_count();
                 }
                 j = 0;
                 if (v92 <= 0) {
@@ -1262,25 +1262,25 @@ static void decomp_00240798(void) {
                 i32(frame.sp + 0xC) = v105 + v107;
                 if (v113 != 0) {
                     for (;;) {
-                        v115 = i32(0x3D22D8);
+                        v115 = announcer::has_eve_drivers();
                         if (v106 == v21) {
                             v141 = v106 + 1;
                         } else {
                             v116 = v106;
                             if (v115 == 0) {
                                 call(f_00120D10, 0x2409B0, 0x496750);
-                                i32(0x3D22D8) = 1;
+                                announcer::has_eve_drivers() = 1;
                                 v116 = v106;
                             }
                             driver3 = call(f_001BBEE8, 0x2409C0, v116);
                             v129 = call_at(i32(i32(driver3) + 0x1C), 0x2409D4, driver3);
                             v132 = i32(v129 + 0x248);
-                            if (i32(0x3D22D8) != 0) {
-                                v138 = i32(0x496930);
+                            if (announcer::has_eve_drivers() != 0) {
+                                v138 = announcer::eve_driver_count();
                             } else {
                                 call(f_00120D10, 0x2409EC, 0x496750);
-                                i32(0x3D22D8) = 1;
-                                v138 = i32(0x496930);
+                                announcer::has_eve_drivers() = 1;
+                                v138 = announcer::eve_driver_count();
                             }
                             k = 0;
                             if (v138 <= 0) {
@@ -1341,23 +1341,23 @@ static void decomp_00240B20(void) {
     int32_t v9 = 0;
     i32(frame.sp) = call(f_0023E7B8, 0x240B60, 1);
     if (announcer::car_count() != 0) {
-        int32_t v24 = i32(0x3D22D8);
+        int32_t v24 = announcer::has_eve_drivers();
         for (;;) {
             int32_t v25 = v9;
             if (v24 == 0) {
                 call(f_00120D10, 0x240B90, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
                 v25 = v9;
             }
             int32_t driver = call(f_001BBEE8, 0x240BA4, v25);
             int32_t v39 = call_at(i32(i32(driver) + 0x1C), 0x240BB8, driver);
             int32_t v42 = i32(v39 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v49 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v49 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x240BD0, 0x496750);
-                i32(0x3D22D8) = 1;
-                v49 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v49 = announcer::eve_driver_count();
             }
             int32_t i = 0;
             if (v49 <= 0) {
@@ -1385,7 +1385,7 @@ static void decomp_00240B20(void) {
                 v5 = v9;
             }
             v9 = v52;
-            v24 = i32(0x3D22D8);
+            v24 = announcer::has_eve_drivers();
             if (v9 >= announcer::car_count()) break;
         }
     }
@@ -1404,19 +1404,19 @@ static void decomp_00240CC0(void) {
     int32_t v42;
     int32_t v50;
     int32_t v12 = call(f_0023E7B8, 0x240CF0, 1);
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x240D08, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x240D18, v12);
     int32_t v32 = call_at(i32(i32(driver) + 0x1C), 0x240D2C, driver);
     int32_t v35 = i32(v32 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v42 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v42 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x240D44, 0x496750);
-        i32(0x3D22D8) = 1;
-        v42 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v42 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v42 <= 0) {
@@ -1436,19 +1436,19 @@ static void decomp_00240CC0(void) {
     }
     int32_t v56 = announcer_facts::car();
     int32_t v57 = i32(v50 * 0x10 + 0x496758);
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x240DC0, 0x496750, kKeep, v42, 0x496758);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver2 = call(f_001BBEE8, 0x240DD0, v56);
     int32_t v72 = call_at(i32(i32(driver2) + 0x1C), 0x240DE4, driver2);
     int32_t v75 = i32(v72 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v82 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v82 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x240DFC, 0x496750);
-        i32(0x3D22D8) = 1;
-        v82 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v82 = announcer::eve_driver_count();
     }
     int32_t j = 0;
     if (v82 <= 0) {
@@ -1485,19 +1485,19 @@ static void decomp_00240E90(void) {
     int32_t v124;
     int32_t v10 = 0;
     int32_t v16 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x240EE0, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x240EF8, v16);
     int32_t v32 = call_at(i32(i32(driver) + 0x1C), 0x240F0C, driver);
     int32_t v35 = i32(v32 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v42 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v42 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x240F24, 0x496750);
-        i32(0x3D22D8) = 1;
-        v42 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v42 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v42 <= 0) {
@@ -1516,22 +1516,22 @@ static void decomp_00240E90(void) {
         }
     }
     int32_t v54 = i32(v49 * 0x10 + 0x496754);
-    int32_t v56 = i32(0x3D22D8);
+    int32_t v56 = announcer::has_eve_drivers();
     if (v54 >= 2) {
         int32_t v57 = announcer_facts::car();
         if (v56 == 0) {
             call(f_00120D10, 0x240FA4, 0x496750, kKeep, 0x496754);
-            i32(0x3D22D8) = 1;
+            announcer::has_eve_drivers() = 1;
         }
         int32_t driver2 = call(f_001BBEE8, 0x240FB4, v57);
         int32_t v72 = call_at(i32(i32(driver2) + 0x1C), 0x240FC8, driver2);
         int32_t v75 = i32(v72 + 0x248);
-        if (i32(0x3D22D8) != 0) {
-            v82 = i32(0x496930);
+        if (announcer::has_eve_drivers() != 0) {
+            v82 = announcer::eve_driver_count();
         } else {
             call(f_00120D10, 0x240FE0, 0x496750);
-            i32(0x3D22D8) = 1;
-            v82 = i32(0x496930);
+            announcer::has_eve_drivers() = 1;
+            v82 = announcer::eve_driver_count();
         }
         int32_t j = 0;
         if (v82 <= 0) {
@@ -1553,19 +1553,19 @@ static void decomp_00240E90(void) {
         }
         int32_t v94 = i32(v89 * 0x10 + 0x496758);
         int32_t v95 = call(f_0023E7B8, 0x241044, v84, kKeep, v82, 0x496758);
-        if (i32(0x3D22D8) == 0) {
+        if (announcer::has_eve_drivers() == 0) {
             call(f_00120D10, 0x24105C, 0x496750);
-            i32(0x3D22D8) = 1;
+            announcer::has_eve_drivers() = 1;
         }
         int32_t driver3 = call(f_001BBEE8, 0x24106C, v95);
         int32_t v114 = call_at(i32(i32(driver3) + 0x1C), 0x241080, driver3);
         int32_t v117 = i32(v114 + 0x248);
-        if (i32(0x3D22D8) != 0) {
-            v124 = i32(0x496930);
+        if (announcer::has_eve_drivers() != 0) {
+            v124 = announcer::eve_driver_count();
         } else {
             call(f_00120D10, 0x241098, 0x496750);
-            i32(0x3D22D8) = 1;
-            v124 = i32(0x496930);
+            announcer::has_eve_drivers() = 1;
+            v124 = announcer::eve_driver_count();
         }
         int32_t k = 0;
         if (v124 <= 0) {
@@ -1893,23 +1893,23 @@ static void decomp_00241A68(void) {
     int32_t v16 = announcer::car_count();
     i32(frame.sp) = -1;
     if (v16 != 0) {
-        int32_t v20 = i32(0x3D22D8);
+        int32_t v20 = announcer::has_eve_drivers();
         for (;;) {
             int32_t v21 = v9;
             if (v20 == 0) {
                 call(f_00120D10, 0x241AD0, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
                 v21 = v9;
             }
             int32_t driver = call(f_001BBEE8, 0x241AE4, v21);
             int32_t v35 = call_at(i32(i32(driver) + 0x1C), 0x241AF8, driver);
             int32_t v38 = i32(v35 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v45 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v45 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x241B10, 0x496750);
-                i32(0x3D22D8) = 1;
-                v45 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v45 = announcer::eve_driver_count();
             }
             int32_t i = 0;
             if (v45 <= 0) {
@@ -1939,7 +1939,7 @@ static void decomp_00241A68(void) {
                 v71 = announcer::car_count();
             }
             v9 = v48;
-            v20 = i32(0x3D22D8);
+            v20 = announcer::has_eve_drivers();
             if (v9 >= v71) break;
         }
     }
@@ -2260,21 +2260,21 @@ static void decomp_00242380(void) {
     } else {
         for (;;) {
             v18 = v6 * 4;
-            v19 = i32(0x3D22D8);
+            v19 = announcer::has_eve_drivers();
             i32(frame.sp + v18 + 0x200) = v6;
             if (v19 == 0) {
                 call(f_00120D10, 0x2423E8, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             driver = call(f_001BBEE8, 0x242400, v6);
             v37 = call_at(i32(i32(driver) + 0x1C), 0x242414, driver);
             v40 = i32(v37 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v47 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v47 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24242C, 0x496750);
-                i32(0x3D22D8) = 1;
-                v47 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v47 = announcer::eve_driver_count();
             }
             i = 0;
             if (v47 <= 0) {
@@ -2415,19 +2415,19 @@ L242618:
         }
     }
     v145 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x2426D4, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     driver2 = call(f_001BBEE8, 0x2426EC, v145);
     v162 = call_at(i32(i32(driver2) + 0x1C), 0x242700, driver2);
     v165 = i32(v162 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v172 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v172 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x242718, 0x496750);
-        i32(0x3D22D8) = 1;
-        v172 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v172 = announcer::eve_driver_count();
     }
     j = 0;
     if (v172 <= 0) {
@@ -2448,19 +2448,19 @@ L242618:
     v185 = 0x2B;
     if (v128 >= i32(v178 * 0x10 + 0x496754)) {
         v189 = announcer_facts::other_car();
-        if (i32(0x3D22D8) == 0) {
+        if (announcer::has_eve_drivers() == 0) {
             call(f_00120D10, 0x2427A0, 0x496750, kKeep, 0x496754);
-            i32(0x3D22D8) = 1;
+            announcer::has_eve_drivers() = 1;
         }
         driver3 = call(f_001BBEE8, 0x2427B8, v189);
         v206 = call_at(i32(i32(driver3) + 0x1C), 0x2427CC, driver3);
         v209 = i32(v206 + 0x248);
-        if (i32(0x3D22D8) != 0) {
-            v216 = i32(0x496930);
+        if (announcer::has_eve_drivers() != 0) {
+            v216 = announcer::eve_driver_count();
         } else {
             call(f_00120D10, 0x2427E4, 0x496750);
-            i32(0x3D22D8) = 1;
-            v216 = i32(0x496930);
+            announcer::has_eve_drivers() = 1;
+            v216 = announcer::eve_driver_count();
         }
         k = 0;
         if (v216 <= 0) {
@@ -2944,21 +2944,21 @@ static void decomp_002434C0(void) {
     } else {
         for (;;) {
             v18 = v6 * 4;
-            v19 = i32(0x3D22D8);
+            v19 = announcer::has_eve_drivers();
             i32(frame.sp + v18 + 0x200) = v6;
             if (v19 == 0) {
                 call(f_00120D10, 0x243528, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             driver = call(f_001BBEE8, 0x243540, v6);
             v37 = call_at(i32(i32(driver) + 0x1C), 0x243554, driver);
             v40 = i32(v37 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v47 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v47 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24356C, 0x496750);
-                i32(0x3D22D8) = 1;
-                v47 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v47 = announcer::eve_driver_count();
             }
             i = 0;
             if (v47 <= 0) {
@@ -3100,19 +3100,19 @@ L243758:
         }
     }
     v142 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x243800, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     driver2 = call(f_001BBEE8, 0x243818, v142);
     v159 = call_at(i32(i32(driver2) + 0x1C), 0x24382C, driver2);
     v162 = i32(v159 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v169 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v169 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x243844, 0x496750);
-        i32(0x3D22D8) = 1;
-        v169 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v169 = announcer::eve_driver_count();
     }
     k = 0;
     if (v169 <= 0) {
@@ -4708,19 +4708,19 @@ static void decomp_00246AC0(void) {
     if (announcer::player_count() != 0) {
         for (;;) {
             v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x246B28, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             driver = call(f_001BBEE8, 0x246B38, v21);
             v36 = call_at(i32(i32(driver) + 0x1C), 0x246B4C, driver);
             v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x246B64, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             j = 0;
             if (v46 <= 0) {
@@ -4761,19 +4761,19 @@ static void decomp_00246C30(void) {
     int32_t v47;
     int32_t v5 = announcer_facts::car();
     int32_t v14 = u8(announcer::car_places() + v5);
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x246C78, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x246C94, v5);
     int32_t v30 = call_at(i32(i32(driver) + 0x1C), 0x246CA8, driver);
     int32_t v33 = i32(v30 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v40 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v40 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x246CC0, 0x496750);
-        i32(0x3D22D8) = 1;
-        v40 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v40 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v40 <= 0) {
@@ -5118,22 +5118,22 @@ static void decomp_00247738(void) {
     int32_t driver = call(f_001BBEE8, 0x247778, announcer::event_car());
     int32_t v23 = call_at(i32(i32(driver) + 0x1C), 0x24778C, driver);
     int32_t v26 = i32(v23 + 0x248);
-    int32_t v29 = i32(0x3D22D8);
+    int32_t v29 = announcer::has_eve_drivers();
     int32_t v30 = announcer_facts::car();
     i32(frame.sp + 0x140) = u8(announcer::car_places() + v30);
     if (v29 == 0) {
         call(f_00120D10, 0x2477C0, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver2 = call(f_001BBEE8, 0x2477DC, v30);
     int32_t v49 = call_at(i32(i32(driver2) + 0x1C), 0x2477F0, driver2);
     int32_t v52 = i32(v49 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v59 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v59 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x247808, 0x496750);
-        i32(0x3D22D8) = 1;
-        v59 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v59 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v59 <= 0) {
@@ -5241,22 +5241,22 @@ static void decomp_00247AC0(void) {
     int32_t driver = call(f_001BBEE8, 0x247B00, announcer::event_car());
     int32_t v23 = call_at(i32(i32(driver) + 0x1C), 0x247B14, driver);
     int32_t v26 = i32(v23 + 0x248);
-    int32_t v29 = i32(0x3D22D8);
+    int32_t v29 = announcer::has_eve_drivers();
     int32_t v30 = announcer_facts::car();
     i32(frame.sp + 0x180) = u8(announcer::car_places() + v30);
     if (v29 == 0) {
         call(f_00120D10, 0x247B48, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver2 = call(f_001BBEE8, 0x247B64, v30);
     int32_t v49 = call_at(i32(i32(driver2) + 0x1C), 0x247B78, driver2);
     int32_t v52 = i32(v49 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v59 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v59 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x247B90, 0x496750);
-        i32(0x3D22D8) = 1;
-        v59 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v59 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v59 <= 0) {
@@ -5982,19 +5982,19 @@ static void decomp_00249300(void) {
     int32_t v35;
     int32_t v42;
     int32_t v9 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x249334, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x249350, v9);
     int32_t v25 = call_at(i32(i32(driver) + 0x1C), 0x249364, driver);
     int32_t v28 = i32(v25 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v35 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v35 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x24937C, 0x496750);
-        i32(0x3D22D8) = 1;
-        v35 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v35 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v35 <= 0) {
@@ -6140,19 +6140,19 @@ static void decomp_002497B0(void) {
     int32_t v35;
     int32_t v42;
     int32_t v9 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x2497E4, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x249800, v9);
     int32_t v25 = call_at(i32(i32(driver) + 0x1C), 0x249814, driver);
     int32_t v28 = i32(v25 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v35 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v35 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x24982C, 0x496750);
-        i32(0x3D22D8) = 1;
-        v35 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v35 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v35 <= 0) {
@@ -6312,19 +6312,19 @@ static void decomp_00249CE0(void) {
     int32_t v35;
     int32_t v42;
     int32_t v9 = announcer_facts::car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x249D14, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x249D30, v9);
     int32_t v25 = call_at(i32(i32(driver) + 0x1C), 0x249D44, driver);
     int32_t v28 = i32(v25 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v35 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v35 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x249D5C, 0x496750);
-        i32(0x3D22D8) = 1;
-        v35 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v35 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v35 <= 0) {
@@ -6766,19 +6766,19 @@ static void decomp_0024AAF0(void) {
                     if (announcer::has_referee() == 0) {
                         if (announcer::laps_to_go() != 0) {
                             v52 = announcer_facts::accident_other_car();
-                            if (i32(0x3D22D8) == 0) {
+                            if (announcer::has_eve_drivers() == 0) {
                                 call(f_00120D10, 0x24AC38, 0x496750);
-                                i32(0x3D22D8) = 1;
+                                announcer::has_eve_drivers() = 1;
                             }
                             driver = call(f_001BBEE8, 0x24AC54, v52);
                             v68 = call_at(i32(i32(driver) + 0x1C), 0x24AC68, driver);
                             v71 = i32(v68 + 0x248);
-                            if (i32(0x3D22D8) != 0) {
-                                v78 = i32(0x496930);
+                            if (announcer::has_eve_drivers() != 0) {
+                                v78 = announcer::eve_driver_count();
                             } else {
                                 call(f_00120D10, 0x24AC80, 0x496750);
-                                i32(0x3D22D8) = 1;
-                                v78 = i32(0x496930);
+                                announcer::has_eve_drivers() = 1;
+                                v78 = announcer::eve_driver_count();
                             }
                             i = 0;
                             if (v78 <= 0) {
@@ -6846,19 +6846,19 @@ static void decomp_0024AD70(void) {
     } else {
         for (;;) {
             int32_t v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24ADD8, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             int32_t driver = call(f_001BBEE8, 0x24ADE8, v21);
             int32_t v36 = call_at(i32(i32(driver) + 0x1C), 0x24ADFC, driver);
             int32_t v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24AE14, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             int32_t j = 0;
             if (v46 <= 0) {
@@ -6959,19 +6959,19 @@ static void decomp_0024B108(void) {
     int32_t v90;
     int32_t v98;
     int32_t v15 = announcer_facts::accident_car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x24B154, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x24B170, v15);
     int32_t v31 = call_at(i32(i32(driver) + 0x1C), 0x24B184, driver);
     int32_t v34 = i32(v31 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v41 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v41 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x24B19C, 0x496750);
-        i32(0x3D22D8) = 1;
-        v41 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v41 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v41 <= 0) {
@@ -7075,19 +7075,19 @@ static void decomp_0024B3F0(void) {
     if (announcer::player_count() != 0) {
         for (;;) {
             v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24B458, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             driver = call(f_001BBEE8, 0x24B468, v21);
             v36 = call_at(i32(i32(driver) + 0x1C), 0x24B47C, driver);
             v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24B494, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             j = 0;
             if (v46 <= 0) {
@@ -7130,19 +7130,19 @@ static void decomp_0024B560(void) {
     int32_t v52;
     int32_t v60;
     int32_t v15 = announcer_facts::accident_car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x24B5AC, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x24B5C8, v15);
     int32_t v31 = call_at(i32(i32(driver) + 0x1C), 0x24B5DC, driver);
     int32_t v34 = i32(v31 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v41 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v41 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x24B5F4, 0x496750);
-        i32(0x3D22D8) = 1;
-        v41 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v41 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v41 <= 0) {
@@ -7213,19 +7213,19 @@ static void decomp_0024B7F8(void) {
     } else {
         for (;;) {
             int32_t v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24B860, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             int32_t driver = call(f_001BBEE8, 0x24B870, v21);
             int32_t v36 = call_at(i32(i32(driver) + 0x1C), 0x24B884, driver);
             int32_t v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24B89C, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             int32_t j = 0;
             if (v46 <= 0) {
@@ -7422,19 +7422,19 @@ static void decomp_0024BEA8(void) {
     } else {
         for (;;) {
             int32_t v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24BF10, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             int32_t driver = call(f_001BBEE8, 0x24BF20, v21);
             int32_t v36 = call_at(i32(i32(driver) + 0x1C), 0x24BF34, driver);
             int32_t v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24BF4C, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             int32_t j = 0;
             if (v46 <= 0) {
@@ -7587,19 +7587,19 @@ static void decomp_0024C430(void) {
     int32_t v62;
     int32_t v124;
     int32_t v16 = announcer_facts::accident_car();
-    if (i32(0x3D22D8) == 0) {
+    if (announcer::has_eve_drivers() == 0) {
         call(f_00120D10, 0x24C480, 0x496750);
-        i32(0x3D22D8) = 1;
+        announcer::has_eve_drivers() = 1;
     }
     int32_t driver = call(f_001BBEE8, 0x24C49C, v16);
     int32_t v32 = call_at(i32(i32(driver) + 0x1C), 0x24C4B0, driver);
     int32_t v35 = i32(v32 + 0x248);
-    if (i32(0x3D22D8) != 0) {
-        v42 = i32(0x496930);
+    if (announcer::has_eve_drivers() != 0) {
+        v42 = announcer::eve_driver_count();
     } else {
         call(f_00120D10, 0x24C4C8, 0x496750);
-        i32(0x3D22D8) = 1;
-        v42 = i32(0x496930);
+        announcer::has_eve_drivers() = 1;
+        v42 = announcer::eve_driver_count();
     }
     int32_t i = 0;
     if (v42 <= 0) {
@@ -7967,19 +7967,19 @@ static void decomp_0024D030(void) {
     } else {
         for (;;) {
             int32_t v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24D098, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             int32_t driver = call(f_001BBEE8, 0x24D0A8, v21);
             int32_t v36 = call_at(i32(i32(driver) + 0x1C), 0x24D0BC, driver);
             int32_t v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24D0D4, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             int32_t j = 0;
             if (v46 <= 0) {
@@ -8302,19 +8302,19 @@ static void decomp_0024DB38(void) {
     } else {
         for (;;) {
             int32_t v21 = u8(i + 0x4A0CE8);
-            if (i32(0x3D22D8) == 0) {
+            if (announcer::has_eve_drivers() == 0) {
                 call(f_00120D10, 0x24DBA0, 0x496750);
-                i32(0x3D22D8) = 1;
+                announcer::has_eve_drivers() = 1;
             }
             int32_t driver = call(f_001BBEE8, 0x24DBB0, v21);
             int32_t v36 = call_at(i32(i32(driver) + 0x1C), 0x24DBC4, driver);
             int32_t v39 = i32(v36 + 0x248);
-            if (i32(0x3D22D8) != 0) {
-                v46 = i32(0x496930);
+            if (announcer::has_eve_drivers() != 0) {
+                v46 = announcer::eve_driver_count();
             } else {
                 call(f_00120D10, 0x24DBDC, 0x496750);
-                i32(0x3D22D8) = 1;
-                v46 = i32(0x496930);
+                announcer::has_eve_drivers() = 1;
+                v46 = announcer::eve_driver_count();
             }
             int32_t j = 0;
             if (v46 <= 0) {

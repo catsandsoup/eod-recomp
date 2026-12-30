@@ -54,3 +54,8 @@ inline I32 last_used(int32_t self) { return i32(self + 0xC); }  // number of the
 namespace decomp_lang::texture_swap_all {                // names replaced everywhere: 32 bytes each at 0x3DD6D0, 16 letters old, 16 new
 inline I32 count() { return i32(0x4CD4A8); }
 }  // namespace decomp_lang::texture_swap_all
+
+namespace decomp_lang::texture_pool {
+inline I32 pool() { return i32(0x3E5834); }                        // [pointer] pool that grows when empty (400 records of 0xD00 bytes at a time)
+inline I32 in_use() { return i32(0x3E5838); }
+}  // namespace decomp_lang::texture_pool

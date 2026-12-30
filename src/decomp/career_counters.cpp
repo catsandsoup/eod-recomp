@@ -6,6 +6,8 @@
 // Called by: career_results.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
+#include "layout/career_pages.h"
 #include "layout/page.h"
 
 extern "C" {
@@ -135,24 +137,24 @@ static void decomp_0037BBE8(void) {
     const Num x1 = arg_f(1);
     int32_t v27;
     Num r29;
-    f32(self + 0x98) = x1;
-    i32(self + 0x78) = b;
-    f32(self + 0x80) = x0;
-    f32(self + 0x8C) = 0.0f;
-    f32(self + 0x7C) = x0;
-    f32(self + 0x88) = 0.0f;
-    f32(self + 0x84) = 0.0f;
-    f32(self + 0x90) = 0.0f;
-    i32(self + 0x94) = call(f_002E2EC8, 0x37BC20);
+    repair_bar::best(self) = x1;
+    repair_bar::can_choose(self) = b;
+    repair_bar::chosen(self) = x0;
+    repair_bar::width(self) = 0.0f;
+    repair_bar::health(self) = x0;
+    repair_bar::y(self) = 0.0f;
+    repair_bar::x(self) = 0.0f;
+    repair_bar::height(self) = 0.0f;
+    repair_bar::car_slot(self) = call(f_002E2EC8, 0x37BC20);
     call(f_0036E248, 0x37BC2C, self);
     int32_t v19 = call(f_0029C778, 0x37BC38, 0x42CB18 /* "damagemeter.art" */);
-    i32(self + 0x9C) = v19;
+    repair_bar::picture(self) = v19;
     if (v19 == 0) call(f_00331E48, 0x37BC4C, 0x42CB28 /* "RepairBar: didn't load damagemeter.art!" */);
     call(f_00337718, 0x37BC54);
     v27 = result();
     r29 = result_f();
-    i32(self + 0xA0) = v27 - 0xFA;
-    i32(self + 0xA4) = v27 - 0xFA;
+    repair_bar::left_time(self) = v27 - 0xFA;
+    repair_bar::right_time(self) = v27 - 0xFA;
     return ret_f(r29, v27 - 0xFA);
 }
 DECOMP_PORT(0037BBE8, kDiffFloatRet)
@@ -164,49 +166,49 @@ static void decomp_0037BC70(void) {
     int32_t v39;
     int32_t v42;
     Num r49;
-    Num r10 = f32(self + 0x7C);
-    Num r12 = f32(self + 0x84);
-    Num r14 = f32(self + 0x88);
-    Num r17 = r14 - f32(self + 0x90);
-    Num r18 = r12 + f32(self + 0x8C) * r10;
-    if (i32(self + 0x78) == 0) {
+    Num r10 = repair_bar::health(self);
+    Num r12 = repair_bar::x(self);
+    Num r14 = repair_bar::y(self);
+    Num r17 = r14 - repair_bar::height(self);
+    Num r18 = r12 + repair_bar::width(self) * r10;
+    if (repair_bar::can_choose(self) == 0) {
         int32_t v48 = (int32_t)0xFF278F27u;
         if (!(r10 < 0.4f)) {
-            r49 = f32(self + 0x84);
+            r49 = repair_bar::x(self);
             if (r10 < 0.7f) v48 = (int32_t)0xFFE5A703u;
         } else {
             v48 = (int32_t)0xFFF70000u;
-            r49 = f32(self + 0x84);
+            r49 = repair_bar::x(self);
         }
-        v39 = call(f_00297BD0, 0x37BD74, v48, r49, Num(f32(self + 0x88)), r18, r17, Num(0.0f));
-        v42 = i32(self + 0x9C);
+        v39 = call(f_00297BD0, 0x37BD74, v48, r49, Num(repair_bar::y(self)), r18, r17, Num(0.0f));
+        v42 = repair_bar::picture(self);
     } else {
         call(f_00297BD0, 0x37BCD4, (int32_t)0xFF278F27u, r12, r14, r18, r17, Num(0.0f));
-        v39 = call(f_00297BD0, 0x37BD04, (int32_t)0xFF00009Cu, r18, Num(f32(self + 0x88)), Num(f32(self + 0x84) + f32(self + 0x8C) * f32(self + 0x80)), r17, Num(0.0f));
-        v42 = i32(self + 0x9C);
+        v39 = call(f_00297BD0, 0x37BD04, (int32_t)0xFF00009Cu, r18, Num(repair_bar::y(self)), Num(repair_bar::x(self) + repair_bar::width(self) * repair_bar::chosen(self)), r17, Num(0.0f));
+        v42 = repair_bar::picture(self);
     }
     if (v42 != 0) {
         Num r65 = call_f(f_0029DD80, 0x37BD88, v42, 3);
-        Num r71 = call_f(f_0029DD80, 0x37BD98, i32(self + 0x9C), 4);
-        Num r76 = f32(self + 0x8C);
-        Num r80 = r76 * (1.0f - f32(self + 0x98));
-        Num r82 = f32(self + 0x84) + r76 - r80;
-        if (r80 <= r65) return tail(frame, f_0029CB50, i32(self + 0x9C), 3, -1, r82, Num(f32(self + 0x88)), r80, Num(f32(self + 0x90)), Num(0.0f), Num(0.0f), Num(r80 / r65), Num(1.0f));
+        Num r71 = call_f(f_0029DD80, 0x37BD98, repair_bar::picture(self), 4);
+        Num r76 = repair_bar::width(self);
+        Num r80 = r76 * (1.0f - repair_bar::best(self));
+        Num r82 = repair_bar::x(self) + r76 - r80;
+        if (r80 <= r65) return tail(frame, f_0029CB50, repair_bar::picture(self), 3, -1, r82, Num(repair_bar::y(self)), r80, Num(repair_bar::height(self)), Num(0.0f), Num(0.0f), Num(r80 / r65), Num(1.0f));
         Num r104 = r80 - r65;
         Num r110 = r82 + r65;
-        v39 = call(f_0029CA40, 0x37BE38, i32(self + 0x9C), 3, r82, Num(f32(self + 0x88)), Num(0.0f));
+        v39 = call(f_0029CA40, 0x37BE38, repair_bar::picture(self), 3, r82, Num(repair_bar::y(self)), Num(0.0f));
         if (r71 < r104) {
-            int32_t v114 = i32(self + 0x9C);
+            int32_t v114 = repair_bar::picture(self);
             for (;;) {
                 r104 -= r71;
                 Num r116 = r110;
                 r110 += r71;
-                v39 = call(f_0029CA40, 0x37BE6C, v114, 4, r116, Num(f32(self + 0x88)), Num(0.0f));
+                v39 = call(f_0029CA40, 0x37BE6C, v114, 4, r116, Num(repair_bar::y(self)), Num(0.0f));
                 if (!(r71 < r104)) break;
-                v114 = i32(self + 0x9C);
+                v114 = repair_bar::picture(self);
             }
         }
-        if (0.0f < r104) return tail(frame, f_0029CB50, i32(self + 0x9C), 4, -1, r110, Num(f32(self + 0x88)), r104, Num(f32(self + 0x90)), Num(0.0f), Num(0.0f), Num(r104 / r71), Num(1.0f));
+        if (0.0f < r104) return tail(frame, f_0029CB50, repair_bar::picture(self), 4, -1, r110, Num(repair_bar::y(self)), r104, Num(repair_bar::height(self)), Num(0.0f), Num(0.0f), Num(r104 / r71), Num(1.0f));
     }
     return ret(v39);
 }
@@ -222,8 +224,8 @@ static void decomp_0037BF00(void) {
     call(f_00337718, 0x37BF1C);
     v9 = result();
     r11 = result_f();
-    i32(self + 0xA8) = 0xF9 >= v9 - i32(self + 0xA0) ? 2 : 1;
-    i32(self + 0xAC) = 0xF9 < v9 - i32(self + 0xA4) ? 1 : 2;
+    repair_bar::left_arrow(self) = 0xF9 >= v9 - repair_bar::left_time(self) ? 2 : 1;
+    repair_bar::right_arrow(self) = 0xF9 < v9 - repair_bar::right_time(self) ? 1 : 2;
     return ret_f(r11, 1);
 }
 DECOMP_PORT(0037BF00, kDiffFloatRet)
@@ -236,14 +238,14 @@ static void decomp_0037BF68(void) {
     int32_t v32;
     int32_t v8;
     v8 = b & 0xFFFF;
-    if (i32(self + 0x78) != 0) {
+    if (repair_bar::can_choose(self) != 0) {
         if (v8 == 0x125) {
-            f32(self + 0x80) = f32(self + 0x80) - 0.05f;
-            i32(self + 0xA0) = call(f_00337718, 0x37BFC0);
+            repair_bar::chosen(self) = repair_bar::chosen(self) - 0.05f;
+            repair_bar::left_time(self) = call(f_00337718, 0x37BFC0);
         } else {
             if (v8 != 0x127) goto L37BF98;
-            f32(self + 0x80) = f32(self + 0x80) + 0.05f;
-            i32(self + 0xA4) = call(f_00337718, 0x37BFE4);
+            repair_bar::chosen(self) = repair_bar::chosen(self) + 0.05f;
+            repair_bar::right_time(self) = call(f_00337718, 0x37BFE4);
         }
         call(f_0036E310, 0x37BFF0, self);
         v32 = 1;
@@ -259,15 +261,15 @@ DECOMP_PORT(0037BF68, 0)
 static void decomp_0037C008(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v10 = call(f_002979A8, 0x37C02C, self + 0x84, self + 0x88, i32(self), i32(self + 4));
-    Num r14 = to_float(i32(self + 8));
-    f32(self + 0x8C) = r14;
-    f32(self + 0x90) = to_float(i32(self + 0xC));
+    int32_t v10 = call(f_002979A8, 0x37C02C, self + 0x84, self + 0x88, page::left(self), page::top(self));
+    Num r14 = to_float(page::width(self));
+    repair_bar::width(self) = r14;
+    repair_bar::height(self) = to_float(page::height(self));
     return ret_f(r14, v10);
 }
 DECOMP_PORT(0037C008, kDiffFloatRet)
 
-// RepairBarInit
+// RepairBarDestroy2
 static void decomp_0037C058(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -409,7 +411,7 @@ static void decomp_0037C138(void) {
 }
 DECOMP_PORT(0037C138, 0)
 
-// PageInit26
+// PageDestroy25
 static void decomp_0037C140(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -741,13 +743,13 @@ static void decomp_0037C7F8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
     int32_t v35;
-    uint64_t v16 = call_wide(f_003A3CC8, 0x37C834, Num(f32(self + 0x80) * 100.0f));
+    uint64_t v16 = call_wide(f_003A3CC8, 0x37C834, Num(repair_bar::chosen(self) * 100.0f));
     call(f_003A7068, 0x37C844, self + 0x18, 0x42CB50 /* "Repair car to %.0f%%" */, v16);
     int32_t v26 = 0;
-    Num r30 = f32(self + 0x80) - f32(self + 0x7C);
+    Num r30 = repair_bar::chosen(self) - repair_bar::health(self);
     if (!(abs(r30) <= 1.1920929e-07f)) {
         int32_t v37 = call(f_0036A330, 0x37C888);
-        v26 = call(f_002E4048, 0x37C898, i32(self + 0x94), v37 == 0, r30);
+        v26 = call(f_002E4048, 0x37C898, repair_bar::car_slot(self), v37 == 0, r30);
         v35 = self + 0x58;
     } else {
         v35 = self + 0x58;
@@ -760,8 +762,8 @@ DECOMP_PORT(0037C7F8, 0)
 static void decomp_0037C8C0(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v6
-    Num r5 = max(f32(self + 0x7C), min(f32(self + 0x80), f32(self + 0x98)));
-    f32(self + 0x80) = r5;
+    Num r5 = max(repair_bar::health(self), min(repair_bar::chosen(self), repair_bar::best(self)));
+    repair_bar::chosen(self) = r5;
     return ret_f(r5);
 }
 DECOMP_PORT(0037C8C0, kDiffFloatRet)
@@ -2452,17 +2454,17 @@ static void decomp_0037EAE8(void) {
 }
 DECOMP_PORT(0037EAE8, 0)
 
-// SlidingGroupInit2
+// SlidingGroupDestroy2
 static void decomp_0037EB18(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     page::kind(self) = 0x4183F0;
-    i32(self + 0x24) = 1;
-    i32(self + 0x18) = 0;
-    i32(self + 0x4C) = 0;
-    i32(self + 0x58) = 0;
-    i32(self + 0x20) = 0;
-    i32(self + 0x40) = 0;
+    sliding_group::was_hidden(self) = 1;
+    sliding_group::is_open(self) = 0;
+    sliding_group::has_jump(self) = 0;
+    sliding_group::has_next(self) = 0;
+    sliding_group::is_hidden(self) = 0;
+    sliding_group::is_moving(self) = 0;
     return tail(f_001111E8, self, b);
 }
 DECOMP_PORT(0037EB18, 0)
@@ -2597,7 +2599,7 @@ static void decomp_0037EBD8(void) {
 }
 DECOMP_PORT(0037EBD8, 0)
 
-// PageInit27
+// PageDestroy26
 static void decomp_0037EBE0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

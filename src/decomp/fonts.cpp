@@ -5,6 +5,7 @@
 // Called by: widgets_scroll, race_screens, menu_main, menu_save_names, paint_shop, career_results, widgets_more, widgets_events, ui_style.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_00132548(void), f_00132638(void);
@@ -26,10 +27,10 @@ static void decomp_00298580(void) {
     const int32_t self = arg(0);
     int32_t v16;
     int32_t i = 0;
-    if (i32(i32(0x3D743C) + 0x168) > 0) {
+    if (i32(fonts::kept() + 0x168) > 0) {
         int32_t v14 = 0;
         for (;;) {
-            int32_t v15 = i32(0x3D743C);
+            int32_t v15 = fonts::kept();
             v16 = v15 + v14;
             if (i32(v16) == self) {
                 int32_t v19 = i32(v16 + 8) - 1;
@@ -38,10 +39,10 @@ static void decomp_00298580(void) {
                     call(f_00354D08, 0x2985E4, i32(self));
                     call(f_00132548, 0x2985EC, i32(v16));
                     int32_t v28 = i32(v16 + 4);
-                    int32_t v29 = i32(0x3D743C);
+                    int32_t v29 = fonts::kept();
                     if (v28 != 0) {
                         call(f_0012DC38, 0x298600, v28);
-                        v29 = i32(0x3D743C);
+                        v29 = fonts::kept();
                     }
                     int32_t v33 = i32(v29 + 0x168);
                     int32_t v34 = v14 + v29;
@@ -134,9 +135,9 @@ DECOMP_PORT(00298848, kDiffNoResult)
 // TextBegin
 static void decomp_002988A8(void) {
     Frame frame(0x20);
-    if (i32(0x3D743C) != 0) call(f_00331DF0, 0x2988CC, 0x413870 /* "Font system already loaded! (gTextBegin() called twice)" */);
+    if (fonts::kept() != 0) call(f_00331DF0, 0x2988CC, 0x413870 /* "Font system already loaded! (gTextBegin() called twice)" */);
     int32_t v14 = call(f_0012E870, 0x2988DC, 0x16C, 0x4138A8 /* "gtext:fontTracker" */);
-    i32(0x3D743C) = v14;
+    fonts::kept() = v14;
     return tail(frame, f_003A5FD0, v14, 0, 0x16C);
 }
 DECOMP_PORT(002988A8, kDiffNoResult)
@@ -149,15 +150,15 @@ static void decomp_00298900(void) {
     int32_t v65;
     int32_t v68;
     int32_t i = 0;
-    if (i32(i32(0x3D743C) + 0x168) > 0) {
+    if (i32(fonts::kept() + 0x168) > 0) {
         int32_t v15 = 0;
         for (;;) {
-            int32_t v20 = call(f_003A72D8, 0x298954, i32(i32(0x3D743C) + v15 + 4), self);
-            int32_t v23 = i32(0x3D743C);
+            int32_t v20 = call(f_003A72D8, 0x298954, i32(fonts::kept() + v15 + 4), self);
+            int32_t v23 = fonts::kept();
             if (v20 == 0) {
                 int32_t v26 = i;
                 if (v26 < 0) break;
-                int32_t v32 = i32(0x3D743C) + v26 * 0xC;
+                int32_t v32 = fonts::kept() + v26 * 0xC;
                 v34 = i32(v32);
                 i32(v32 + 8) = i32(v32 + 8) + 1;
                 return ret(v34);
@@ -949,7 +950,7 @@ static void decomp_0029A020(void) {
     Num r9 = 0.0f;
     int32_t i = 0;
     int32_t v11 = i32(0x4A7E38);
-    int32_t v12 = i32(0x3D7440) + self * 0x54;
+    int32_t v12 = queued_text::lines() + self * 0x54;
     Num r13 = 0.0f;
     int32_t v15 = u8(v12);
     if (i8(v12) != 0) {
@@ -963,7 +964,7 @@ static void decomp_0029A020(void) {
         }
     }
     int32_t j = 0;
-    Num r32 = r9 * f32(self * 0x54 + i32(0x3D7440) + 0x4C);
+    Num r32 = r9 * f32(self * 0x54 + queued_text::lines() + 0x4C);
     if (v15 != 0) {
         int32_t v34 = v12;
         for (;;) {
@@ -974,7 +975,7 @@ static void decomp_0029A020(void) {
             if (i8(v34) == 0) break;
         }
     }
-    int32_t v51 = self * 0x54 + i32(0x3D7440);
+    int32_t v51 = self * 0x54 + queued_text::lines();
     return ret_f(r32 + r13 * f32(v51 + 0x50), v51);
 }
 DECOMP_PORT(0029A020, kDiffFloatRet | kDiffNoResult)
@@ -997,7 +998,7 @@ static void decomp_0029A118(void) {
     Num r62;
     Num r63;
     v10 = self * 0x54;
-    v19 = v10 + i32(0x3D7440);
+    v19 = v10 + queued_text::lines();
     v22 = i32(0x4A7E38);
     r23 = f32(v19 + 0x4C);
     r24 = f32(v19 + 0x50);
@@ -1006,11 +1007,11 @@ static void decomp_0029A118(void) {
             v42 = b & 8;
             if ((b & 4) == 0) goto L29A1EC;
             r46 = call_f(f_0029A020, 0x29A1C8, self);
-            v39 = v10 + i32(0x3D7440);
+            v39 = v10 + queued_text::lines();
             r37 = r46 * 0.5f;
         } else {
             r37 = call_f(f_0029A020, 0x29A1AC, self);
-            v39 = v10 + i32(0x3D7440);
+            v39 = v10 + queued_text::lines();
         }
         f32(v39 + 0x40) = f32(v39 + 0x40) - r37;
     } else {
@@ -1022,16 +1023,16 @@ L29A1EC:
         if ((b & 0x20) == 0) {
             v61 = 0x54;
             if ((b & 0x10) == 0) return ret(v61);
-            v61 = self * v61 + i32(0x3D7440);
+            v61 = self * v61 + queued_text::lines();
             r63 = f32(v61 + 0x44);
             r62 = to_float(i8(v22 + 0x304)) * r23 * 0.5f;
         } else {
-            v61 = self * 0x54 + i32(0x3D7440);
+            v61 = self * 0x54 + queued_text::lines();
             r62 = to_float(i8(v22 + 0x306)) * r23;
             r63 = f32(v61 + 0x44);
         }
     } else {
-        v61 = self * 0x54 + i32(0x3D7440);
+        v61 = self * 0x54 + queued_text::lines();
         r62 = to_float(i8(v22 + 0x304)) * r23;
         r63 = f32(v61 + 0x44);
     }
@@ -1049,14 +1050,14 @@ static void decomp_0029A2B8(void) {
     int32_t i = 0;
     int32_t v19 = i32(0x4A7E38);
     call(f_0034F8D0, 0x29A30C, i32(v19));
-    if (i32(0x4A7E3C) <= 0) {
+    if (queued_text::count() <= 0) {
         v39 = v6 * 4;
     } else {
         for (;;) {
             int32_t v29 = i * 0x54;
             ++i;
-            v6 += call(f_003A78A0, 0x29A338, i32(0x3D7440) + v29);
-            if (i >= i32(0x4A7E3C)) {
+            v6 += call(f_003A78A0, 0x29A338, queued_text::lines() + v29);
+            if (i >= queued_text::count()) {
                 v39 = v6 * 4;
                 break;
             }
@@ -1064,17 +1065,17 @@ static void decomp_0029A2B8(void) {
     }
     if (v39 > 0 && call(f_0035DF10, 0x29A368, v39) != 0) {
         int32_t v47 = 0;
-        if (i32(0x4A7E3C) > 0) {
+        if (queued_text::count() > 0) {
             int32_t v48 = i32(0x4A7E38);
             for (;;) {
                 int32_t v52 = v47 * 0x54;
                 int32_t v54 = i8(v48 + 0x304);
-                int32_t v55 = i32(0x3D7440);
+                int32_t v55 = queued_text::lines();
                 i32(frame.sp + 4) = frame.sp;
                 i32(frame.sp + 0x14) = 0;
                 int32_t v58 = v52 + v55;
                 f32(frame.sp) = f32(v58 + 0x44) + to_float(v54) * f32(v58 + 0x4C);
-                int32_t v64 = i32(0x3D7440) + v52;
+                int32_t v64 = queued_text::lines() + v52;
                 i32(frame.sp + 8) = v64 + 0x44;
                 i32(frame.sp + 0xC) = v64 + 0x4C;
                 i32(frame.sp + 0x10) = v64 + 0x50;
@@ -1093,7 +1094,7 @@ static void decomp_0029A2B8(void) {
                     i32(frame.sp + 0x30) = v19 + 0x204;
                     i32(frame.sp + 0x1C) = v47 + 1;
                     for (;;) {
-                        int32_t v90 = u8(v47 * 0x54 + i32(0x3D7440) + i32(frame.sp + 0x14));
+                        int32_t v90 = u8(v47 * 0x54 + queued_text::lines() + i32(frame.sp + 0x14));
                         Num r95 = to_float(i8(i32(frame.sp + 0x18) + v90));
                         if (!(0.0f < r95)) {
                             r97 = r95 / r75;
@@ -1123,20 +1124,20 @@ static void decomp_0029A2B8(void) {
                             r70 = r169 + to_float(v166) * r75;
                         }
                         int32_t v180 = i32(frame.sp + 0x14);
-                        int32_t v184 = i32(0x3D7440);
+                        int32_t v184 = queued_text::lines();
                         i32(frame.sp + 0x14) = v180 + 1;
                         if (i8(v47 * 0x54 + v184 + v180 + 1) == 0) break;
                     }
                 }
                 v47 = i32(frame.sp + 0x1C);
                 v48 = i32(0x4A7E38);
-                if (v47 >= i32(0x4A7E3C)) break;
+                if (v47 >= queued_text::count()) break;
             }
         }
         call(f_00361BC8, 0x29A648);
     }
     call(f_0034F888, 0x29A650);
-    i32(0x4A7E3C) = 0;
+    queued_text::count() = 0;
     return ret(0x4A7E38);
 }
 DECOMP_PORT(0029A2B8, kDiffNoResult)
@@ -1258,7 +1259,7 @@ DECOMP_PORT(0029A980, 0)
 
 // QueuedTextClear
 static void decomp_0029A9D8(void) {
-    i32(0x4A7E3C) = 0;
+    queued_text::count() = 0;
     return ret(0x4A0000);
 }
 DECOMP_PORT(0029A9D8, 0)
@@ -1273,25 +1274,25 @@ static void decomp_0029A9E8(void) {
     const Num x0 = arg_f(0);
     const Num x1 = arg_f(1);
     const Num x2 = arg_f(2);
-    int32_t v28 = i32(0x4A7E3C);
+    int32_t v28 = queued_text::count();
     if (v28 >= 0x60) {
         call(f_0029A2B8, 0x29AA54);
-        v28 = i32(0x4A7E3C);
+        v28 = queued_text::count();
     }
-    call(f_003A7C70, 0x29AA7C, i32(0x3D7440) + v28 * 0x54, self, 0x40);
-    i8(i32(0x4A7E3C) * 0x54 + i32(0x3D7440) + 0x3F) = 0;
-    int32_t v55 = i32(0x3D7440);
-    i32(i32(0x4A7E3C) * 0x54 + v55 + 0x48) = b;
-    int32_t v64 = i32(0x4A7E3C) * 0x54 + v55;
+    call(f_003A7C70, 0x29AA7C, queued_text::lines() + v28 * 0x54, self, 0x40);
+    i8(queued_text::count() * 0x54 + queued_text::lines() + 0x3F) = 0;
+    int32_t v55 = queued_text::lines();
+    i32(queued_text::count() * 0x54 + v55 + 0x48) = b;
+    int32_t v64 = queued_text::count() * 0x54 + v55;
     f32(v64 + 0x40) = x0;
     f32(v64 + 0x44) = x1;
     Num r67 = 0.6f;
     f32(v64 + 0x4C) = x2;
     if (d != 0) r67 = 0.45f;
     f32(v64 + 0x50) = x2 * r67;
-    call(f_0029A118, 0x29AAF0, i32(0x4A7E3C), c);
-    int32_t v78 = i32(0x4A7E3C);
-    i32(0x4A7E3C) = v78 + 1;
+    call(f_0029A118, 0x29AAF0, queued_text::count(), c);
+    int32_t v78 = queued_text::count();
+    queued_text::count() = v78 + 1;
     return ret(v78 + 1);
 }
 DECOMP_PORT(0029A9E8, 0)
@@ -1306,7 +1307,7 @@ DECOMP_PORT(0029AB38, 0)
 
 // QueuedTextIsOn
 static void decomp_0029AB48(void) {
-    return ret(i32(0x3D7440) != 0);
+    return ret(queued_text::lines() != 0);
 }
 DECOMP_PORT(0029AB48, 0)
 
@@ -1314,10 +1315,10 @@ DECOMP_PORT(0029AB48, 0)
 static void decomp_0029AB58(void) {
     Frame frame(0x30);
     int32_t v8 = call(f_00298B00, 0x29AB78, i32(0x4A7E38));
-    int32_t v11 = i32(0x3D7440);
+    int32_t v11 = queued_text::lines();
     i32(0x4A7E38) = 0;
     if (v11 != 0) v8 = call(f_0012DC38, 0x29AB8C, v11);
-    i32(0x3D7440) = 0;
+    queued_text::lines() = 0;
     return ret(v8);
 }
 DECOMP_PORT(0029AB58, kDiffNoResult)
@@ -1326,10 +1327,10 @@ DECOMP_PORT(0029AB58, kDiffNoResult)
 static void decomp_0029ABA8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    i32(0x3D7440) = call(f_0012E7D0, 0x29ABC8, 0x1F80, 0x4139D8 /* "gText ingame buffer" */);
+    queued_text::lines() = call(f_0012E7D0, 0x29ABC8, 0x1F80, 0x4139D8 /* "gText ingame buffer" */);
     int32_t v14 = call(f_00298900, 0x29ABD8, self);
     i32(0x4A7E38) = v14;
-    i32(0x4A7E3C) = 0;
+    queued_text::count() = 0;
     return ret(v14);
 }
 DECOMP_PORT(0029ABA8, 0)
@@ -1559,24 +1560,24 @@ DECOMP_PORT(0029B2D0, kDiffFloatRet | kDiffNoResult)
 static void decomp_0029B390(void) {
     Frame frame(0x60);
     int32_t i = 0;
-    if (i32(i32(0x3D743C) + 0x168) > 0) {
+    if (i32(fonts::kept() + 0x168) > 0) {
         for (;;) {
-            int32_t v20 = i32(0x3D743C) + i * 0xC;
+            int32_t v20 = fonts::kept() + i * 0xC;
             call(f_00331E48, 0x29B3E8, 0x4138C0 /* "gText: font %s gone but not forgotten" */, i32(v20 + 4));
             call(f_00354EE0, 0x29B3F4, i32(i32(v20)));
             call(f_00132548, 0x29B3FC, i32(v20));
             int32_t v34 = i32(v20 + 4);
-            int32_t v35 = i32(0x3D743C);
+            int32_t v35 = fonts::kept();
             if (v34 != 0) {
                 call(f_0012DC38, 0x29B410, v34);
-                v35 = i32(0x3D743C);
+                v35 = fonts::kept();
             }
             ++i;
             if (i >= i32(v35 + 0x168)) break;
         }
     }
-    int32_t v43 = call(f_0012DC30, 0x29B430, i32(0x3D743C));
-    i32(0x3D743C) = 0;
+    int32_t v43 = call(f_0012DC30, 0x29B430, fonts::kept());
+    fonts::kept() = 0;
     return ret(v43);
 }
 DECOMP_PORT(0029B390, kDiffNoResult)

@@ -4868,9 +4868,9 @@
 0023DD08 VoiceMixerCaps [I]  # src/decomp/voices.cpp
 0023DD28 VoiceMixerGetName [I]  # src/decomp/voices.cpp; uses "Voice Mixer"
 0023DD38 VoiceMixerDestroy [I]  # src/decomp/voices.cpp
-0023DD40 MixerSoundInit [I]  # src/decomp/voices.cpp
+0023DD40 MixerSoundDestroy2 [I]  # src/decomp/voices.cpp
 0023DD68 VoicesUnusedZero1 [I]  # src/decomp/voices.cpp
-0023DD70 MixerInit [I]  # src/decomp/voices.cpp
+0023DD70 MixerDestroy2 [I]  # src/decomp/voices.cpp
 0023DD98 VoiceSoundPlay [I]  # src/decomp/voices.cpp
 0023DE20 VoicesZeroVolume [I]  # src/decomp/voices.cpp
 0023DE30 VoicesUnusedNothing2 [I]  # src/decomp/voices.cpp
@@ -5753,7 +5753,7 @@
 00279B88 UiMoveKeep13 [I]  # src/decomp/ui_lists_more.cpp
 00279BB0 UiMoveKeep14 [I]  # src/decomp/ui_lists_more.cpp
 00279BD8 UiMoveKeep15 [I]  # src/decomp/ui_lists_more.cpp
-00279C00 PageInit [I]  # src/decomp/ui_lists_more.cpp
+00279C00 PageDestroy [I]  # src/decomp/ui_lists_more.cpp
 00279C70 PageInit2 [I]  # src/decomp/ui_lists_more.cpp
 00279CB0 ThreeWordsSet [I]  # src/decomp/ui_lists_more.cpp
 00279CF8 NamedCountsStep [I]  # src/decomp/ui_lists_more.cpp
@@ -6296,7 +6296,7 @@
 00292020 TextImageDrawOnCanvas [I]  # src/decomp/widgets_events.cpp
 00292028 UiImageContains2 [I]  # src/decomp/widgets_events.cpp
 002920A8 UiImageDrawJump [I]  # src/decomp/widgets_events.cpp
-002920D0 UiImageInit2 [I]  # src/decomp/widgets_events.cpp
+002920D0 UiImageDestroy2 [I]  # src/decomp/widgets_events.cpp
 002920F8 ButtonActionRun [I]  # src/decomp/widgets_events.cpp
 00292148 TextWidgetSetStyle [I]  # src/decomp/widgets_events.cpp
 00292150 TextWidgetGetTextState [I]  # src/decomp/widgets_events.cpp
@@ -6402,13 +6402,13 @@
 00296610 BackdropPieceCount [I]  # src/decomp/backdrops.cpp
 00296648 BackdropStepAll [I]  # src/decomp/backdrops.cpp
 002966B0 BackdropPieceSetSpeed [I]  # src/decomp/backdrops.cpp
-002966C0 BackdropPieceSetShake [I]  # src/decomp/backdrops.cpp
-002966D0 BackdropPieceSetB0 [I]  # src/decomp/backdrops.cpp
-002966E0 BackdropPieceSetA4 [I]  # src/decomp/backdrops.cpp
-002966E8 BackdropPieceSet9C [I]  # src/decomp/backdrops.cpp
+002966C0 BackdropPieceSetTurnJitter [I]  # src/decomp/backdrops.cpp
+002966D0 BackdropPieceSetDriftJitter [I]  # src/decomp/backdrops.cpp
+002966E0 BackdropPieceSetReach [I]  # src/decomp/backdrops.cpp
+002966E8 BackdropPieceSetMotion [I]  # src/decomp/backdrops.cpp
 002966F8 BackdropPieceSetMiddle [I]  # src/decomp/backdrops.cpp
 00296720 BackdropPieceSetColour [I]  # src/decomp/backdrops.cpp
-00296728 BackdropPieceSetBlend [I]  # src/decomp/backdrops.cpp
+00296728 BackdropPieceSetSecondColour [I]  # src/decomp/backdrops.cpp
 00296730 BackdropPieceInit [I]  # src/decomp/backdrops.cpp
 00296790 BackdropDrawAll [I]  # src/decomp/backdrops.cpp
 002967D0 BackdropPieceFind [I]  # src/decomp/backdrops.cpp
@@ -6607,7 +6607,7 @@
 002A1C50 MenuMainUnusedNothing13 [I]  # src/decomp/menu_main.cpp
 002A1C58 MenuMainUnusedNothing14 [I]  # src/decomp/menu_main.cpp
 002A1C60 MenuMainUnusedNothing15 [I]  # src/decomp/menu_main.cpp
-002A1C68 PageInit3 [I]  # src/decomp/menu_main.cpp
+002A1C68 PageDestroy2 [I]  # src/decomp/menu_main.cpp
 002A1C90 MenuMainUnusedNothing16 [I]  # src/decomp/menu_main.cpp
 002A1C98 OptionsRestoreIndex [I]  # src/decomp/menu_main.cpp
 002A1CA8 MenuDoOptions [I]  # src/decomp/menu_main.cpp; uses "audio", "video", "screenadjust"
@@ -6619,7 +6619,7 @@
 002A22D0 OptionsFadeOut [I]  # src/decomp/menu_main.cpp
 002A2300 OptionsFadeIn [I]  # src/decomp/menu_main.cpp
 002A2348 OptionsFaderDraw [I]  # src/decomp/menu_main.cpp
-002A2510 FaderInit [I]  # src/decomp/menu_main.cpp
+002A2510 FaderDestroy2 [I]  # src/decomp/menu_main.cpp
 002A2528 MenuMainUnusedZero4 [I]  # src/decomp/menu_main.cpp
 002A2530 MenuMainUnusedZero5 [I]  # src/decomp/menu_main.cpp
 002A2538 MenuMainUnusedZero6 [I]  # src/decomp/menu_main.cpp
@@ -6639,7 +6639,7 @@
 002A25A8 MenuMainUnusedNothing29 [I]  # src/decomp/menu_main.cpp
 002A25B0 MenuMainUnusedNothing30 [I]  # src/decomp/menu_main.cpp
 002A25B8 MenuMainUnusedNothing31 [I]  # src/decomp/menu_main.cpp
-002A25C0 PageInit4 [I]  # src/decomp/menu_main.cpp
+002A25C0 PageDestroy3 [I]  # src/decomp/menu_main.cpp
 002A25E8 MenuMainUnusedNothing32 [I]  # src/decomp/menu_main.cpp
 002A25F0 MainMenuPumpSounds [I]  # src/decomp/menu_main.cpp
 002A2708 SayNotAvailable [I]  # src/decomp/menu_main.cpp; uses "Alert", "Not available in this version"
@@ -6661,7 +6661,7 @@
 002A3808 GameDoCareer [I]  # src/decomp/menu_main.cpp
 002A3888 GameDoChampion [I]  # src/decomp/menu_main.cpp
 002A38D0 MenuMainStaticInit5 [I]  # src/decomp/menu_main.cpp
-002A3910 ObjectDestroy2A3910 [I]  # src/decomp/menu_main.cpp
+002A3910 PlainObjectDestroy [I]  # src/decomp/menu_main.cpp
 002A3930 AdjustEveryFrame [I]  # src/decomp/menu_main.cpp
 002A3960 VideoVolumeStep [I]  # src/decomp/menu_main.cpp
 002A3A20 ScreenAdjustMove [I]  # src/decomp/menu_settings.cpp; uses "ctr_adjust_x", "ctr_adjust_y"
@@ -6672,7 +6672,7 @@
 002A4038 ListChoiceInit [I]  # src/decomp/menu_settings.cpp; uses "StringMulti"
 002A4110 AdjustDone [I]  # src/decomp/menu_settings.cpp
 002A4130 AdjustNothing [I]  # src/decomp/menu_settings.cpp
-002A4138 ChoiceInit2 [I]  # src/decomp/menu_settings.cpp
+002A4138 ChoiceDestroy2 [I]  # src/decomp/menu_settings.cpp
 002A4160 ListChoiceGetText [I]  # src/decomp/menu_settings.cpp
 002A4180 ListChoiceNext [I]  # src/decomp/menu_settings.cpp
 002A41A0 ListChoicePrevious [I]  # src/decomp/menu_settings.cpp
@@ -6707,7 +6707,7 @@
 002A4F20 MenuSettingsUnusedNothing13 [I]  # src/decomp/menu_settings.cpp
 002A4F28 MenuSettingsUnusedNothing14 [I]  # src/decomp/menu_settings.cpp
 002A4F30 MenuSettingsUnusedNothing15 [I]  # src/decomp/menu_settings.cpp
-002A4F38 PageInit5 [I]  # src/decomp/menu_settings.cpp
+002A4F38 PageDestroy4 [I]  # src/decomp/menu_settings.cpp
 002A4F60 SoundMenuNothing [I]  # src/decomp/menu_settings.cpp
 002A4F68 SoundPageRedraw [I]  # src/decomp/menu_settings.cpp
 002A4F70 SoundPageNothing1 [I]  # src/decomp/menu_settings.cpp
@@ -6769,7 +6769,7 @@
 002A8738 DriverChoiceGetFullText [I]  # src/decomp/menu_cars.cpp
 002A8758 DriverChoiceGetText [I]  # src/decomp/menu_cars.cpp; uses "The Widowmaker", "Wrong Way Willy", "Knucklehead"
 002A8800 DriverChoiceDestroy [I]  # src/decomp/menu_cars.cpp
-002A88B0 ChoiceInit3 [I]  # src/decomp/menu_cars.cpp
+002A88B0 ChoiceDestroy3 [I]  # src/decomp/menu_cars.cpp
 002A88D8 MenuCarsUnusedZero1 [I]  # src/decomp/menu_cars.cpp
 002A88E0 MenuCarsUnusedZero2 [I]  # src/decomp/menu_cars.cpp
 002A88E8 MenuCarsUnusedZero3 [I]  # src/decomp/menu_cars.cpp
@@ -6790,7 +6790,7 @@
 002A8960 MenuCarsUnusedNothing14 [I]  # src/decomp/menu_cars.cpp
 002A8968 MenuCarsUnusedNothing15 [I]  # src/decomp/menu_cars.cpp
 002A8970 MenuCarsUnusedNothing16 [I]  # src/decomp/menu_cars.cpp
-002A8978 PageInit6 [I]  # src/decomp/menu_cars.cpp
+002A8978 PageDestroy5 [I]  # src/decomp/menu_cars.cpp
 002A89A0 MenuDoClassAndCar [I]  # src/decomp/menu_cars.cpp
 002A8A28 CarStatOf [I]  # src/decomp/menu_cars.cpp; uses "CarStatSlider: unknown type flag %d"
 002A8AB0 CarPictureLoadWanted [I]  # src/decomp/menu_cars.cpp
@@ -6846,7 +6846,7 @@
 002AB888 WheelChoiceNext [I]  # src/decomp/car_viewer.cpp
 002AB8A8 WheelChoicePrevious [I]  # src/decomp/car_viewer.cpp
 002AB8D0 WheelChoiceDestroy [I]  # src/decomp/car_viewer.cpp
-002AB8E8 ChoiceInit4 [I]  # src/decomp/car_viewer.cpp
+002AB8E8 ChoiceDestroy4 [I]  # src/decomp/car_viewer.cpp
 002AB910 CarViewerUnusedZero1 [I]  # src/decomp/car_viewer.cpp
 002AB918 CarViewerUnusedZero2 [I]  # src/decomp/car_viewer.cpp
 002AB920 CarViewerUnusedZero3 [I]  # src/decomp/car_viewer.cpp
@@ -6865,7 +6865,7 @@
 002AB988 CarViewerUnusedNothing13 [I]  # src/decomp/car_viewer.cpp
 002AB990 CarViewerUnusedNothing14 [I]  # src/decomp/car_viewer.cpp
 002AB998 CarViewerUnusedNothing15 [I]  # src/decomp/car_viewer.cpp
-002AB9A0 PageInit7 [I]  # src/decomp/car_viewer.cpp
+002AB9A0 PageDestroy6 [I]  # src/decomp/car_viewer.cpp
 002AB9C8 WheelChoiceStore [I]  # src/decomp/car_viewer.cpp
 002AB9E8 CarViewerUnusedRedraw1 [I]  # src/decomp/car_viewer.cpp
 002AB9F0 CarViewerUnusedNothing16 [I]  # src/decomp/car_viewer.cpp
@@ -6895,7 +6895,7 @@
 002ADB10 CarViewerUnusedNothing27 [I]  # src/decomp/car_viewer.cpp
 002ADB18 CarViewerUnusedNothing28 [I]  # src/decomp/car_viewer.cpp
 002ADB20 CarViewerUnusedNothing29 [I]  # src/decomp/car_viewer.cpp
-002ADB28 PageInit8 [I]  # src/decomp/car_viewer.cpp
+002ADB28 PageDestroy7 [I]  # src/decomp/car_viewer.cpp
 002ADB50 CarViewerUnusedZero6 [I]  # src/decomp/car_viewer.cpp
 002ADB58 CarViewerUnusedNothing30 [I]  # src/decomp/car_viewer.cpp
 002ADB60 CarViewerUnusedRedraw2 [I]  # src/decomp/car_viewer.cpp
@@ -6921,7 +6921,7 @@
 002B1E78 CarViewInit [I]  # src/decomp/car_viewer.cpp; uses "race.res", "shopshad.tex"
 002B3640 CarViewerStaticInit2 [I]  # src/decomp/car_viewer.cpp
 002B36B0 CarViewNextCar [I]  # src/decomp/car_viewer.cpp; uses "%s.car"
-002B3778 CarViewSpinTime [I]  # src/decomp/car_viewer.cpp; uses "CarModelViewer: spinning stopped for neg"
+002B3778 CarViewSpinGo [I]  # src/decomp/car_viewer.cpp; uses "CarModelViewer: spinning stopped for neg"
 002B37E0 CarViewSpinStop [I]  # src/decomp/car_viewer.cpp
 002B3810 CarViewCameraFinish [I]  # src/decomp/car_viewer.cpp
 002B38A8 CarViewTurnOn [I]  # src/decomp/car_viewer.cpp
@@ -6952,7 +6952,7 @@
 002B3C08 CarViewerUnusedNothing41 [I]  # src/decomp/car_viewer.cpp
 002B3C10 CarViewerUnusedNothing42 [I]  # src/decomp/car_viewer.cpp
 002B3C18 CarViewerUnusedNothing43 [I]  # src/decomp/car_viewer.cpp
-002B3C20 PageInit9 [I]  # src/decomp/car_viewer.cpp
+002B3C20 PageDestroy8 [I]  # src/decomp/car_viewer.cpp
 002B3C48 CarViewerUnusedZero10 [I]  # src/decomp/car_viewer.cpp
 002B3C50 CarViewerUnusedNothing44 [I]  # src/decomp/car_viewer.cpp
 002B3C58 CarViewerUnusedNothing45 [I]  # src/decomp/car_viewer.cpp
@@ -7046,7 +7046,7 @@
 002B89A0 PlayerCarColumnUpdate [I]  # src/decomp/menu_players.cpp; uses "The Widowmaker", "Wrong Way Willy", "Knucklehead"
 002B8E68 PlayerCarColumnOpen [I]  # src/decomp/menu_players.cpp
 002B8E70 PlayerCarColumnDestroy [I]  # src/decomp/menu_players.cpp
-002B8F20 SlidingGroupInit [I]  # src/decomp/menu_players.cpp; uses "Billy Ray", "NickNameMulti::select_name: name %s was ", "uicar_"
+002B8F20 PlayersMenuPageInit [I]  # src/decomp/menu_players.cpp; uses "Billy Ray", "NickNameMulti::select_name: name %s was ", "uicar_"
 002B9438 PlayersMenuPageDestroy [I]  # src/decomp/menu_players.cpp
 002B94C8 PlayerJoinPageDestroy [I]  # src/decomp/menu_players.cpp
 002B94D0 PlayerCarLockerDestroy [I]  # src/decomp/menu_players.cpp
@@ -7068,7 +7068,7 @@
 002B9958 PlayersReadyCheckGet [I]  # src/decomp/menu_players.cpp
 002B9970 PlayersReadyCheckForget [I]  # src/decomp/menu_players.cpp
 002B9980 PlayersReadyCheckOff [I]  # src/decomp/menu_players.cpp
-002B9988 CarPicturePageInit [I]  # src/decomp/menu_players.cpp
+002B9988 CarPicturePageDestroy2 [I]  # src/decomp/menu_players.cpp
 002B99A0 CarChoiceInit2 [I]  # src/decomp/menu_players.cpp; uses "UNSET"
 002B99C8 CarScreenListB [I]  # see src/mod_cars.cpp
 002B9CF0 CarChoiceTake [I]  # src/decomp/menu_players.cpp; uses "Paint %d", "CarChooseWidget::take: can't find a free"
@@ -7077,15 +7077,15 @@
 002B9F98 CarChoicePreviousClass3 [I]  # src/decomp/menu_players.cpp
 002B9FF8 CarChoiceNextClass3 [I]  # src/decomp/menu_players.cpp
 002BA058 CarChoiceFindDefaultCar [I]  # src/decomp/menu_players.cpp
-002BA068 CarChoicePageInit [I]  # src/decomp/menu_players.cpp
+002BA068 CarChoicePageDestroy2 [I]  # src/decomp/menu_players.cpp
 002BA0E8 ReadyCheckDestroy [I]  # src/decomp/menu_players.cpp
-002BA110 DriverChoiceInit [I]  # src/decomp/menu_players.cpp
+002BA110 DriverChoiceDestroy2 [I]  # src/decomp/menu_players.cpp
 002BA1C0 MotionTimerInit [I]  # src/decomp/menu_players.cpp
 002BA1E0 SlidingGroupUpdate [I]  # src/decomp/menu_players.cpp
 002BA350 SlidingGroupClose [I]  # src/decomp/menu_players.cpp
 002BA358 SlidingGroupOpen [I]  # src/decomp/menu_players.cpp
 002BA388 SlidingGroupDestroy [I]  # src/decomp/menu_players.cpp
-002BA3B8 ChoiceInit5 [I]  # src/decomp/menu_players.cpp
+002BA3B8 ChoiceDestroy5 [I]  # src/decomp/menu_players.cpp
 002BA3E0 MenuPlayersUnusedZero1 [I]  # src/decomp/menu_players.cpp
 002BA3E8 MenuPlayersUnusedZero2 [I]  # src/decomp/menu_players.cpp
 002BA3F0 MenuPlayersUnusedZero3 [I]  # src/decomp/menu_players.cpp
@@ -7104,7 +7104,7 @@
 002BA458 MenuPlayersUnusedRedraw1 [I]  # src/decomp/menu_players.cpp
 002BA460 MenuPlayersUnusedNothing13 [I]  # src/decomp/menu_players.cpp
 002BA468 MenuPlayersUnusedNothing14 [I]  # src/decomp/menu_players.cpp
-002BA470 PageInit10 [I]  # src/decomp/menu_players.cpp
+002BA470 PageDestroy9 [I]  # src/decomp/menu_players.cpp
 002BA498 PlayerCarColumnAllReady [I]  # src/decomp/menu_players.cpp
 002BA518 PlayerCarColumnReset [I]  # src/decomp/menu_players.cpp
 002BA580 PlayerCarColumnJoin [I]  # src/decomp/menu_players.cpp
@@ -7127,7 +7127,7 @@
 002BB690 ReadyFlagSet [I]  # src/decomp/menu_players.cpp
 002BB6A0 ReadyFlagClear [I]  # src/decomp/menu_players.cpp
 002BB6A8 ReadyFlagGetKind [I]  # src/decomp/menu_players.cpp
-002BB6B0 CarChoiceInit3 [I]  # src/decomp/menu_players.cpp
+002BB6B0 CarChoiceDestroy2 [I]  # src/decomp/menu_players.cpp
 002BB6C8 CarChoiceTableFree [I]  # src/decomp/menu_players.cpp
 002BB6E8 CarChoiceGiveBackPaint [I]  # src/decomp/menu_players.cpp
 002BB738 MenuPlayersUnusedNothing15 [I]  # src/decomp/menu_players.cpp
@@ -7179,7 +7179,7 @@
 002BD980 MenuRaceUnusedNothing12 [I]  # src/decomp/menu_race.cpp
 002BD988 MenuRaceUnusedNothing13 [I]  # src/decomp/menu_race.cpp
 002BD990 MenuRaceUnusedNothing14 [I]  # src/decomp/menu_race.cpp
-002BD998 PageInit11 [I]  # src/decomp/menu_race.cpp
+002BD998 PageDestroy10 [I]  # src/decomp/menu_race.cpp
 002BD9C0 MenuRaceUnusedRedraw1 [I]  # src/decomp/menu_race.cpp
 002BD9C8 MenuRaceUnusedNothing15 [I]  # src/decomp/menu_race.cpp
 002BD9D0 MenuRaceUnusedNothing16 [I]  # src/decomp/menu_race.cpp
@@ -7198,7 +7198,7 @@
 002BE960 HardcorePageUpdate [I]  # src/decomp/menu_race.cpp
 002BE9B8 HardcorePageWatch [I]  # src/decomp/menu_race.cpp
 002BEA28 MenuRaceChoiceDestroy2 [I]  # src/decomp/menu_race.cpp
-002BEA30 ReadyCheckInit [I]  # src/decomp/menu_race.cpp
+002BEA30 ReadyCheckDestroy2 [I]  # src/decomp/menu_race.cpp
 002BEA58 MenuRaceUnusedZero4 [I]  # src/decomp/menu_race.cpp
 002BEA60 MenuRaceUnusedZero5 [I]  # src/decomp/menu_race.cpp
 002BEA68 MenuRaceUnusedZero6 [I]  # src/decomp/menu_race.cpp
@@ -7217,7 +7217,7 @@
 002BEAD0 MenuRaceUnusedNothing29 [I]  # src/decomp/menu_race.cpp
 002BEAD8 MenuRaceUnusedNothing30 [I]  # src/decomp/menu_race.cpp
 002BEAE0 MenuRaceUnusedNothing31 [I]  # src/decomp/menu_race.cpp
-002BEAE8 PageInit12 [I]  # src/decomp/menu_race.cpp
+002BEAE8 PageDestroy11 [I]  # src/decomp/menu_race.cpp
 002BEB10 AidsMenuShowHelp [I]  # src/decomp/menu_race.cpp
 002BEB78 AidsMenuShowHelpOptions [I]  # src/decomp/menu_race.cpp
 002BEBE8 AidsPageRedraw [I]  # src/decomp/menu_race.cpp
@@ -7233,7 +7233,7 @@
 002BF008 TitleBlinkOrTimeOut [I]  # src/decomp/menu_title.cpp
 002BF090 TitleNothing [I]  # src/decomp/menu_title.cpp
 002BF098 TitleFaderDraw [I]  # src/decomp/menu_title.cpp
-002BF260 FaderInit2 [I]  # src/decomp/menu_title.cpp
+002BF260 FaderDestroy3 [I]  # src/decomp/menu_title.cpp
 002BF278 MenuTitleUnusedZero1 [I]  # src/decomp/menu_title.cpp
 002BF280 MenuTitleUnusedZero2 [I]  # src/decomp/menu_title.cpp
 002BF288 MenuTitleUnusedZero3 [I]  # src/decomp/menu_title.cpp
@@ -7254,7 +7254,7 @@
 002BF300 MenuTitleUnusedNothing14 [I]  # src/decomp/menu_title.cpp
 002BF308 MenuTitleUnusedNothing15 [I]  # src/decomp/menu_title.cpp
 002BF310 MenuTitleUnusedNothing16 [I]  # src/decomp/menu_title.cpp
-002BF318 PageInit13 [I]  # src/decomp/menu_title.cpp
+002BF318 PageDestroy12 [I]  # src/decomp/menu_title.cpp
 002BF340 LeagueMenuEveryFrame [I]  # src/decomp/menu_title.cpp
 002BF380 MenuDoLeagues [I]  # src/decomp/menu_title.cpp; uses "SELECT LEAGUE", "button_list", "Points"
 002BF910 MenuTitleStaticInit2 [I]  # src/decomp/menu_title.cpp
@@ -7282,7 +7282,7 @@
 002BFB38 MenuTitleUnusedNothing29 [I]  # src/decomp/menu_title.cpp
 002BFB40 MenuTitleUnusedNothing30 [I]  # src/decomp/menu_title.cpp
 002BFB48 MenuTitleUnusedNothing31 [I]  # src/decomp/menu_title.cpp
-002BFB50 PageInit14 [I]  # src/decomp/menu_title.cpp
+002BFB50 PageDestroy13 [I]  # src/decomp/menu_title.cpp
 002BFB78 LeaguePageTakeLabel [I]  # src/decomp/menu_title.cpp
 002BFBA8 LeaguePageRedraw [I]  # src/decomp/menu_title.cpp
 002BFBB0 LeaguePageNothing [I]  # src/decomp/menu_title.cpp
@@ -7317,7 +7317,7 @@
 002C0B30 MenuNamesUnusedNothing11 [I]  # src/decomp/menu_names.cpp
 002C0B38 MenuNamesUnusedNothing12 [I]  # src/decomp/menu_names.cpp
 002C0B40 MenuNamesUnusedNothing13 [I]  # src/decomp/menu_names.cpp
-002C0B48 PageInit15 [I]  # src/decomp/menu_names.cpp
+002C0B48 PageDestroy14 [I]  # src/decomp/menu_names.cpp
 002C0B70 MenuNamesUnusedZero3 [I]  # src/decomp/menu_names.cpp
 002C0B78 MenuNamesUnusedNothing14 [I]  # src/decomp/menu_names.cpp
 002C0B80 MenuNamesUnusedRedraw1 [I]  # src/decomp/menu_names.cpp
@@ -7342,7 +7342,7 @@
 002C1580 ArcadeIsRunning [I]  # src/decomp/menu_movies.cpp
 002C1590 MenuDoArcade [I]  # src/decomp/menu_movies.cpp
 002C15D0 ArcadeFaderDraw [I]  # src/decomp/menu_movies.cpp
-002C1798 FaderInit3 [I]  # src/decomp/menu_movies.cpp
+002C1798 FaderDestroy4 [I]  # src/decomp/menu_movies.cpp
 002C17B0 MenuMoviesUnusedZero1 [I]  # src/decomp/menu_movies.cpp
 002C17B8 MenuMoviesUnusedZero2 [I]  # src/decomp/menu_movies.cpp
 002C17C0 MenuMoviesUnusedZero3 [I]  # src/decomp/menu_movies.cpp
@@ -7362,7 +7362,7 @@
 002C1830 MenuMoviesUnusedNothing13 [I]  # src/decomp/menu_movies.cpp
 002C1838 MenuMoviesUnusedNothing14 [I]  # src/decomp/menu_movies.cpp
 002C1840 MenuMoviesUnusedNothing15 [I]  # src/decomp/menu_movies.cpp
-002C1848 PageInit16 [I]  # src/decomp/menu_movies.cpp
+002C1848 PageDestroy15 [I]  # src/decomp/menu_movies.cpp
 002C1870 ArcadeStaticFlagDestroy [I]  # src/decomp/menu_movies.cpp
 002C18B0 ArcadeNothing [I]  # src/decomp/menu_movies.cpp
 002C18B8 LoadingTrackScreen [I]  # src/decomp/loading_screen.cpp; uses "image_name", "loadtrk.lyt"
@@ -7404,7 +7404,7 @@
 002C2D60 UnlocksUnusedRedraw1 [I]  # src/decomp/unlocks.cpp
 002C2D68 UnlocksUnusedNothing13 [I]  # src/decomp/unlocks.cpp
 002C2D70 UnlocksUnusedNothing14 [I]  # src/decomp/unlocks.cpp
-002C2D78 PageInit17 [I]  # src/decomp/unlocks.cpp
+002C2D78 PageDestroy16 [I]  # src/decomp/unlocks.cpp
 002C2DA0 ClearColourSetFloats [I]  # src/decomp/unlocks.cpp
 002C2E28 UnlocksUnusedNothing15 [I]  # src/decomp/unlocks.cpp
 002C2E30 UnlocksUnusedNothing16 [I]  # src/decomp/unlocks.cpp
@@ -7442,7 +7442,7 @@
 002C40B8 UnlocksUnusedNothing27 [I]  # src/decomp/unlocks.cpp
 002C40C0 UnlocksUnusedRedraw2 [I]  # src/decomp/unlocks.cpp
 002C40C8 UnlocksUnusedNothing28 [I]  # src/decomp/unlocks.cpp
-002C40D0 PageInit18 [I]  # src/decomp/unlocks.cpp
+002C40D0 PageDestroy17 [I]  # src/decomp/unlocks.cpp
 002C40F8 UnlocksUnusedZero6 [I]  # src/decomp/unlocks.cpp
 002C4100 UnlocksUnusedNothing29 [I]  # src/decomp/unlocks.cpp
 002C4108 UnlocksUnusedNothing30 [I]  # src/decomp/unlocks.cpp
@@ -7453,12 +7453,12 @@
 002C4138 UnlocksUnusedNothing33 [I]  # src/decomp/unlocks.cpp
 002C4148 SaveDialogStaticEnd [I]  # src/decomp/unlocks.cpp
 002C4158 UnlocksStaticInit3 [I]  # src/decomp/unlocks.cpp
-002C41F0 SaveDialogEndInit [I]  # src/decomp/unlocks.cpp
-002C4258 SaveDialogInit [I]  # src/decomp/unlocks.cpp
+002C41F0 SaveDialogEndDestroy [I]  # src/decomp/unlocks.cpp
+002C4258 SaveDialogDestroy [I]  # src/decomp/unlocks.cpp
 002C4280 SaveDialogEndProgress [I]  # src/decomp/unlocks.cpp; uses "#title", "#desc", "#progress"
 002C4548 SaveDialogEndAsk [I]  # src/decomp/unlocks.cpp; uses "#title", "#desc", "#option1"
 002C49F0 SaveDialogEndFinish [I]  # src/decomp/menu_save_names.cpp; uses "gensaveend.lyt"
-002C4B58 SaveDialogEndDestroy [I]  # src/decomp/menu_save_names.cpp; uses "gensaveend.lyt", "*uibig.res/backsplt.img", "MemCardDialogMgr couldn't get background"
+002C4B58 SaveDialogEndInit [I]  # src/decomp/menu_save_names.cpp; uses "gensaveend.lyt", "*uibig.res/backsplt.img", "MemCardDialogMgr couldn't get background"
 002C4C30 SaveDialogAnswer [I]  # src/decomp/menu_save_names.cpp
 002C4D68 SaveDialogHide1 [I]  # src/decomp/menu_save_names.cpp
 002C4D70 SaveDialogHide2 [I]  # src/decomp/menu_save_names.cpp
@@ -7473,8 +7473,8 @@
 002C5388 SaveDialogDrawAsk [I]  # src/decomp/menu_save_names.cpp; uses "%s - Accept", "Accept"
 002C57A8 SaveDialogDrawEnd [I]  # src/decomp/menu_save_names.cpp
 002C57B0 SaveDialogFree [I]  # src/decomp/menu_save_names.cpp
-002C5818 SaveDialogDestroy [I]  # src/decomp/menu_save_names.cpp; uses "*uibig.res/backsplt.img", "MemCardDialogMgr couldn't get background", "ps2butns.img"
-002C58B0 PageInit19 [I]  # src/decomp/menu_save_names.cpp
+002C5818 SaveDialogInit [I]  # src/decomp/menu_save_names.cpp; uses "*uibig.res/backsplt.img", "MemCardDialogMgr couldn't get background", "ps2butns.img"
+002C58B0 PageDestroy18 [I]  # src/decomp/menu_save_names.cpp
 002C58D8 SaveDialogButton [I]  # src/decomp/menu_save_names.cpp
 002C5958 MenuSaveNamesUnusedZero1 [I]  # src/decomp/menu_save_names.cpp
 002C5960 MenuSaveNamesUnusedZero2 [I]  # src/decomp/menu_save_names.cpp
@@ -7540,8 +7540,8 @@
 002C9250 TrackLockerDraw [I]  # src/decomp/menu_eves.cpp
 002C9358 TrackLockerDestroy [I]  # src/decomp/menu_eves.cpp
 002C93A8 EveFaderDraw [I]  # src/decomp/menu_eves.cpp
-002C9570 FaderInit4 [I]  # src/decomp/menu_eves.cpp
-002C9588 ChoiceInit6 [I]  # src/decomp/menu_eves.cpp
+002C9570 FaderDestroy5 [I]  # src/decomp/menu_eves.cpp
+002C9588 ChoiceDestroy6 [I]  # src/decomp/menu_eves.cpp
 002C95B0 MenuEvesUnusedZero1 [I]  # src/decomp/menu_eves.cpp
 002C95B8 MenuEvesUnusedZero2 [I]  # src/decomp/menu_eves.cpp
 002C95C0 MenuEvesUnusedZero3 [I]  # src/decomp/menu_eves.cpp
@@ -7561,7 +7561,7 @@
 002C9630 MenuEvesUnusedNothing13 [I]  # src/decomp/menu_eves.cpp
 002C9638 MenuEvesUnusedNothing14 [I]  # src/decomp/menu_eves.cpp
 002C9640 MenuEvesUnusedNothing15 [I]  # src/decomp/menu_eves.cpp
-002C9648 PageInit20 [I]  # src/decomp/menu_eves.cpp
+002C9648 PageDestroy19 [I]  # src/decomp/menu_eves.cpp
 002C9670 EveMenuNothing1 [I]  # src/decomp/menu_eves.cpp
 002C9678 EveMenuNothing2 [I]  # src/decomp/menu_eves.cpp
 002C9680 MenuEvesStaticInit2 [I]  # src/decomp/menu_eves.cpp
@@ -7598,12 +7598,12 @@
 002CC120 DareBack [I]  # src/decomp/menu_champion.cpp
 002CC158 DareNothing2 [I]  # src/decomp/menu_champion.cpp
 002CC160 DareCarDraw [I]  # src/decomp/menu_champion.cpp
-002CC228 CarPicturePageInit2 [I]  # src/decomp/menu_champion.cpp
+002CC228 CarPicturePageDestroy3 [I]  # src/decomp/menu_champion.cpp
 002CC240 DareCarPictureRelease [I]  # src/decomp/menu_champion.cpp
 002CC268 DareCarPictureUse [I]  # src/decomp/menu_champion.cpp
 002CC2D0 MenuChampionUnusedNothing1 [I]  # src/decomp/menu_champion.cpp
 002CC2D8 DareCarArrows [I]  # src/decomp/menu_champion.cpp
-002CC4A0 FaderInit5 [I]  # src/decomp/menu_champion.cpp
+002CC4A0 FaderDestroy6 [I]  # src/decomp/menu_champion.cpp
 002CC4B8 MenuChampionUnusedZero1 [I]  # src/decomp/menu_champion.cpp
 002CC4C0 MenuChampionUnusedZero2 [I]  # src/decomp/menu_champion.cpp
 002CC4C8 MenuChampionUnusedZero3 [I]  # src/decomp/menu_champion.cpp
@@ -7623,7 +7623,7 @@
 002CC538 MenuChampionUnusedNothing14 [I]  # src/decomp/menu_champion.cpp
 002CC540 MenuChampionUnusedNothing15 [I]  # src/decomp/menu_champion.cpp
 002CC548 MenuChampionUnusedNothing16 [I]  # src/decomp/menu_champion.cpp
-002CC550 PageInit21 [I]  # src/decomp/menu_champion.cpp
+002CC550 PageDestroy20 [I]  # src/decomp/menu_champion.cpp
 002CC578 DareCarTextureFree [I]  # src/decomp/menu_champion.cpp
 002CC5A8 ExtrasPictureTextureMake [I]  # src/decomp/menu_extras.cpp; uses "DynoTex", "%snull.tex", "%s%d.tex"
 002CC840 ExtrasNothing [I]  # src/decomp/menu_extras.cpp
@@ -7659,8 +7659,8 @@
 002CE058 VibrationChoiceValue [I]  # src/decomp/paint_shop.cpp
 002CE070 VibrationChoiceNext [I]  # src/decomp/paint_shop.cpp
 002CE090 VibrationChoicePrevious [I]  # src/decomp/paint_shop.cpp
-002CE0B8 WheelChoiceInit [I]  # src/decomp/paint_shop.cpp
-002CE0D0 ChoiceInit7 [I]  # src/decomp/paint_shop.cpp
+002CE0B8 WheelChoiceDestroy2 [I]  # src/decomp/paint_shop.cpp
+002CE0D0 ChoiceDestroy7 [I]  # src/decomp/paint_shop.cpp
 002CE0F8 VibrationChoiceStore [I]  # src/decomp/paint_shop.cpp
 002CE118 RemovedPartNothing1 [I]  # src/decomp/paint_shop.cpp
 002CE120 RemovedPartZero1 [I]  # src/decomp/paint_shop.cpp
@@ -7995,7 +7995,7 @@
 002DA3C8 PaintShopUnusedNothing21 [I]  # src/decomp/paint_shop.cpp
 002DA3D0 PaintShopUnusedNothing22 [I]  # src/decomp/paint_shop.cpp
 002DA3D8 PaintShopUnusedNothing23 [I]  # src/decomp/paint_shop.cpp
-002DA3E0 PageInit22 [I]  # src/decomp/paint_shop.cpp
+002DA3E0 PageDestroy21 [I]  # src/decomp/paint_shop.cpp
 002DA408 ColourSwatchesColour [I]  # src/decomp/paint_shop.cpp
 002DA430 CustomCarSaveRegister [I]  # src/decomp/paint_shop.cpp
 002DA458 PaintShopStaticInit3 [I]  # src/decomp/paint_shop.cpp
@@ -8769,7 +8769,7 @@
 00302270 NonsquareDrawerFromSettings [I]  # src/decomp/particles.cpp
 003022E0 BlurredDrawerFreeTexture [I]  # src/decomp/particles.cpp
 00302310 BlurredDrawerGetSettings [I]  # src/decomp/particles.cpp
-00302338 BlurredDrawerDestroy [I]  # src/decomp/particles.cpp
+00302338 BlurredDrawerTakeSettings [I]  # src/decomp/particles.cpp
 00302490 SmokeFramesSetUp [I]  # src/decomp/particles.cpp
 00302590 SmokeDrawerFree [I]  # src/decomp/particles.cpp
 003025C0 SmokeDrawerFromSettings [I]  # src/decomp/particles.cpp
@@ -8798,7 +8798,7 @@
 00302C10 StdMotionToSettings [I]  # src/decomp/particles.cpp
 00302CB0 StdMotionFromSettings [I]  # src/decomp/particles.cpp
 00302D50 ParticleSettingsGetSettings [I]  # src/decomp/particles.cpp
-00302DB8 ParticleSettingsDestroy [I]  # src/decomp/particles.cpp
+00302DB8 ParticleSettingsTake [I]  # src/decomp/particles.cpp
 00302E20 GenericParticlesReset [I]  # src/decomp/particles.cpp
 00302E98 GenericParticlesUpdate [I]  # src/decomp/particles.cpp
 00302F20 GenericParticlesFree [I]  # src/decomp/particles.cpp
@@ -8812,7 +8812,7 @@
 00303120 ParticleSettingsClear [I]  # src/decomp/particles.cpp
 00303150 GenericFireDestroy [I]  # src/decomp/particles.cpp
 00303158 GenericSmokeDestroy [I]  # src/decomp/particles.cpp
-00303160 ParticleQueueDraw [I]  # src/decomp/particles.cpp
+00303160 ParticleQueueAdd [I]  # src/decomp/particles.cpp
 003031C8 ParticlesBegin [I]  # src/decomp/particles.cpp
 00303280 GenericParticlesForget [I]  # src/decomp/particles.cpp
 003032B0 GenericParticleFind [I]  # src/decomp/particles.cpp
@@ -9850,7 +9850,7 @@
 003546A8 TextureUserAdd [I]  # src/decomp/textures.cpp
 00354808 TextureUserRemove [I]  # src/decomp/textures.cpp
 00354838 TextureCacheResize [V]  # Resizes on-demand .tm0 ring buffer allocation -> docs/TEXTURE_FORMAT_NOTES.md
-00354908 TextureCacheDestructor [I]  # src/decomp/textures.cpp
+00354908 TextureCacheDestroyWhole [I]  # src/decomp/textures.cpp
 00354980 TextureListFree [I]  # src/decomp/textures.cpp
 003549B8 TextureFromMemory [I]  # src/decomp/textures.cpp; uses "<mem>"
 00354A98 TextureSwapFind [I]  # src/decomp/textures.cpp
@@ -10304,7 +10304,7 @@
 0036E198 TownPagesUnusedRedraw1 [I]  # src/decomp/town_pages.cpp
 0036E1A0 TownPagesUnusedNothing13 [I]  # src/decomp/town_pages.cpp
 0036E1A8 TownPagesUnusedNothing14 [I]  # src/decomp/town_pages.cpp
-0036E1B0 PageInit23 [I]  # src/decomp/town_pages.cpp
+0036E1B0 PageDestroy22 [I]  # src/decomp/town_pages.cpp
 0036E1D8 HomeBasePickCar [I]  # src/decomp/town_pages.cpp; uses "tumainchoose.lyt"
 0036E248 RepairBarTextHome [I]  # src/decomp/town_pages.cpp; uses "Repair car to %.0f%%"
 0036E310 RepairBarKeepInRangeHome [I]  # src/decomp/town_pages.cpp
@@ -10356,7 +10356,7 @@
 00371190 DealerUnusedRedraw1 [I]  # src/decomp/dealer.cpp
 00371198 DealerUnusedNothing12 [I]  # src/decomp/dealer.cpp
 003711A0 DealerUnusedNothing13 [I]  # src/decomp/dealer.cpp
-003711A8 PageInit24 [I]  # src/decomp/dealer.cpp
+003711A8 PageDestroy23 [I]  # src/decomp/dealer.cpp
 003711D0 DealerUnusedNothing14 [I]  # src/decomp/dealer.cpp
 003711D8 DealerUnusedNothing15 [I]  # src/decomp/dealer.cpp
 003711E0 DealerUnusedNothing16 [I]  # src/decomp/dealer.cpp
@@ -10419,7 +10419,7 @@
 00374E08 CareerPagesUnusedNothing11 [I]  # src/decomp/career_pages.cpp
 00374E10 CareerPagesUnusedRedraw1 [I]  # src/decomp/career_pages.cpp
 00374E18 CareerPagesUnusedNothing12 [I]  # src/decomp/career_pages.cpp
-00374E20 PageInit25 [I]  # src/decomp/career_pages.cpp
+00374E20 PageDestroy24 [I]  # src/decomp/career_pages.cpp
 00374E48 CareerPagesUnusedZero3 [I]  # src/decomp/career_pages.cpp
 00374E50 CareerPagesUnusedNothing13 [I]  # src/decomp/career_pages.cpp
 00374E58 CareerPagesUnusedNothing14 [I]  # src/decomp/career_pages.cpp
@@ -10496,7 +10496,7 @@
 0037BF00 RepairBarOpenResults [I]  # src/decomp/career_counters.cpp
 0037BF68 RepairBarKey [I]  # src/decomp/career_counters.cpp
 0037C008 RepairBarPlace [I]  # src/decomp/career_counters.cpp
-0037C058 RepairBarInit [I]  # src/decomp/career_counters.cpp
+0037C058 RepairBarDestroy2 [I]  # src/decomp/career_counters.cpp
 0037C0A8 CareerCountersUnusedZero1 [I]  # src/decomp/career_counters.cpp
 0037C0B0 CareerCountersUnusedZero2 [I]  # src/decomp/career_counters.cpp
 0037C0B8 CareerCountersUnusedZero3 [I]  # src/decomp/career_counters.cpp
@@ -10516,7 +10516,7 @@
 0037C128 CareerCountersUnusedRedraw1 [I]  # src/decomp/career_counters.cpp
 0037C130 CareerCountersUnusedNothing14 [I]  # src/decomp/career_counters.cpp
 0037C138 CareerCountersUnusedNothing15 [I]  # src/decomp/career_counters.cpp
-0037C140 PageInit26 [I]  # src/decomp/career_counters.cpp
+0037C140 PageDestroy25 [I]  # src/decomp/career_counters.cpp
 0037C168 PointsUpdaterSetState [I]  # src/decomp/career_counters.cpp; uses "tusingle.cpp: PointsUpdater: Unhandled S"
 0037C248 PointsUpdaterStateCount [I]  # src/decomp/career_counters.cpp
 0037C250 PointsUpdaterDimAll [I]  # src/decomp/career_counters.cpp
@@ -10561,7 +10561,7 @@
 0037E970 GroupVisiblePageStep [I]  # src/decomp/career_counters.cpp
 0037EAE0 GroupVisiblePageOff [I]  # src/decomp/career_counters.cpp
 0037EAE8 GroupVisiblePageOn [I]  # src/decomp/career_counters.cpp
-0037EB18 SlidingGroupInit2 [I]  # src/decomp/career_counters.cpp
+0037EB18 SlidingGroupDestroy2 [I]  # src/decomp/career_counters.cpp
 0037EB48 CareerCountersUnusedZero4 [I]  # src/decomp/career_counters.cpp
 0037EB50 CareerCountersUnusedZero5 [I]  # src/decomp/career_counters.cpp
 0037EB58 CareerCountersUnusedZero6 [I]  # src/decomp/career_counters.cpp
@@ -10581,7 +10581,7 @@
 0037EBC8 CareerCountersUnusedRedraw2 [I]  # src/decomp/career_counters.cpp
 0037EBD0 CareerCountersUnusedNothing30 [I]  # src/decomp/career_counters.cpp
 0037EBD8 CareerCountersUnusedNothing31 [I]  # src/decomp/career_counters.cpp
-0037EBE0 PageInit27 [I]  # src/decomp/career_counters.cpp
+0037EBE0 PageDestroy26 [I]  # src/decomp/career_counters.cpp
 0037EC08 MotionTimerIsDone2 [I]  # src/decomp/career_counters.cpp
 0037EC38 MotionTimerSquare2 [I]  # src/decomp/career_counters.cpp
 0037EC58 MotionTimerStep2 [I]  # src/decomp/career_counters.cpp
@@ -10622,7 +10622,7 @@
 00380C40 BetsUnusedRedraw1 [I]  # src/decomp/bets.cpp
 00380C48 BetsUnusedNothing12 [I]  # src/decomp/bets.cpp
 00380C50 BetsUnusedNothing13 [I]  # src/decomp/bets.cpp
-00380C58 PageInit28 [I]  # src/decomp/bets.cpp
+00380C58 PageDestroy27 [I]  # src/decomp/bets.cpp
 00380C80 BetsUnusedNothing14 [I]  # src/decomp/bets.cpp
 00380C88 BetsUnusedNothing15 [I]  # src/decomp/bets.cpp
 00380C90 BetsUnusedNothing16 [I]  # src/decomp/bets.cpp
@@ -10651,7 +10651,7 @@
 00382CB0 CareerSaveDialogNothing1 [I]  # src/decomp/career_saving.cpp
 00382CB8 CareerSaveDialogNothing2 [I]  # src/decomp/career_saving.cpp
 00382CC0 SaveProgressPageDestroy [I]  # src/decomp/career_saving.cpp
-00382CD8 PageInit29 [I]  # src/decomp/career_saving.cpp
+00382CD8 PageDestroy28 [I]  # src/decomp/career_saving.cpp
 00382D00 CareerSaveDialogHideAllJump [I]  # src/decomp/career_saving.cpp
 00382D10 CareerSaveDialogWaitTwoJump [I]  # src/decomp/career_saving.cpp
 00382D38 CareerSaveDialogShowJump [I]  # src/decomp/career_saving.cpp
@@ -10740,7 +10740,7 @@
 003869B0 GroupVisiblePageStep3 [I]  # src/decomp/town_places.cpp
 00386B20 GroupVisiblePageOff3 [I]  # src/decomp/town_places.cpp
 00386B28 GroupVisiblePageOn3 [I]  # src/decomp/town_places.cpp
-00386B58 SlidingGroupInit3 [I]  # src/decomp/town_places.cpp
+00386B58 SlidingGroupDestroy3 [I]  # src/decomp/town_places.cpp
 00386B88 TownPlacesUnusedZero1 [I]  # src/decomp/town_places.cpp
 00386B90 TownPlacesUnusedZero2 [I]  # src/decomp/town_places.cpp
 00386B98 TownPlacesUnusedZero3 [I]  # src/decomp/town_places.cpp
@@ -10761,7 +10761,7 @@
 00386C10 TownPlacesUnusedNothing14 [I]  # src/decomp/town_places.cpp
 00386C18 TownPlacesUnusedNothing15 [I]  # src/decomp/town_places.cpp
 00386C20 TownPlacesUnusedNothing16 [I]  # src/decomp/town_places.cpp
-00386C28 PageInit30 [I]  # src/decomp/town_places.cpp
+00386C28 PageDestroy29 [I]  # src/decomp/town_places.cpp
 00386C50 RedBarFraction [I]  # src/decomp/town_places.cpp
 00386C90 CareerJumpTo [V]  # Pause menu Jump To (action 9): teleport list 0x386DE8, Eve list 0x387080 -> docs/CAREER_WARP.md
 00386D88 TeleportDrawBehind [I]  # src/decomp/town_places.cpp

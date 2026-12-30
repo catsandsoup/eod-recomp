@@ -6,6 +6,7 @@
 // Called by: ui_layout, ui_loading, widgets_events, widgets_more, widgets.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 #include "layout/draw_state.h"
 #include "layout/widget.h"
 
@@ -196,11 +197,11 @@ static void decomp_002853D8(void) {
                         call(f_0034A080, 0x28575C, scroll_bar::thumb_picture(self));
                         return tail(frame, f_0028BAF8, i32(frame.sp), scroll_bar::thumb_picture(self));
                     }
-                    call(f_0033FED0, 0x2857D0, v220 + 5, v205 + 1, v219 - 5, v210 - 1, u64(0x3DD5E8));
-                    call(f_0033FED0, 0x2857F0, v220 + 5, v210 - 2, v219 - 5, v210 - 1, u64(0x3DD5F0));
-                    call(f_0033FED0, 0x285808, v219 - 6, v205 + 1, v219 - 5, v210 - 1, u64(0x3DD5F0));
-                    call(f_0033FED0, 0x285820, v220 + 5, v205 + 1, v219 - 5, v205 + 2, u64(0x3DD628));
-                    return tail(frame, f_0033FED0, v220 + 5, v205 + 1, i32(frame.sp + 8), v210 - 1, u64(0x3DD628));
+                    call(f_0033FED0, 0x2857D0, v220 + 5, v205 + 1, v219 - 5, v210 - 1, colours::grey());
+                    call(f_0033FED0, 0x2857F0, v220 + 5, v210 - 2, v219 - 5, v210 - 1, colours::dark_grey());
+                    call(f_0033FED0, 0x285808, v219 - 6, v205 + 1, v219 - 5, v210 - 1, colours::dark_grey());
+                    call(f_0033FED0, 0x285820, v220 + 5, v205 + 1, v219 - 5, v205 + 2, colours::white());
+                    return tail(frame, f_0033FED0, v220 + 5, v205 + 1, i32(frame.sp + 8), v210 - 1, colours::white());
                 }
             }
         } else {
@@ -224,11 +225,11 @@ static void decomp_002853D8(void) {
                         call(f_0034A098, 0x285580, scroll_bar::thumb_picture(self));
                         return tail(frame, f_0028BA78, i32(frame.sp), scroll_bar::thumb_picture(self));
                     }
-                    call(f_0033FED0, 0x2855F4, v62 + 1, v89 + 5, v73 - 1, v92 - 5, u64(0x3DD5E8));
-                    call(f_0033FED0, 0x285614, v62 + 1, v92 - 6, v73 - 1, v92 - 5, u64(0x3DD5F0));
-                    call(f_0033FED0, 0x28562C, v73 - 2, v89 + 5, v73 - 1, v92 - 5, u64(0x3DD5F0));
-                    call(f_0033FED0, 0x285644, v62 + 1, v89 + 5, v73 - 1, v89 + 6, u64(0x3DD628));
-                    return tail(frame, f_0033FED0, v62 + 1, v89 + 5, i32(frame.sp + 4), v92 - 5, u64(0x3DD628));
+                    call(f_0033FED0, 0x2855F4, v62 + 1, v89 + 5, v73 - 1, v92 - 5, colours::grey());
+                    call(f_0033FED0, 0x285614, v62 + 1, v92 - 6, v73 - 1, v92 - 5, colours::dark_grey());
+                    call(f_0033FED0, 0x28562C, v73 - 2, v89 + 5, v73 - 1, v92 - 5, colours::dark_grey());
+                    call(f_0033FED0, 0x285644, v62 + 1, v89 + 5, v73 - 1, v89 + 6, colours::white());
+                    return tail(frame, f_0033FED0, v62 + 1, v89 + 5, i32(frame.sp + 4), v92 - 5, colours::white());
                 }
             }
         }
@@ -277,11 +278,11 @@ static void decomp_002858A0(void) {
             if (v61 == 0) return ret(v61);
             if (scroll_bar::thumb_picture(self) == 0) {
                 call(f_00331E48, 0x285CE8, 0x411548 /* "_wid: ScrollBar, no slider(thumb), using 2D Draw" */, v204, v213, v208);
-                call(f_0033FED0, 0x285D04, v223 + 5, v208 + 1, v222 - 5, v213 - 1, u64(0x3DD5E8));
-                call(f_0033FED0, 0x285D1C, v223 + 5, v213 - 2, v222 - 5, v213 - 1, u64(0x3DD5F0));
-                call(f_0033FED0, 0x285D34, v222 - 6, v208 + 1, v222 - 5, v213 - 1, u64(0x3DD5F0));
-                call(f_0033FED0, 0x285D4C, v223 + 5, v208 + 1, v222 - 5, v208 + 2, u64(0x3DD628));
-                v61 = call(f_0033FED0, 0x285D64, v223 + 5, v208 + 1, i32(frame.sp + 0x14), v213 - 1, u64(0x3DD628));
+                call(f_0033FED0, 0x285D04, v223 + 5, v208 + 1, v222 - 5, v213 - 1, colours::grey());
+                call(f_0033FED0, 0x285D1C, v223 + 5, v213 - 2, v222 - 5, v213 - 1, colours::dark_grey());
+                call(f_0033FED0, 0x285D34, v222 - 6, v208 + 1, v222 - 5, v213 - 1, colours::dark_grey());
+                call(f_0033FED0, 0x285D4C, v223 + 5, v208 + 1, v222 - 5, v208 + 2, colours::white());
+                v61 = call(f_0033FED0, 0x285D64, v223 + 5, v208 + 1, i32(frame.sp + 0x14), v213 - 1, colours::white());
                 return ret(v61);
             }
             int32_t v233 = scroll_bar::bar_picture(self);
@@ -315,11 +316,11 @@ static void decomp_002858A0(void) {
             if (v61 == 0) return ret(v61);
             if (scroll_bar::thumb_picture(self) == 0) {
                 call(f_00331E48, 0x285B08, 0x411548 /* "_wid: ScrollBar, no slider(thumb), using 2D Draw" */, frame.sp + 4, v82);
-                call(f_0033FED0, 0x285B24, v71 + 1, v98 + 5, v82 - 1, v100 - 5, u64(0x3DD5E8));
-                call(f_0033FED0, 0x285B3C, v71 + 1, v100 - 6, v82 - 1, v100 - 5, u64(0x3DD5F0));
-                call(f_0033FED0, 0x285B54, v82 - 2, v98 + 5, v82 - 1, v100 - 5, u64(0x3DD5F0));
-                call(f_0033FED0, 0x285B6C, v71 + 1, v98 + 5, v82 - 1, i32(frame.sp + 8), u64(0x3DD628));
-                v61 = call(f_0033FED0, 0x285B84, v71 + 1, v98 + 5, i32(frame.sp + 0xC), v100 - 5, u64(0x3DD628));
+                call(f_0033FED0, 0x285B24, v71 + 1, v98 + 5, v82 - 1, v100 - 5, colours::grey());
+                call(f_0033FED0, 0x285B3C, v71 + 1, v100 - 6, v82 - 1, v100 - 5, colours::dark_grey());
+                call(f_0033FED0, 0x285B54, v82 - 2, v98 + 5, v82 - 1, v100 - 5, colours::dark_grey());
+                call(f_0033FED0, 0x285B6C, v71 + 1, v98 + 5, v82 - 1, i32(frame.sp + 8), colours::white());
+                v61 = call(f_0033FED0, 0x285B84, v71 + 1, v98 + 5, i32(frame.sp + 0xC), v100 - 5, colours::white());
                 return ret(v61);
             }
             int32_t v108 = scroll_bar::bar_picture(self);
@@ -431,7 +432,7 @@ static void decomp_00285FC0(void) {
     v22 = widget::left(self);
     v25 = widget::top(self);
     v26 = call_at(i32(widget::kind(self) + 0x74), 0x286014, self);
-    call(f_0033FED0, 0x286034, v22, v25, v22 + v26, widget::top(self) + 0xA, u64(0x3DD5F8));
+    call(f_0033FED0, 0x286034, v22, v25, v22 + v26, widget::top(self) + 0xA, colours::red());
     v39 = i32(self + 0x24C);
     v40 = widget::top(self);
     v41 = i32(v39 + 0x120);
@@ -442,23 +443,23 @@ static void decomp_00285FC0(void) {
             i32(frame.sp) = v42 + 2;
             v51 = v11 * 0x24 + v39;
             v53 = i32(v51);
-            call(f_00348130, 0x286080, i32(frame.sp), i32(frame.sp + 4), v51 + 4, u64(0x3DD5B0));
+            call(f_00348130, 0x286080, i32(frame.sp), i32(frame.sp + 4), v51 + 4, colours::black());
             v60 = v42 + 0x32;
             if (v11 == i32(self + 0x254)) {
                 v71 = 0;
-                call(f_0033FED0, 0x2860BC, v42, v40 + 0xA, v60, v40 + i32(v53 + 8) * 0xA + 0xA, u64(0x3DD628));
+                call(f_0033FED0, 0x2860BC, v42, v40 + 0xA, v60, v40 + i32(v53 + 8) * 0xA + 0xA, colours::white());
                 v78 = v11 + 1;
                 if (i32(v53 + 8) > 0) {
                     v79 = i32(self + 0x258);
                     for (;;) {
                         v80 = v71 + 1;
-                        if (v71 == v79) call(f_0033FED0, 0x286108, v42 + 1, v71 * 0xA + v40 + 0xB, v42 + 0x31, v80 * 0xA + v40 + 9, u64(0x3DD5B0));
+                        if (v71 == v79) call(f_0033FED0, 0x286108, v42 + 1, v71 * 0xA + v40 + 0xB, v42 + 0x31, v80 * 0xA + v40 + 9, colours::black());
                         v103 = v71 * 0xA;
                         v107 = call(f_00274938, 0x28612C, v53, v71);
                         if (v71 == i32(self + 0x258)) {
-                            v114 = u64(0x3DD620);
+                            v114 = colours::cyan();
                         } else {
-                            v114 = u64(0x3DD5B0);
+                            v114 = colours::black();
                         }
                         v71 = v80;
                         call(f_00348130, 0x28615C, i32(frame.sp), v103 + v40 + 0xC, v107, v114);

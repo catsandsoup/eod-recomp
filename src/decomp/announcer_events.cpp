@@ -2517,7 +2517,7 @@ DECOMP_PORT(00260C30, 0)
 
 // AnnounceNode403Check
 static void decomp_00260C40(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(r4 < 2.6599998f)) {
         announcer::node() = 0x194;
         return ret_f(r4, 0x194);
@@ -2529,7 +2529,7 @@ DECOMP_PORT(00260C40, kDiffFloatRet)
 
 // AnnounceNode402Check
 static void decomp_00260C80(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0x193;
         return ret_f(r3, 0x193);
@@ -2962,7 +2962,7 @@ DECOMP_PORT(00261888, 0)
 
 // AnnounceNode293Check
 static void decomp_00261898(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(2.6599998f <= r4)) {
         announcer::node() = 0x133;
         return ret_f(r4, 0x133);
@@ -2994,7 +2994,7 @@ DECOMP_PORT(002618D8, 0)
 
 // AnnounceNode290Check
 static void decomp_00261958(void) {
-    Num r3 = f32(0x3D60D0);
+    Num r3 = announcer_facts::accident_force();
     if (!(r3 < 1.0f)) {
         announcer::node() = 0x130;
         return ret_f(r3, 0x130);
@@ -3136,7 +3136,7 @@ DECOMP_PORT(00261C70, 0)
 
 // AnnounceNode284Check
 static void decomp_00261DD8(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(r4 < 3.32f)) {
         announcer::node() = 0x11E;
         return ret_f(r4, 0x11E);
@@ -3148,7 +3148,7 @@ DECOMP_PORT(00261DD8, kDiffFloatRet)
 
 // AnnounceNode281Check
 static void decomp_00261E18(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(3.32f <= r4)) {
         announcer::node() = 0x11A;
         return ret_f(r4, 0x11A);
@@ -3160,7 +3160,7 @@ DECOMP_PORT(00261E18, kDiffFloatRet)
 
 // AnnounceNode280Check
 static void decomp_00261E58(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(r4 < 3.32f)) {
         announcer::node() = 0x119;
         return ret_f(r4, 0x119);
@@ -3184,7 +3184,7 @@ DECOMP_PORT(00261E98, 0)
 
 // AnnounceNode278Check
 static void decomp_00261ED8(void) {
-    Num r4 = f32(0x3D60D0);
+    Num r4 = announcer_facts::accident_force();
     if (!(r4 < 1.6600001f)) {
         announcer::node() = 0x117;
         return ret_f(r4, 0x117);

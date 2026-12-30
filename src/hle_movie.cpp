@@ -1,6 +1,7 @@
 // hle_movie.cpp - MoviePlay(name): plays data\video\<name>.pss with the
 // ezmpegstr player (libmpeg + IPU).  With EOD_SKIP_MOVIES=1 movies are
 // skipped the same way the game skips them when it is short of memory.
+#include "../runtime/core/original_menus.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -39,7 +40,7 @@ void f_003670C8(void) {
         skip = atoi(env_skip) != 0;
     } else if (editor_test_startup::state().enabled()) {
         skip = true;
-    } else if (!pad_script_frame_exact()) {
+    } else if (!pad_script_frame_exact() && !original_menus_for_test()) {
         skip = g_config.fast_boot && g_config.skip_intros && !g_movie_asked;
     }
     char name[256];

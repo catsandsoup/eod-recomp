@@ -6,6 +6,7 @@
 // Called by: menu_eves, career_choice, career_results, car_viewer, ui_loading, home_challenges, bets, dialogs, town.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/canvas.h"
 
 extern "C" {
 void f_001111E8(void), f_0011F9A0(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0020EEC0(void), f_00274048(void);
@@ -995,17 +996,17 @@ static void decomp_002756D0(void) {
         f32(frame.sp + 0x8DC) = 1.0f;
         i32(frame.sp + 0x8E0) = 0x14;
         i32(frame.sp + 0x8E4) = (int32_t)0xFF00FF00u;
-        i32(frame.sp + 0x8E8) = (int32_t)u64(0x3DD620);
+        i32(frame.sp + 0x8E8) = (int32_t)colours::cyan();
         i32(frame.sp + 0x8EC) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x8F0) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x8F4) = (int32_t)0xFF000000u;
         i32(frame.sp + 0x8F8) = 0x17;
         i32(frame.sp + 0x8FC) = 8;
-        i32(frame.sp + 0x900) = (int32_t)u64(0x3DD610);
-        i32(frame.sp + 0x904) = (int32_t)u64(0x3DD620);
+        i32(frame.sp + 0x900) = (int32_t)colours::blue();
+        i32(frame.sp + 0x904) = (int32_t)colours::cyan();
         i32(frame.sp + 0x908) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x90C) = i32(frame.sp + 0x10);
-        i32(frame.sp + 0x910) = (int32_t)u64(0x3DD5F0);
+        i32(frame.sp + 0x910) = (int32_t)colours::dark_grey();
         i32(frame.sp + 0x914) = 0x17;
         i32(frame.sp + 0x918) = 8;
         call(f_003A5FD0, 0x27726C, frame.sp + 0x920, 0, 0x48);
@@ -1408,17 +1409,17 @@ static void decomp_002756D0(void) {
         f32(frame.sp + 0x8DC) = 1.0f;
         i32(frame.sp + 0x8E0) = 0x14;
         i32(frame.sp + 0x8E4) = (int32_t)0xFF00FF00u;
-        i32(frame.sp + 0x8E8) = (int32_t)u64(0x3DD620);
+        i32(frame.sp + 0x8E8) = (int32_t)colours::cyan();
         i32(frame.sp + 0x8EC) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x8F0) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x8F4) = (int32_t)0xFF000000u;
         i32(frame.sp + 0x8F8) = 0x17;
         i32(frame.sp + 0x8FC) = 8;
-        i32(frame.sp + 0x900) = (int32_t)u64(0x3DD610);
-        i32(frame.sp + 0x904) = (int32_t)u64(0x3DD620);
+        i32(frame.sp + 0x900) = (int32_t)colours::blue();
+        i32(frame.sp + 0x904) = (int32_t)colours::cyan();
         i32(frame.sp + 0x908) = i32(frame.sp + 0x10);
         i32(frame.sp + 0x90C) = i32(frame.sp + 0x10);
-        i32(frame.sp + 0x910) = (int32_t)u64(0x3DD5F0);
+        i32(frame.sp + 0x910) = (int32_t)colours::dark_grey();
         i32(frame.sp + 0x914) = 0x17;
         i32(frame.sp + 0x918) = 8;
         call(f_003A5FD0, 0x275C48, frame.sp + 0x920, 0, 0x48);

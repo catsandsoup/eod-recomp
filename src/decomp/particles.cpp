@@ -10218,7 +10218,7 @@ static void decomp_00302310(void) {
 }
 DECOMP_PORT(00302310, kDiffFloatRet)
 
-// BlurredDrawerDestroy
+// BlurredDrawerTakeSettings
 static void decomp_00302338(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
@@ -10722,7 +10722,7 @@ static void decomp_00302D50(void) {
 }
 DECOMP_PORT(00302D50, kDiffFloatRet)
 
-// ParticleSettingsDestroy
+// ParticleSettingsTake
 static void decomp_00302DB8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -10914,7 +10914,7 @@ static void decomp_00303158(void) {
 }
 DECOMP_PORT(00303158, 0)
 
-// ParticleQueueDraw
+// ParticleQueueAdd
 static void decomp_00303160(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);

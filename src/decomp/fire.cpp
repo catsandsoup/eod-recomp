@@ -60,21 +60,21 @@ static void decomp_0030AD28(void) {
     int32_t v5 = i32(0x3DC09C);
     if (v5 != 0) v9 = call(f_0030F120, 0x30AD50, v5, 3);
     i32(0x3DC09C) = 0;
-    int32_t v13 = i32(0x3DC098);
+    int32_t v13 = fire_managers::exhaust_torches();
     if (v13 != 0) v9 = call(f_0030EE18, 0x30AD6C, v13, 3);
-    i32(0x3DC098) = 0;
-    int32_t v18 = i32(0x3DC090);
+    fire_managers::exhaust_torches() = 0;
+    int32_t v18 = fire_managers::car_fires();
     if (v18 != 0) v9 = call(f_00310FD0, 0x30AD88, v18, 3);
-    i32(0x3DC090) = 0;
+    fire_managers::car_fires() = 0;
     int32_t v23 = i32(0x3DC08C);
     if (v23 != 0) v9 = call(f_0030C598, 0x30ADA4, v23, 3);
     i32(0x3DC08C) = 0;
-    int32_t v28 = i32(0x3DC088);
+    int32_t v28 = fire_managers::engines();
     if (v28 != 0) v9 = call(f_0030BB40, 0x30ADC0, v28, 3);
-    i32(0x3DC088) = 0;
-    int32_t v33 = fire_managers::cars();
+    fire_managers::engines() = 0;
+    int32_t v33 = fire_managers::glow();
     if (v33 != 0) v9 = call(f_0030C2F0, 0x30ADDC, v33, 3);
-    fire_managers::cars() = 0;
+    fire_managers::glow() = 0;
     int32_t v38 = fire_managers::ground();
     if (v38 != 0) v9 = call(f_0030B1A8, 0x30ADF8, v38, 3);
     fire_managers::ground() = 0;
@@ -92,12 +92,12 @@ DECOMP_PORT(0030AD28, kDiffNoResult)
 // FireDraw
 static void decomp_0030AE30(void) {
     Frame frame(0x10);
-    call(f_00310760, 0x30AE48, fire_managers::cars());
+    call(f_00310760, 0x30AE48, fire_managers::glow());
     call(f_0030B3C8, 0x30AE54, fire_managers::ground());
-    call(f_0030BBD8, 0x30AE60, i32(0x3DC088));
+    call(f_0030BBD8, 0x30AE60, fire_managers::engines());
     call(f_0030D2D8, 0x30AE6C, fire_managers::objects());
     call(f_003103A0, 0x30AE78, i32(0x3DC08C));
-    call(f_0030EE80, 0x30AE84, i32(0x3DC098));
+    call(f_0030EE80, 0x30AE84, fire_managers::exhaust_torches());
     call(f_00310FC8, 0x30AE90, i32(0x3DC09C));
     return tail(frame, f_002F00B8);
 }
@@ -109,12 +109,12 @@ static void decomp_0030AEA0(void) {
     int32_t v19;
     if (!(abs(call_f(f_002114B0, 0x30AECC)) <= 1.1920929e-07f)) {
         int32_t v26 = 0;
-        call(f_00310830, 0x30AF10, fire_managers::cars());
+        call(f_00310830, 0x30AF10, fire_managers::glow());
         call(f_0030B210, 0x30AF1C, fire_managers::ground());
-        call(f_00310B58, 0x30AF24, i32(0x3DC088));
+        call(f_00310B58, 0x30AF24, fire_managers::engines());
         call(f_0030D260, 0x30AF30, fire_managers::objects());
         call(f_00310408, 0x30AF3C, i32(0x3DC08C));
-        call(f_0030CB78, 0x30AF44, i32(0x3DC090));
+        call(f_0030CB78, 0x30AF44, fire_managers::car_fires());
         int32_t v54 = i32(0x3DC09C);
         int32_t v56 = i32(i32(v54));
         Num r59 = call_f(f_002114D0, 0x30AF58);
@@ -131,11 +131,11 @@ static void decomp_0030AEA0(void) {
                         int32_t v92 = frame.sp + i * 4;
                         int32_t v94 = 0;
                         if (i32(v92) != 0) v94 = i32(v87 + 0x58) == 0xB;
-                        call(f_0030BDC8, 0x30B048, i32(0x3DC088), i, v94);
-                        call(f_0030EFD8, 0x30B058, i32(0x3DC098), i, i32(v92));
+                        call(f_0030BDC8, 0x30B048, fire_managers::engines(), i, v94);
+                        call(f_0030EFD8, 0x30B058, fire_managers::exhaust_torches(), i, i32(v92));
                         int32_t v109 = i;
                         ++i;
-                        call(f_0030CC08, 0x30B074, i32(0x3DC090), v109, i32(v87 + 0x58) == 0xC);
+                        call(f_0030CC08, 0x30B074, fire_managers::car_fires(), v109, i32(v87 + 0x58) == 0xC);
                         if (i >= v68) break;
                     }
                 }
@@ -407,7 +407,7 @@ static void decomp_0030B630(void) {
         v27 = call(f_002EDAA8, 0x30B7A4, frame.sp + 0x10, frame.sp);
     } else {
         int32_t v22 = ((b - self) * (int32_t)0xBA2E8BA3u) >> 2;
-        call(f_00310A48, 0x30B684, fire_managers::cars(), v22);
+        call(f_00310A48, 0x30B684, fire_managers::glow(), v22);
         v27 = 0x2C;
         i32(v22 * 0x2C + self + 0x28) = 0;
     }
@@ -1160,7 +1160,7 @@ static void decomp_0030CE28(void) {
         v56 = call(f_0030B3D0, 0x30CF94, kKeep, v59, frame.sp + 0x20, frame.sp + 0x30, frame.sp + 0x40, frame.sp + 0x50);
         if (v56 != 0) {
             f32(v59 + 0x24) = 20.0f;
-            v79 = fire_managers::cars();
+            v79 = fire_managers::glow();
             v80 = i16(frame.sp + 0x50);
             v82 = ((v59 - v54) * (int32_t)0xBA2E8BA3u) >> 2;
             i32(v59 + 0x28) = 1;
@@ -1206,8 +1206,8 @@ static void decomp_0030D010(void) {
     int32_t v40 = v34 + v27 * 0x2C;
     int32_t v42 = call(f_0030B3D0, 0x30D110, kKeep, v40, frame.sp, frame.sp + 0x10, frame.sp + 0x20, frame.sp + 0x30);
     if (v42 != 0) {
-        call(f_00310A48, 0x30D124, fire_managers::cars(), v27);
-        v42 = call(f_0030C368, 0x30D140, fire_managers::cars(), v27, v40, v40 + 0xC, v40 + 0x18, i16(frame.sp + 0x30));
+        call(f_00310A48, 0x30D124, fire_managers::glow(), v27);
+        v42 = call(f_0030C368, 0x30D140, fire_managers::glow(), v27, v40, v40 + 0xC, v40 + 0x18, i16(frame.sp + 0x30));
     }
     return ret(v42);
 }
@@ -1608,7 +1608,7 @@ static void decomp_0030DB10(void) {
                 int32_t v60 = call(f_00310C70, 0x30DC40, v56);
                 if (v60 != 0 && call(f_0030B3D0, 0x30DC64, kKeep, v60, frame.sp + 0x10, frame.sp + 0x30, frame.sp + 0x40, frame.sp + 0x50) != 0) {
                     f32(v60 + 0x24) = 10.0f;
-                    int32_t v84 = fire_managers::cars();
+                    int32_t v84 = fire_managers::glow();
                     int32_t v85 = i16(frame.sp + 0x50);
                     i32(v60 + 0x28) = 1;
                     call(f_0030C368, 0x30DCAC, v84, ((v60 - v56) * (int32_t)0xBA2E8BA3u) >> 2, v60, v60 + 0xC, v60 + 0x18, v85);
@@ -2282,7 +2282,7 @@ DECOMP_PORT(0030F310, 0)
 static void decomp_0030F338(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
-    call(f_0030EE88, 0x30F354, i32(0x3DC098), self);
+    call(f_0030EE88, 0x30F354, fire_managers::exhaust_torches(), self);
     return ret(0x10);
 }
 DECOMP_PORT(0030F338, 0)
@@ -3417,8 +3417,8 @@ static void decomp_00310CB8(void) {
     int32_t v15 = b * 0x2C + self;
     int32_t v20 = call(f_0030B3D0, 0x310CEC, kKeep, v15, c, d, e, frame.sp);
     if (v20 != 0) {
-        call(f_00310A48, 0x310D00, fire_managers::cars(), b);
-        v20 = call(f_0030C368, 0x310D1C, fire_managers::cars(), b, v15, v15 + 0xC, v15 + 0x18, i16(frame.sp));
+        call(f_00310A48, 0x310D00, fire_managers::glow(), b);
+        v20 = call(f_0030C368, 0x310D1C, fire_managers::glow(), b, v15, v15 + 0xC, v15 + 0x18, i16(frame.sp));
     }
     return ret(v20);
 }
@@ -3429,7 +3429,7 @@ static void decomp_00310D38(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    Num r13 = call_f(f_00310A48, 0x310D5C, fire_managers::cars(), b);
+    Num r13 = call_f(f_00310A48, 0x310D5C, fire_managers::glow(), b);
     i32(self + b * 0x2C + 0x28) = 0;
     return ret_f(r13, 0x2C);
 }
@@ -3449,7 +3449,7 @@ static void decomp_00310D80(void) {
     int32_t v20 = call(f_00310C70, 0x310DBC, self);
     if (v20 != 0 && call(f_0030B3D0, 0x310DE0, kKeep, v20, b, c, d, frame.sp) != 0) {
         f32(v20 + 0x24) = x0;
-        int32_t v42 = fire_managers::cars();
+        int32_t v42 = fire_managers::glow();
         int32_t v44 = i16(frame.sp);
         int32_t v46 = ((v20 - self) * (int32_t)0xBA2E8BA3u) >> 2;
         i32(v20 + 0x28) = 1;
@@ -3492,13 +3492,13 @@ DECOMP_PORT(00310EA0, 0)
 // FireReset
 static void decomp_00310ED8(void) {
     Frame frame(0x10);
-    call(f_00310A10, 0x310EF0, fire_managers::cars());
+    call(f_00310A10, 0x310EF0, fire_managers::glow());
     call(f_00310E58, 0x310EFC, fire_managers::ground());
-    call(f_00310BF8, 0x310F08, i32(0x3DC088));
+    call(f_00310BF8, 0x310F08, fire_managers::engines());
     call(f_0030D1F0, 0x310F14, fire_managers::objects());
     call(f_00310480, 0x310F20);
-    call(f_00310240, 0x310F2C, i32(0x3DC090));
-    call(f_0030F368, 0x310F38, i32(0x3DC098));
+    call(f_00310240, 0x310F2C, fire_managers::car_fires());
+    call(f_0030F368, 0x310F38, fire_managers::exhaust_torches());
     int32_t v40 = i32(i32(0x3DC09C));
     int32_t v41 = i32(v40);
     return ret(call_at(i32(v41 + 0xC), 0x310F54, v40, v41));

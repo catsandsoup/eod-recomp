@@ -5,6 +5,7 @@
 // Called by: widgets_scroll, widgets, ui_motion, widgets_more, fonts, backdrops, car_viewer, drawing_flat, widgets_events.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012FBC0(void), f_0012FBE0(void), f_0012FCF0(void), f_0020B328(void);
@@ -921,28 +922,28 @@ DECOMP_PORT(00294398, kDiffNoResult)
 // ContextNodePush
 static void decomp_002944B0(void) {
     Frame frame(0x40);
-    if (i32(0x3D7420) == 0) {
+    if (ui_context::nodes_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x2944E8, 0x24, 0x413568 /* "cnode::pool" */);
-        i32(0x3D741C) = call(f_0012FCF0, 0x2944FC, v13, 0x413568 /* "cnode::pool" */, 0x20, 8);
+        ui_context::node_pool() = call(f_0012FCF0, 0x2944FC, v13, 0x413568 /* "cnode::pool" */, 0x20, 8);
     }
-    int32_t v24 = call(f_0012FBE0, 0x294510, i32(0x3D741C));
-    int32_t v28 = i32(0x3D7420);
-    if (v24 != 0) i32(0x3D7420) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3D741C), v24);
+    int32_t v24 = call(f_0012FBE0, 0x294510, ui_context::node_pool());
+    int32_t v28 = ui_context::nodes_in_use();
+    if (v24 != 0) ui_context::nodes_in_use() = v28 + 1;
+    return tail(frame, f_0012FBC0, ui_context::node_pool(), v24);
 }
 DECOMP_PORT(002944B0, 0)
 
 // UiContextPush
 static void decomp_00294540(void) {
     Frame frame(0x40);
-    if (i32(0x3D7428) == 0) {
+    if (ui_context::in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x294578, 0x24, 0x413580 /* "UIContext::pool" */);
-        i32(0x3D7424) = call(f_0012FCF0, 0x29458C, v13, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
+        ui_context::pool() = call(f_0012FCF0, 0x29458C, v13, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
     }
-    int32_t v24 = call(f_0012FBE0, 0x2945A0, i32(0x3D7424));
-    int32_t v28 = i32(0x3D7428);
-    if (v24 != 0) i32(0x3D7428) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3D7424), v24);
+    int32_t v24 = call(f_0012FBE0, 0x2945A0, ui_context::pool());
+    int32_t v28 = ui_context::in_use();
+    if (v24 != 0) ui_context::in_use() = v28 + 1;
+    return tail(frame, f_0012FBC0, ui_context::pool(), v24);
 }
 DECOMP_PORT(00294540, 0)
 
@@ -951,41 +952,41 @@ static void decomp_002945D0(void) {
     Frame frame(0x40);
     int32_t v19;
     int32_t v28;
-    if (i32(i32(0x3D7418) + 4) != 0) {
+    if (i32(ui_context::stack() + 4) != 0) {
         call(f_00331E48, 0x294600, 0x413600 /* "UIcontext: Some contexts not popped.  Freeing memory now." */);
         if (call(f_00294E30, 0x294608) == 0) {
-            v19 = i32(0x3D7418);
-            v28 = i32(0x3D741C);
+            v19 = ui_context::stack();
+            v28 = ui_context::node_pool();
         } else {
-            v19 = i32(0x3D7418);
+            v19 = ui_context::stack();
             for (;;) {
                 call(f_002946B0, 0x294620, i32(v19 + 4));
                 int32_t v24 = call(f_00294E30, 0x294628);
-                v19 = i32(0x3D7418);
+                v19 = ui_context::stack();
                 if (v24 == 0) {
-                    v28 = i32(0x3D741C);
+                    v28 = ui_context::node_pool();
                     break;
                 }
             }
         }
         call(f_0012FBC0, 0x29464C, v28, i32(v19 + 4));
-        int32_t v33 = i32(0x3D7420);
-        i32(0x3D7420) = v33 - 1;
+        int32_t v33 = ui_context::nodes_in_use();
+        ui_context::nodes_in_use() = v33 - 1;
         if (v33 == 1) {
-            int32_t v35 = i32(0x3D741C);
+            int32_t v35 = ui_context::node_pool();
             if (v35 == 0) {
-                i32(0x3D741C) = 0;
+                ui_context::node_pool() = 0;
             } else {
                 call_at(i32(i32(v35 + 0x20) + 8), 0x294678, v35, 3);
-                i32(0x3D741C) = 0;
+                ui_context::node_pool() = 0;
             }
         }
-        int32_t v43 = i32(0x3D7418);
+        int32_t v43 = ui_context::stack();
         i32(v43) = 0;
         i32(v43 + 4) = 0;
     }
-    int32_t v45 = call(f_0012DC30, 0x294690, i32(0x3D7418));
-    i32(0x3D7418) = 0;
+    int32_t v45 = call(f_0012DC30, 0x294690, ui_context::stack());
+    ui_context::stack() = 0;
     return ret(v45);
 }
 DECOMP_PORT(002945D0, kDiffNoResult)
@@ -1004,7 +1005,7 @@ static void decomp_002946B0(void) {
     int32_t v19;
     int32_t v26;
     int32_t v27;
-    v6 = i32(0x3D7418);
+    v6 = ui_context::stack();
     v7 = i32(v6);
     if (v7 != 0) {
         v10 = i32(v6 + 4);
@@ -1017,34 +1018,34 @@ static void decomp_002946B0(void) {
                     v14 = v11;
                     v16 = i32(v14 + 4);
                     v11 = v16;
-                    if (v16 == i32(i32(0x3D7418) + 4)) {
+                    if (v16 == i32(ui_context::stack() + 4)) {
                         v18 = v14;
                         break;
                     }
                 }
             }
-            v19 = i32(0x3D7418);
+            v19 = ui_context::stack();
             if (v18 == 0) goto L294734;
             i32(v18 + 4) = 0;
             i32(v19 + 4) = v18;
             goto L294748;
         }
     }
-    v19 = i32(0x3D7418);
+    v19 = ui_context::stack();
 L294734:
     i32(v19) = 0;
     i32(v19 + 4) = 0;
 L294748:
-    call(f_0012FBC0, 0x294750, i32(0x3D741C), self);
-    v26 = i32(0x3D7420) - 1;
-    i32(0x3D7420) = v26;
+    call(f_0012FBC0, 0x294750, ui_context::node_pool(), self);
+    v26 = ui_context::nodes_in_use() - 1;
+    ui_context::nodes_in_use() = v26;
     if (v26 == 0) {
-        v27 = i32(0x3D741C);
+        v27 = ui_context::node_pool();
         if (v27 == 0) {
-            i32(0x3D741C) = 0;
+            ui_context::node_pool() = 0;
         } else {
             v26 = call_at(i32(i32(v27 + 0x20) + 8), 0x29477C, v27, 3);
-            i32(0x3D741C) = 0;
+            ui_context::node_pool() = 0;
         }
     }
     return ret(v26);
@@ -1053,7 +1054,7 @@ DECOMP_PORT(002946B0, 0)
 
 // UiContextPop
 static void decomp_00294798(void) {
-    return tail(f_002946B0, i32(i32(0x3D7418) + 4));
+    return tail(f_002946B0, i32(ui_context::stack() + 4));
 }
 DECOMP_PORT(00294798, 0)
 
@@ -1070,16 +1071,16 @@ static void decomp_002947A8(void) {
     i32(frame.sp + 0x1C) = 0;
     f32(frame.sp + 0x20) = 1.0f;
     i32(frame.sp + 0x24) = 0;
-    int32_t v11 = i32(0x3D7428);
+    int32_t v11 = ui_context::in_use();
     i32(frame.sp + 0x2C) = 0;
     i32(frame.sp + 0x28) = 0;
     if (v11 == 0) {
         int32_t v17 = call(f_0012E870, 0x294820, 0x24, 0x413580 /* "UIContext::pool" */);
-        i32(0x3D7424) = call(f_0012FCF0, 0x294834, v17, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
+        ui_context::pool() = call(f_0012FCF0, 0x294834, v17, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
     }
-    int32_t v28 = call(f_0012FBE0, 0x294848, i32(0x3D7424));
-    int32_t v32 = i32(0x3D7428);
-    if (v28 != 0) i32(0x3D7428) = v32 + 1;
+    int32_t v28 = call(f_0012FBE0, 0x294848, ui_context::pool());
+    int32_t v32 = ui_context::in_use();
+    if (v28 != 0) ui_context::in_use() = v32 + 1;
     uint64_t v35 = u64(frame.sp + 8);
     uint64_t v36 = u64(frame.sp + 0x10);
     uint64_t v37 = u64(frame.sp + 0x18);
@@ -1162,16 +1163,16 @@ DECOMP_PORT(00294B98, 0)
 static void decomp_00294BC8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x294BE4, i32(0x3D7424), self);
-    int32_t v13 = i32(0x3D7428) - 1;
-    i32(0x3D7428) = v13;
+    call(f_0012FBC0, 0x294BE4, ui_context::pool(), self);
+    int32_t v13 = ui_context::in_use() - 1;
+    ui_context::in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3D7424);
+        int32_t v14 = ui_context::pool();
         if (v14 == 0) {
-            i32(0x3D7424) = 0;
+            ui_context::pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x294C14, v14, 3);
-            i32(0x3D7424) = 0;
+            ui_context::pool() = 0;
         }
     }
     return ret(v13);
@@ -1183,13 +1184,13 @@ static void decomp_00294C28(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
-    if (i32(0x3D7428) == 0) {
+    if (ui_context::in_use() == 0) {
         int32_t v19 = call(f_0012E870, 0x294C70, 0x24, 0x413580 /* "UIContext::pool" */);
-        i32(0x3D7424) = call(f_0012FCF0, 0x294C84, v19, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
+        ui_context::pool() = call(f_0012FCF0, 0x294C84, v19, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
     }
-    int32_t v30 = call(f_0012FBE0, 0x294C98, i32(0x3D7424));
-    int32_t v34 = i32(0x3D7428);
-    if (v30 != 0) i32(0x3D7428) = v34 + 1;
+    int32_t v30 = call(f_0012FBE0, 0x294C98, ui_context::pool());
+    int32_t v34 = ui_context::in_use();
+    if (v30 != 0) ui_context::in_use() = v34 + 1;
     uint64_t v37 = u64(self + 8);
     uint64_t v38 = u64(self + 0x10);
     uint64_t v39 = u64(self + 0x18);
@@ -1208,7 +1209,7 @@ DECOMP_PORT(00294C28, 0)
 
 // UiContextGet
 static void decomp_00294D40(void) {
-    int32_t v2 = i32(i32(0x3D7418) + 4);
+    int32_t v2 = i32(ui_context::stack() + 4);
     if (v2 == 0) return ret(0);
     return ret(i32(v2));
 }
@@ -1218,15 +1219,15 @@ DECOMP_PORT(00294D40, 0)
 static void decomp_00294D68(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
-    if (i32(0x3D7420) == 0) {
+    if (ui_context::nodes_in_use() == 0) {
         int32_t v16 = call(f_0012E870, 0x294DA8, 0x24, 0x413568 /* "cnode::pool" */);
-        i32(0x3D741C) = call(f_0012FCF0, 0x294DBC, v16, 0x413568 /* "cnode::pool" */, 0x20, 8);
+        ui_context::node_pool() = call(f_0012FCF0, 0x294DBC, v16, 0x413568 /* "cnode::pool" */, 0x20, 8);
     }
-    int32_t v27 = call(f_0012FBE0, 0x294DD0, i32(0x3D741C));
-    int32_t v31 = i32(0x3D7420);
-    if (v27 != 0) i32(0x3D7420) = v31 + 1;
+    int32_t v27 = call(f_0012FBE0, 0x294DD0, ui_context::node_pool());
+    int32_t v31 = ui_context::nodes_in_use();
+    if (v27 != 0) ui_context::nodes_in_use() = v31 + 1;
     i32(v27 + 4) = 0;
-    int32_t v34 = i32(0x3D7418);
+    int32_t v34 = ui_context::stack();
     i32(v27) = self;
     int32_t v35 = i32(v34 + 4);
     if (v35 != 0) {
@@ -1242,7 +1243,7 @@ DECOMP_PORT(00294D68, kDiffNoResult)
 
 // ContextListFirst
 static void decomp_00294E30(void) {
-    int32_t v1 = i32(0x3D7418);
+    int32_t v1 = ui_context::stack();
     int32_t v2 = i32(v1);
     if (v2 != 0) {
         int32_t v3 = i32(v1 + 4);
@@ -1266,9 +1267,9 @@ DECOMP_PORT(00294E30, 0)
 // UIContextBegin
 static void decomp_00294E88(void) {
     Frame frame(0x20);
-    if (i32(0x3D7418) != 0) call(f_00331DF0, 0x294EAC, 0x413590 /* "UIContextBegin called twice! UIContextBegin called twice! se" */);
+    if (ui_context::stack() != 0) call(f_00331DF0, 0x294EAC, 0x413590 /* "UIContextBegin called twice! UIContextBegin called twice! se" */);
     int32_t v14 = call(f_0012E870, 0x294EBC, 8, 0x4135E8 /* "UIContextTracker" */);
-    i32(0x3D7418) = v14;
+    ui_context::stack() = v14;
     i32(v14 + 4) = 0;
     i32(v14) = 0;
     return ret(v14);
@@ -1279,10 +1280,10 @@ DECOMP_PORT(00294E88, kDiffNoResult)
 static void decomp_00294ED8(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
-    int32_t v6 = i32(0x3D7424);
-    i32(0x3D7428) = 0;
+    int32_t v6 = ui_context::pool();
+    ui_context::in_use() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x294F08, v6, 3);
-    i32(0x3D7424) = 0;
+    ui_context::pool() = 0;
     return ret(v2);
 }
 DECOMP_PORT(00294ED8, 0)
@@ -1291,16 +1292,16 @@ DECOMP_PORT(00294ED8, 0)
 static void decomp_00294F20(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x294F3C, i32(0x3D7424), self);
-    int32_t v13 = i32(0x3D7428) - 1;
-    i32(0x3D7428) = v13;
+    call(f_0012FBC0, 0x294F3C, ui_context::pool(), self);
+    int32_t v13 = ui_context::in_use() - 1;
+    ui_context::in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3D7424);
+        int32_t v14 = ui_context::pool();
         if (v14 == 0) {
-            i32(0x3D7424) = 0;
+            ui_context::pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x294F6C, v14, 3);
-            i32(0x3D7424) = 0;
+            ui_context::pool() = 0;
         }
     }
     return ret(v13);
@@ -1310,13 +1311,13 @@ DECOMP_PORT(00294F20, kDiffNoResult)
 // UiContextNew
 static void decomp_00294F80(void) {
     Frame frame(0x40);
-    if (i32(0x3D7428) == 0) {
+    if (ui_context::in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x294FB8, 0x24, 0x413580 /* "UIContext::pool" */);
-        i32(0x3D7424) = call(f_0012FCF0, 0x294FCC, v13, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
+        ui_context::pool() = call(f_0012FCF0, 0x294FCC, v13, 0x413580 /* "UIContext::pool" */, 0x20, 0x38);
     }
-    int32_t v24 = call(f_0012FBE0, 0x294FE0, i32(0x3D7424));
-    int32_t v28 = i32(0x3D7428);
-    if (v24 != 0) i32(0x3D7428) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x294FE0, ui_context::pool());
+    int32_t v28 = ui_context::in_use();
+    if (v24 != 0) ui_context::in_use() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(00294F80, 0)
@@ -1325,10 +1326,10 @@ DECOMP_PORT(00294F80, 0)
 static void decomp_00295010(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3D0000;
-    int32_t v6 = i32(0x3D741C);
-    i32(0x3D7420) = 0;
+    int32_t v6 = ui_context::node_pool();
+    ui_context::nodes_in_use() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x295040, v6, 3);
-    i32(0x3D741C) = 0;
+    ui_context::node_pool() = 0;
     return ret(v2);
 }
 DECOMP_PORT(00295010, 0)
@@ -1337,16 +1338,16 @@ DECOMP_PORT(00295010, 0)
 static void decomp_00295058(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x295074, i32(0x3D741C), self);
-    int32_t v13 = i32(0x3D7420) - 1;
-    i32(0x3D7420) = v13;
+    call(f_0012FBC0, 0x295074, ui_context::node_pool(), self);
+    int32_t v13 = ui_context::nodes_in_use() - 1;
+    ui_context::nodes_in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3D741C);
+        int32_t v14 = ui_context::node_pool();
         if (v14 == 0) {
-            i32(0x3D741C) = 0;
+            ui_context::node_pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x2950A4, v14, 3);
-            i32(0x3D741C) = 0;
+            ui_context::node_pool() = 0;
         }
     }
     return ret(v13);
@@ -1356,13 +1357,13 @@ DECOMP_PORT(00295058, 0)
 // ContextNodeNew
 static void decomp_002950B8(void) {
     Frame frame(0x40);
-    if (i32(0x3D7420) == 0) {
+    if (ui_context::nodes_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x2950F0, 0x24, 0x413568 /* "cnode::pool" */);
-        i32(0x3D741C) = call(f_0012FCF0, 0x295104, v13, 0x413568 /* "cnode::pool" */, 0x20, 8);
+        ui_context::node_pool() = call(f_0012FCF0, 0x295104, v13, 0x413568 /* "cnode::pool" */, 0x20, 8);
     }
-    int32_t v24 = call(f_0012FBE0, 0x295118, i32(0x3D741C));
-    int32_t v28 = i32(0x3D7420);
-    if (v24 != 0) i32(0x3D7420) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x295118, ui_context::node_pool());
+    int32_t v28 = ui_context::nodes_in_use();
+    if (v24 != 0) ui_context::nodes_in_use() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(002950B8, 0)

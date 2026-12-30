@@ -533,7 +533,7 @@ static void decomp_00374E18(void) {
 }
 DECOMP_PORT(00374E18, 0)
 
-// PageInit25
+// PageDestroy24
 static void decomp_00374E20(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

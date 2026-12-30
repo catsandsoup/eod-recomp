@@ -293,7 +293,7 @@ static void decomp_002A4130(void) {
 }
 DECOMP_PORT(002A4130, 0)
 
-// ChoiceInit2
+// ChoiceDestroy2
 static void decomp_002A4138(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -850,7 +850,7 @@ static void decomp_002A4F30(void) {
 }
 DECOMP_PORT(002A4F30, 0)
 
-// PageInit5
+// PageDestroy4
 static void decomp_002A4F38(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

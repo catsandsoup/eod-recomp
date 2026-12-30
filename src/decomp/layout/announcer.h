@@ -32,6 +32,8 @@ inline I32 lap_count() { return i32(0x4A0CF0); }                   // of the rac
 inline I32 car_places() { return i32(0x3D22C4); }                  // [pointer] a byte per car: its place
 inline I32 event_car() { return i32(0x3D7224); }                   // the car an event is about, -1 = none
 inline I32 event_other_car() { return i32(0x3D7228); }             // -1 = none
+inline I32 has_eve_drivers() { return i32(0x3D22D8); }             // 1: the list of drivers in the Eve is filled in
+inline I32 eve_driver_count() { return i32(0x496930); }            // in the list at 0x496750, 0x10 bytes each: the driver first
 }  // namespace decomp_lang::announcer
 
 // Accidents he may tell about, one list (0x3D2428, 0x3C20 bytes). 0.75 s after it began the list is
@@ -46,6 +48,7 @@ namespace decomp_lang::accident {
 inline I32 kind(int32_t self) { return i32(self); }            // 0xA two cars hit each other, 0xB one car alone
 inline I32 car(int32_t self) { return i32(self + 4); }
 inline I32 other_car(int32_t self) { return i32(self + 0x34); }  // -1 for 0xB
+inline F32 force(int32_t self) { return f32(self + 0x68); }      // the hardest hit so far: blow / average of car +0xC0 of the two (its own for 0xB)
 }  // namespace decomp_lang::accident
 
 namespace decomp_lang::announcer_facts {
@@ -56,4 +59,5 @@ inline I32 accident_car() { return i32(0x3D606C); }
 inline I32 accident_other_car() { return i32(0x3D609C); }          // -1 = it was alone
 inline I32 told_car() { return i32(0x3D6114); }                    // for the events that name one car
 inline I32 told_number() { return i32(0x3D611C); }                 // laps to go, a place or a gap, by event
+inline F32 accident_force() { return f32(0x3D60D0); }            // the hardest hit in it: blow / average of car +0xC0 of the two
 }  // namespace decomp_lang::announcer_facts

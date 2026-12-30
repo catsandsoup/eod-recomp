@@ -260,9 +260,9 @@ static void decomp_002A9890(void) {
     int32_t v22 = call(f_00335278, 0x2A98CC);
     call(f_0013D448, 0x2A98D8, v22, 0);
     call(f_002AA408, 0x2A98E0, b);
-    i32(0x3D7544) = 1;
+    menu_state::controls_page_kind() = 1;
     call(f_002A9148, 0x2A98F4, 0x415A60 /* "opdrive2.lyt" */);
-    i32(0x3D7544) = 2;
+    menu_state::controls_page_kind() = 2;
     call(f_002AA490, 0x2A9900);
     call(f_002AA9C0, 0x2A9908);
     call(f_00335288, 0x2A9910, -1);
@@ -280,9 +280,9 @@ static void decomp_002A9928(void) {
     call(f_0013D448, 0x2A995C, self, 0);
     int32_t v24 = call(f_00183C28, 0x2A9964, 0);
     call(f_002AA408, 0x2A996C, v24);
-    i32(0x3D7544) = 0;
+    menu_state::controls_page_kind() = 0;
     call(f_002A9148, 0x2A997C, 0x415A70 /* "controller2.lyt" */);
-    i32(0x3D7544) = 2;
+    menu_state::controls_page_kind() = 2;
     call(f_002AA490, 0x2A9988);
     call(f_002AA9C0, 0x2A9990);
     call(f_00335288, 0x2A9998, -1);
@@ -604,14 +604,14 @@ DECOMP_PORT(002A99B0, kDiffNoResult)
 // ControlsEveryFrame
 static void decomp_002AA3B8(void) {
     Frame frame(0x10);
-    if (i32(0x3D7544) == 0) call(f_00271420, 0x2AA3D4, 0x1F);
+    if (menu_state::controls_page_kind() == 0) call(f_00271420, 0x2AA3D4, 0x1F);
     return tail(frame, f_00271490, 1);
 }
 DECOMP_PORT(002AA3B8, 0)
 
 // ControlsHideWarning
 static void decomp_002AA3E8(void) {
-    if (i32(0x3D7544) != 0) return ret(0x3D0000);
+    if (menu_state::controls_page_kind() != 0) return ret(0x3D0000);
     return tail(f_00271420, 0x1F);
 }
 DECOMP_PORT(002AA3E8, 0)
@@ -814,10 +814,10 @@ DECOMP_PORT(002AAB70, 0)
 // MenuDoUnitsInOptions
 static void decomp_002AAB90(void) {
     Frame frame(0x20);
-    i32(0x3D7544) = 1;
+    menu_state::controls_page_kind() = 1;
     int32_t v6 = call(f_0033C2C8, 0x2AABAC);
     call(f_002A99B0, 0x2AABBC, v6, 0x415AD0 /* "opcontrl.lyt" */);
-    i32(0x3D7544) = 2;
+    menu_state::controls_page_kind() = 2;
     return ret(2);
 }
 DECOMP_PORT(002AAB90, 0)
@@ -826,9 +826,9 @@ DECOMP_PORT(002AAB90, 0)
 static void decomp_002AABD8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    i32(0x3D7544) = 0;
+    menu_state::controls_page_kind() = 0;
     call(f_002A99B0, 0x2AABF8, self, 0x415AB0 /* "controller.lyt" */);
-    i32(0x3D7544) = 2;
+    menu_state::controls_page_kind() = 2;
     return ret(2);
 }
 DECOMP_PORT(002AABD8, kDiffNoResult)

@@ -689,7 +689,7 @@ static void decomp_0023DD38(void) {
 }
 DECOMP_PORT(0023DD38, 0)
 
-// MixerSoundInit
+// MixerSoundDestroy2
 static void decomp_0023DD40(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -705,7 +705,7 @@ static void decomp_0023DD68(void) {
 }
 DECOMP_PORT(0023DD68, 0)
 
-// MixerInit
+// MixerDestroy2
 static void decomp_0023DD70(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

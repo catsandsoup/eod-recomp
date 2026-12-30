@@ -5,6 +5,7 @@
 // Called by: records.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/career_pages.h"
 #include "layout/page.h"
 
 extern "C" {
@@ -20,16 +21,16 @@ using namespace decomp_lang;
 static void decomp_002BFBB8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t v6 = i32(self + 0x18);
+    int32_t v6 = name_chooser::mode(self);
     if (v6 != 0 && v6 != 1) {
         call(f_00331DF0, 0x2BFBE8, 0x419508 /* "NameChooser: unknown value for mode: %s" */, v6);
     } else {
-        i32(self + 0x38) = call(f_00298900, 0x2BFBFC, 0x4194F8 /* "arialbi.gtx" */);
+        name_chooser::font(self) = call(f_00298900, 0x2BFBFC, 0x4194F8 /* "arialbi.gtx" */);
     }
-    i32(self + 0x3C) = call(f_00349078, 0x2BFC0C, 0x419530 /* "namebox.img" */);
+    name_chooser::frame(self) = call(f_00349078, 0x2BFC0C, 0x419530 /* "namebox.img" */);
     int32_t v25 = call(f_00298900, 0x2BFC1C, 0x419540 /* "*overlays.res/overlay.gtx" */);
-    i32(self + 0x40) = v25;
-    if (i32(self + 0x3C) != 0) return ret(v25);
+    name_chooser::other_font(self) = v25;
+    if (name_chooser::frame(self) != 0) return ret(v25);
     return tail(frame, f_00331E48, 0x419560 /* "mname: Error getting selector box" */);
 }
 DECOMP_PORT(002BFBB8, 0)
@@ -95,7 +96,7 @@ static void decomp_002BFC98(void) {
     f32(frame.sp + 0x24) = 0.0f;
     f32(frame.sp + 0x20) = 0.0f;
     call(f_002979A8, 0x2BFD18, frame.sp + 0x20, frame.sp + 0x24, v29, v30);
-    v34 = i32(self + 0x18);
+    v34 = name_chooser::mode(self);
     if (v34 == 0) r28 = 50.0f;
     r37 = 30.0f;
     if (v34 == 0) r37 = 45.0f;
@@ -110,7 +111,7 @@ static void decomp_002BFC98(void) {
         v60 = quotient(i, 9);
         v61 = modulo(i, 9);
         v62 = 0;
-        if (v61 == i32(self + 0x2C)) v62 = v60 == i32(self + 0x28);
+        if (v61 == name_chooser::column(self)) v62 = v60 == name_chooser::row(self);
         r78 = f32(frame.sp + 0x20) + r28 * to_float(v61);
         r79 = f32(frame.sp + 0x24) - r37 * to_float(v60);
         if (j >= 0x1A) {
@@ -138,7 +139,7 @@ static void decomp_002BFC98(void) {
             call(f_003A7068, 0x2BFE04, frame.sp, 0x419588, j + i8(self + 0x24));
         }
         if (v62 != 0) {
-            v146 = i32(self + 0x3C);
+            v146 = name_chooser::frame(self);
             if (v146 != 0) {
                 v149 = j + i8(self + 0x24);
                 if (v149 != 0x77 && v149 != 0x57 && v149 != 0x6D) {
@@ -148,29 +149,29 @@ static void decomp_002BFC98(void) {
                             call(f_0034A0C8, 0x2C0024, v146, 0, Num(r78 - 12.0f), Num(r79 + 3.0f), Num(0.0f), Num(43.0f), Num(38.0f));
                             goto L2C0024;
                         }
-                        r171 = call_f(f_0029B2D0, 0x2BFFB0, i32(self + 0x38), 0x4195C0 /* "(Space)" */, Num(1.0f));
-                        call(f_0034A0C8, 0x2BFFE8, i32(self + 0x3C), 0, Num(r78 - 11.0f), Num(r79 + 3.0f), Num(0.0f), Num(r171 * 1.25f + 22.0f), Num(38.0f));
+                        r171 = call_f(f_0029B2D0, 0x2BFFB0, name_chooser::font(self), 0x4195C0 /* "(Space)" */, Num(1.0f));
+                        call(f_0034A0C8, 0x2BFFE8, name_chooser::frame(self), 0, Num(r78 - 11.0f), Num(r79 + 3.0f), Num(0.0f), Num(r171 * 1.25f + 22.0f), Num(38.0f));
                         goto L2C0024;
                     }
                 }
-                call(f_0034A0C8, 0x2BFF6C, i32(self + 0x3C), 0, Num(r78 - 12.0f), Num(r79 + 3.0f), Num(0.0f), Num(48.0f), Num(38.0f));
+                call(f_0034A0C8, 0x2BFF6C, name_chooser::frame(self), 0, Num(r78 - 12.0f), Num(r79 + 3.0f), Num(0.0f), Num(48.0f), Num(38.0f));
             }
         }
 L2C0024:
         ++j;
-        call(f_0029B0E8, 0x2C0074, frame.sp, i32(self + 0x38), v62 == 0 ? (int32_t)0xFF000000u : (int32_t)0xFF000000u, 9, Num(r78 + 2.0f), Num(r79 - 2.0f), Num(1.25f), Num(0.0f), Num(1.0f));
+        call(f_0029B0E8, 0x2C0074, frame.sp, name_chooser::font(self), v62 == 0 ? (int32_t)0xFF000000u : (int32_t)0xFF000000u, 9, Num(r78 + 2.0f), Num(r79 - 2.0f), Num(1.25f), Num(0.0f), Num(1.0f));
         ++i;
-        call(f_0029B0E8, 0x2C00A4, frame.sp, i32(self + 0x38), v62 == 0 ? -1 : (int32_t)i32(frame.sp + 0x28), 9, r78, r79, Num(1.25f), Num(0.0f), Num(1.0f));
+        call(f_0029B0E8, 0x2C00A4, frame.sp, name_chooser::font(self), v62 == 0 ? -1 : (int32_t)i32(frame.sp + 0x28), 9, r78, r79, Num(1.25f), Num(0.0f), Num(1.0f));
         if (j >= 0x2A) {
-            i32(self + 0x34) = v61;
+            name_chooser::last_column(self) = v61;
             k = 0;
-            v263 = i32(self + 0x18);
+            v263 = name_chooser::mode(self);
             for (;;) {
                 r265 = 3.25f;
-                v267 = i32(self + 0x2C);
+                v267 = name_chooser::column(self);
                 if (v263 == 0) r265 = 3.5f;
                 v269 = 0;
-                if (k == v267) v269 = v60 + 1 == i32(self + 0x28);
+                if (k == v267) v269 = v60 + 1 == name_chooser::row(self);
                 r280 = f32(frame.sp + 0x24) - r37 * to_float(v60 + 1);
                 r281 = f32(frame.sp + 0x20) + r28 * r265 * to_float(k);
                 if (k == 1) {
@@ -191,20 +192,20 @@ L2C01B8:
                 if (v269 == 0) {
                     r335 = r281 + 2.0f;
                 } else {
-                    if (i32(self + 0x3C) != 0) {
-                        r321 = call_f(f_0029B2D0, 0x2C01F4, i32(self + 0x38), frame.sp + 0x10, Num(1.0f));
-                        call(f_0034A0C8, 0x2C0220, i32(self + 0x3C), 0, Num(r281 - 11.0f), Num(r280 + 3.0f), Num(0.0f), Num(r321 + 22.0f), Num(47.0f));
+                    if (name_chooser::frame(self) != 0) {
+                        r321 = call_f(f_0029B2D0, 0x2C01F4, name_chooser::font(self), frame.sp + 0x10, Num(1.0f));
+                        call(f_0034A0C8, 0x2C0220, name_chooser::frame(self), 0, Num(r281 - 11.0f), Num(r280 + 3.0f), Num(0.0f), Num(r321 + 22.0f), Num(47.0f));
                     }
                     r335 = r281 + 2.0f;
                 }
                 ++k;
-                call(f_0029B0E8, 0x2C0254, frame.sp + 0x10, i32(self + 0x38), v269 == 0 ? (int32_t)0xFF000000u : (int32_t)0xFF000000u, 9, r335, Num(r280 - 2.0f), Num(1.0f), Num(0.0f), Num(1.0f));
-                call(f_0029B0E8, 0x2C0280, frame.sp + 0x10, i32(self + 0x38), v269 == 0 ? -1 : (int32_t)i32(frame.sp + 0x28), 9, r281, r280, Num(1.0f), Num(0.0f), Num(1.0f));
+                call(f_0029B0E8, 0x2C0254, frame.sp + 0x10, name_chooser::font(self), v269 == 0 ? (int32_t)0xFF000000u : (int32_t)0xFF000000u, 9, r335, Num(r280 - 2.0f), Num(1.0f), Num(0.0f), Num(1.0f));
+                call(f_0029B0E8, 0x2C0280, frame.sp + 0x10, name_chooser::font(self), v269 == 0 ? -1 : (int32_t)i32(frame.sp + 0x28), 9, r281, r280, Num(1.0f), Num(0.0f), Num(1.0f));
                 if (k >= 3) {
-                    i32(self + 0x30) = v60 + 1;
+                    name_chooser::last_row(self) = v60 + 1;
                     return ret(call(f_0034F710, 0x2C0294));
                 }
-                v263 = i32(self + 0x18);
+                v263 = name_chooser::mode(self);
             }
         }
     }
@@ -228,7 +229,7 @@ static void decomp_002C02F0(void) {
     int32_t length;
     Num r110;
     Num r124;
-    v14 = i32(self + 0x28) * 9 + i32(self + 0x2C);
+    v14 = name_chooser::row(self) * 9 + name_chooser::column(self);
     if (v14 >= 0x1A) {
         v17 = v14 + 0x16;
         if (v14 >= 0x24) {
@@ -261,8 +262,8 @@ static void decomp_002C02F0(void) {
                 if (v14 != 0x2E) {
                     if (v14 != v141) return ret(v141);
                     v141 = 1;
-                    i32(self + 0x48) = 0;
-                    i32(self + 0x44) = 1;
+                    name_chooser::is_untouched(self) = 0;
+                    name_chooser::is_done(self) = 1;
                     return ret(v141);
                 }
                 v157 = self;
@@ -272,34 +273,34 @@ static void decomp_002C02F0(void) {
                 v158 = i32(page::kind(self) + 0x64);
             }
             v141 = call_at(v158, 0x2C03E8, v157);
-            i32(self + 0x48) = 0;
+            name_chooser::is_untouched(self) = 0;
             return ret(v141);
         }
     } else {
-        v17 = u8(self + 0x24) + v14;
+        v17 = name_chooser::first_letter(self) + v14;
     }
     v21 = (int8_t)v17;
 L2C0408:
-    if (i32(self + 0x48) != 0) {
-        i8(i32(self + 0x1C)) = u8(0x4194E0);
-        i32(self + 0x48) = 0;
+    if (name_chooser::is_untouched(self) != 0) {
+        i8(name_chooser::text(self)) = u8(0x4194E0);
+        name_chooser::is_untouched(self) = 0;
     }
-    v40 = i32(self + 0x1C);
+    v40 = name_chooser::text(self);
     length = call(f_003A78A0, 0x2C0430, v40);
     if (i8(length + v40 - 1) == 0x5F) i8(call(f_003A78A0, 0x2C044C, v40) + v40 - 1) = 0;
-    if ((uint32_t)call(f_003A78A0, 0x2C045C, i32(self + 0x1C)) < (uint32_t)0x11) {
-        r65 = call_f(f_0029B2D0, 0x2C0480, i32(self + 0x38), i32(self + 0x1C), Num(1.0f));
-        if (r65 < call_f(f_0029B2D0, 0x2C0494, i32(self + 0x38), i32(self + 0x20), Num(1.0f))) {
-            r79 = call_f(f_0029B2D0, 0x2C04B0, i32(self + 0x40), i32(self + 0x1C), Num(1.0f));
-            if (r79 < call_f(f_0029B2D0, 0x2C04C4, i32(self + 0x40), i32(self + 0x20), Num(1.0f))) {
+    if ((uint32_t)call(f_003A78A0, 0x2C045C, name_chooser::text(self)) < (uint32_t)0x11) {
+        r65 = call_f(f_0029B2D0, 0x2C0480, name_chooser::font(self), name_chooser::text(self), Num(1.0f));
+        if (r65 < call_f(f_0029B2D0, 0x2C0494, name_chooser::font(self), name_chooser::widest(self), Num(1.0f))) {
+            r79 = call_f(f_0029B2D0, 0x2C04B0, name_chooser::other_font(self), name_chooser::text(self), Num(1.0f));
+            if (r79 < call_f(f_0029B2D0, 0x2C04C4, name_chooser::other_font(self), name_chooser::widest(self), Num(1.0f))) {
                 call(f_003A7068, 0x2C04E4, frame.sp, 0x419588, v21);
-                call(f_003A738C, 0x2C04F0, i32(self + 0x1C), frame.sp);
-                if ((uint32_t)call(f_003A78A0, 0x2C04F8, i32(self + 0x1C)) < (uint32_t)0x11) {
-                    r110 = call_f(f_0029B2D0, 0x2C0510, i32(self + 0x38), i32(self + 0x1C), Num(1.0f));
-                    if (r110 < call_f(f_0029B2D0, 0x2C0524, i32(self + 0x38), i32(self + 0x20), Num(1.0f))) {
-                        r124 = call_f(f_0029B2D0, 0x2C0540, i32(self + 0x40), i32(self + 0x1C), Num(1.0f));
-                        if (r124 < call_f(f_0029B2D0, 0x2C0554, i32(self + 0x40), i32(self + 0x20), Num(1.0f))) {
-                            v134 = i32(self + 0x1C);
+                call(f_003A738C, 0x2C04F0, name_chooser::text(self), frame.sp);
+                if ((uint32_t)call(f_003A78A0, 0x2C04F8, name_chooser::text(self)) < (uint32_t)0x11) {
+                    r110 = call_f(f_0029B2D0, 0x2C0510, name_chooser::font(self), name_chooser::text(self), Num(1.0f));
+                    if (r110 < call_f(f_0029B2D0, 0x2C0524, name_chooser::font(self), name_chooser::widest(self), Num(1.0f))) {
+                        r124 = call_f(f_0029B2D0, 0x2C0540, name_chooser::other_font(self), name_chooser::text(self), Num(1.0f));
+                        if (r124 < call_f(f_0029B2D0, 0x2C0554, name_chooser::other_font(self), name_chooser::widest(self), Num(1.0f))) {
+                            v134 = name_chooser::text(self);
                             i16(frame.sp) = u16(0x419678);
                             call(f_003A738C, 0x2C0578, v134, frame.sp);
                         }
@@ -347,83 +348,83 @@ static void decomp_002C05D0(void) {
     int32_t v63;
     v3 = b & 0xFFFF;
     if (v3 == 0x126) {
-        v75 = i32(self + 0x28);
+        v75 = name_chooser::row(self);
         v76 = v75 - 1;
         if (v75 <= 0) {
-            v77 = i32(self + 0x30);
+            v77 = name_chooser::last_row(self);
             if (v75 == 0) {
-                i32(self + 0x28) = v77;
+                name_chooser::row(self) = v77;
                 v75 = v77;
             }
         } else {
-            v77 = i32(self + 0x30);
+            v77 = name_chooser::last_row(self);
             v75 = v76;
-            i32(self + 0x28) = v76;
+            name_chooser::row(self) = v76;
         }
         if (v75 != v77 - 1) {
             if (v75 == v77) {
-                v86 = i32(self + 0x2C);
-                i32(self + 0x2C) = quotient(v86, 3);
-                if (quotient(v86, 3) >= 4) i32(self + 0x2C) = 3;
+                v86 = name_chooser::column(self);
+                name_chooser::column(self) = quotient(v86, 3);
+                if (quotient(v86, 3) >= 4) name_chooser::column(self) = 3;
             }
         } else {
-            v80 = i32(self + 0x34);
-            v82 = i32(self + 0x2C) * 3;
-            i32(self + 0x2C) = v82;
-            if (v80 < v82) i32(self + 0x2C) = v80;
+            v80 = name_chooser::last_column(self);
+            v82 = name_chooser::column(self) * 3;
+            name_chooser::column(self) = v82;
+            if (v80 < v82) name_chooser::column(self) = v80;
         }
     } else {
         if (v3 >= 0x127) {
             if (v3 == 0x127) {
-                v63 = i32(self + 0x2C);
+                v63 = name_chooser::column(self);
                 if (v63 >= 8) {
-                    i32(self + 0x2C) = 0;
+                    name_chooser::column(self) = 0;
                 } else {
-                    i32(self + 0x2C) = v63 + 1;
+                    name_chooser::column(self) = v63 + 1;
                 }
-                v67 = i32(self + 0x30);
-                v68 = i32(self + 0x28);
-                if (v68 == v67 - 1 && i32(self + 0x34) < i32(self + 0x2C)) {
-                    i32(self + 0x2C) = 0;
+                v67 = name_chooser::last_row(self);
+                v68 = name_chooser::row(self);
+                if (v68 == v67 - 1 && name_chooser::last_column(self) < name_chooser::column(self)) {
+                    name_chooser::column(self) = 0;
                     goto L2C0834;
                 }
-                if (v68 != v67 || i32(self + 0x2C) < 3) goto L2C0834;
-                i32(self + 0x2C) = 0;
+                if (v68 != v67 || name_chooser::column(self) < 3) goto L2C0834;
+                name_chooser::column(self) = 0;
                 goto L2C0834;
             }
             v15 = 0;
             if (v3 != 0x128) return ret(v15);
-            v43 = i32(self + 0x30);
-            v44 = i32(self + 0x28);
+            v43 = name_chooser::last_row(self);
+            v44 = name_chooser::row(self);
             if (v44 >= v43) {
                 v48 = v43 - 1;
                 if (v44 != v43) goto L2C06E8;
-                i32(self + 0x28) = 0;
+                name_chooser::row(self) = 0;
                 v44 = 0;
             } else {
                 v47 = v44 + 1;
                 v44 = v47;
-                i32(self + 0x28) = v47;
+                name_chooser::row(self) = v47;
             }
             v48 = v43 - 1;
 L2C06E8:
             if (v44 == v48) {
-                v50 = i32(self + 0x34);
-                if (v50 < i32(self + 0x2C)) {
-                    i32(self + 0x2C) = v50;
+                v50 = name_chooser::last_column(self);
+                if (v50 < name_chooser::column(self)) {
+                    name_chooser::column(self) = v50;
                     goto L2C0834;
                 }
             }
             if (v44 != v43) {
                 if (v44 != 0) goto L2C0834;
-                v60 = i32(self + 0x2C) * 3;
-                i32(self + 0x2C) = v60;
+                v60 = name_chooser::column(self) * 3;
+                name_chooser::column(self) = v60;
                 if (v60 < 9) goto L2C0834;
-                i32(self + 0x2C) = 8;
+                name_chooser::column(self) = 8;
                 goto L2C0834;
             }
-            v52 = i32(self + 0x2C);
-            i32(self + 0x2C) = quotient(v52, 3);
+            v52 = name_chooser::column(self);
+            name_chooser::column(self) = quotient(v52, 3);
             if (quotient(v52, 3) < 3) goto L2C0834;
         } else {
             if (v3 == 0xD) {
@@ -432,22 +433,22 @@ L2C06E8:
             }
             v15 = 0;
             if (v3 != 0x125) return ret(v15);
-            v17 = i32(self + 0x2C);
+            v17 = name_chooser::column(self);
             v19 = v17 - 1;
             if (v17 <= 0) v19 = 8;
-            i32(self + 0x2C) = v19;
-            v20 = i32(self + 0x30);
-            v21 = i32(self + 0x28);
+            name_chooser::column(self) = v19;
+            v20 = name_chooser::last_row(self);
+            v21 = name_chooser::row(self);
             if (v21 == v20 - 1) {
-                v25 = i32(self + 0x34);
-                if (v25 < i32(self + 0x2C)) {
-                    i32(self + 0x2C) = v25;
+                v25 = name_chooser::last_column(self);
+                if (v25 < name_chooser::column(self)) {
+                    name_chooser::column(self) = v25;
                     goto L2C0834;
                 }
             }
-            if (v21 != v20 || i32(self + 0x2C) < 3) goto L2C0834;
+            if (v21 != v20 || name_chooser::column(self) < 3) goto L2C0834;
         }
-        i32(self + 0x2C) = 2;
+        name_chooser::column(self) = 2;
     }
 L2C0834:
     call(f_002BFC68, 0x2C083C, self);
@@ -475,9 +476,9 @@ DECOMP_PORT(002C0850, 0)
 static void decomp_002C08A8(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    int32_t length = call(f_003A78A0, 0x2C08C0, i32(self + 0x1C));
+    int32_t length = call(f_003A78A0, 0x2C08C0, name_chooser::text(self));
     int32_t v10 = length;
-    if (v10 > 0) v10 = i8(v10 + i32(self + 0x1C) - 1) != 0x5F ? length : v10 - 1;
+    if (v10 > 0) v10 = i8(v10 + name_chooser::text(self) - 1) != 0x5F ? length : v10 - 1;
     return ret(v10);
 }
 DECOMP_PORT(002C08A8, 0)
@@ -485,7 +486,7 @@ DECOMP_PORT(002C08A8, 0)
 // NameChooserIsDone
 static void decomp_002C08F8(void) {
     const int32_t self = arg(0);
-    return ret(i32(self + 0x44));
+    return ret(name_chooser::is_done(self));
 }
 DECOMP_PORT(002C08F8, 0)
 
@@ -505,14 +506,14 @@ DECOMP_PORT(002C0900, 0)
 static void decomp_002C0920(void) {
     Frame frame(0x40);
     const int32_t self = arg(0);
-    int32_t v7 = i32(self + 0x1C);
+    int32_t v7 = name_chooser::text(self);
     int32_t length = call(f_003A78A0, 0x2C0940, v7);
     if (i8(length + v7 - 1) == 0x5F) i8(call(f_003A78A0, 0x2C095C, v7) + v7 - 1) = 0;
-    if (call(f_003A78A0, 0x2C096C, i32(self + 0x1C)) != 0) {
-        int32_t length2 = call(f_003A78A0, 0x2C097C, i32(self + 0x1C));
-        i8(length2 + i32(self + 0x1C) - 1) = 0;
+    if (call(f_003A78A0, 0x2C096C, name_chooser::text(self)) != 0) {
+        int32_t length2 = call(f_003A78A0, 0x2C097C, name_chooser::text(self));
+        i8(length2 + name_chooser::text(self) - 1) = 0;
     }
-    int32_t v32 = i32(self + 0x1C);
+    int32_t v32 = name_chooser::text(self);
     i16(frame.sp) = u16(0x419678);
     return ret(call(f_003A738C, 0x2C09A0, v32, frame.sp));
 }
@@ -535,13 +536,13 @@ DECOMP_PORT(002C09B8, kDiffNoResult)
 static void decomp_002C0A08(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_002C09B8, 0x2C0A20, kKeep, i32(self + 0x1C));
-    call(f_00298B00, 0x2C0A28, i32(self + 0x40));
-    i32(self + 0x40) = 0;
-    call(f_00349288, 0x2C0A34, i32(self + 0x3C));
-    i32(self + 0x3C) = 0;
-    int32_t v19 = call(f_00298B00, 0x2C0A40, i32(self + 0x38));
-    i32(self + 0x38) = 0;
+    call(f_002C09B8, 0x2C0A20, kKeep, name_chooser::text(self));
+    call(f_00298B00, 0x2C0A28, name_chooser::other_font(self));
+    name_chooser::other_font(self) = 0;
+    call(f_00349288, 0x2C0A34, name_chooser::frame(self));
+    name_chooser::frame(self) = 0;
+    int32_t v19 = call(f_00298B00, 0x2C0A40, name_chooser::font(self));
+    name_chooser::font(self) = 0;
     return ret(v19);
 }
 DECOMP_PORT(002C0A08, 0)
@@ -552,22 +553,22 @@ static void decomp_002C0A58(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
-    i32(self + 0x18) = b;
+    name_chooser::mode(self) = b;
     page::kind(self) = 0x419680;
-    i32(self + 0x1C) = c;
+    name_chooser::text(self) = c;
     page::holder(self) = 0;
     if (d != 0) {
-        i32(self + 0x20) = d;
+        name_chooser::widest(self) = d;
     } else {
-        i32(self + 0x20) = 0x4194E8 /* "D Earnhardt " */;
+        name_chooser::widest(self) = 0x4194E8 /* "D Earnhardt " */;
     }
     i8(self + 0x24) = 0x41;
-    i32(self + 0x28) = 5;
-    i32(self + 0x2C) = 2;
-    i32(self + 0x30) = -1;
-    i32(self + 0x48) = 1;
-    i32(self + 0x34) = -1;
-    i32(self + 0x44) = 0;
+    name_chooser::row(self) = 5;
+    name_chooser::column(self) = 2;
+    name_chooser::last_row(self) = -1;
+    name_chooser::is_untouched(self) = 1;
+    name_chooser::last_column(self) = -1;
+    name_chooser::is_done(self) = 0;
     return ret(self);
 }
 DECOMP_PORT(002C0A58, 0)
@@ -576,7 +577,7 @@ DECOMP_PORT(002C0A58, 0)
 static void decomp_002C0AC8(void) {
     const int32_t self = arg(0);
     // reads register 2 on entry: v1
-    i32(self + 0x44) = 0;
+    name_chooser::is_done(self) = 0;
     return;
 }
 DECOMP_PORT(002C0AC8, 0)
@@ -684,7 +685,7 @@ static void decomp_002C0B40(void) {
 }
 DECOMP_PORT(002C0B40, 0)
 
-// PageInit15
+// PageDestroy14
 static void decomp_002C0B48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);

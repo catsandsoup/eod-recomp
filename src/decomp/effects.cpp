@@ -223,7 +223,7 @@ static void decomp_002E7450(void) {
             if (v32 == -1) break;
         }
     }
-    i32(0x3D943C) = v23 + 0x10;
+    efx_lists::models() = v23 + 0x10;
     int32_t v42 = 0x3D1C90;
     int32_t i = 0;
     int32_t v44 = 0;
@@ -237,7 +237,7 @@ static void decomp_002E7450(void) {
         v42 += 4;
         int32_t v66 = call(f_0021C658, 0x2E752C, v63);
         int32_t v72 = i32(v60 + 0x128);
-        int32_t v73 = v44 + i32(0x3D943C);
+        int32_t v73 = v44 + efx_lists::models();
         v44 += 0x28;
         call(f_003A7068, 0x2E7550, frame.sp, 0x41F988 /* "%s.car/efx.val" */, v60 + 0xF8);
         if (call(f_001326F8, 0x2E7558, frame.sp) != 0) i32(v73) = call(f_00134DD0, 0x2E7568, frame.sp);
@@ -265,19 +265,19 @@ static void decomp_002E75C0(void) {
             }
         }
     }
-    i32(0x3D9420) = v17;
+    efx_lists::cars() = v17;
     efx_car::racer_count() = call(f_00213260, 0x2E7680);
     int32_t v44 = i32(setup_fix(self + 0x98C));
     efx_car::is_in_fast_memory() = 0;
     efx_car::count() = v44;
-    int32_t v48 = call(f_003A5FD0, 0x2E76AC, i32(0x3D9420), 0, v44 * 0x120);
+    int32_t v48 = call(f_003A5FD0, 0x2E76AC, efx_lists::cars(), 0, v44 * 0x120);
     int32_t v52 = efx_car::racer_count();
     if (v52 < efx_car::count()) {
         for (;;) {
             int32_t v60 = v52 * 0x120;
             int32_t v64 = u16(0x406408);
             ++v52;
-            v48 = i32(0x3D9420) + v60;
+            v48 = efx_lists::cars() + v60;
             int32_t v66 = v52 < efx_car::count();
             f32(v48 + 0x20) = 1.0f;
             f32(v48) = 1.0f;
@@ -360,7 +360,7 @@ static void decomp_002E7748(void) {
     int32_t v123;
     int32_t v126;
     int32_t v127;
-    v21 = i32(0x3D9420);
+    v21 = efx_lists::cars();
     if ((uint32_t)(efx_car::count() * 0x120) >= (uint32_t)0x4001) {
         efx_car::is_in_fast_memory() = 0;
     } else {
@@ -513,7 +513,7 @@ static void decomp_002E7748(void) {
 L2E7B38:
     v151 = efx_car::is_in_fast_memory();
     if (v151 == 0) return ret(v151);
-    return tail(frame, f_0033C7C8, i32(0x3D9420), 0x70000000, efx_car::count() * 0x120);
+    return tail(frame, f_0033C7C8, efx_lists::cars(), 0x70000000, efx_car::count() * 0x120);
 }
 DECOMP_PORT(002E7748, kDiffNoResult)
 
@@ -571,9 +571,9 @@ DECOMP_PORT(002E7CE0, kDiffNoResult)
 static void decomp_002E7D28(void) {
     Frame frame(0x30);
     int32_t v8 = result();
-    int32_t v5 = i32(0x3D9420);
+    int32_t v5 = efx_lists::cars();
     if (v5 != 0) v8 = call(f_0012DC38, 0x2E7D50, v5);
-    i32(0x3D9420) = 0;
+    efx_lists::cars() = 0;
     efx_car::is_in_fast_memory() = 0;
     efx_car::count() = 0;
     efx_car::racer_count() = 0;
@@ -584,7 +584,7 @@ DECOMP_PORT(002E7D28, kDiffNoResult)
 // EfxModelOfCar
 static void decomp_002E7D78(void) {
     const int32_t self = arg(0);
-    return ret(i32(0x3D943C) + self * 0x28);
+    return ret(efx_lists::models() + self * 0x28);
 }
 DECOMP_PORT(002E7D78, 0)
 
@@ -592,25 +592,25 @@ DECOMP_PORT(002E7D78, 0)
 static void decomp_002E7D90(void) {
     Frame frame(0x30);
     int32_t v23 = result();
-    int32_t v5 = i32(0x3D943C);
+    int32_t v5 = efx_lists::models();
     if (v5 != 0) {
         int32_t v12 = i32(v5 - 0x10) * 0x28 + v5;
-        int32_t v13 = i32(0x3D943C);
+        int32_t v13 = efx_lists::models();
         if (v5 != v12) {
             int32_t v14 = v12 - 0x28;
             for (;;) {
                 call(f_002E73F0, 0x2E7DD4, v14, 0);
-                int32_t v21 = i32(0x3D943C) != v14;
+                int32_t v21 = efx_lists::models() != v14;
                 v14 -= 0x28;
                 if (v21 == 0) {
-                    v13 = i32(0x3D943C);
+                    v13 = efx_lists::models();
                     break;
                 }
             }
         }
         v23 = call(f_0012DC38, 0x2E7DEC, v13 - 0x10);
     }
-    i32(0x3D943C) = 0;
+    efx_lists::models() = 0;
     return ret(v23);
 }
 DECOMP_PORT(002E7D90, kDiffNoResult)
@@ -956,7 +956,7 @@ DECOMP_PORT(002E8748, 0)
 // EfxCarInfo
 static void decomp_002E8768(void) {
     const int32_t self = arg(0);
-    if (efx_car::is_in_fast_memory() == 0) return ret(i32(0x3D9420) + self * 0x120);
+    if (efx_car::is_in_fast_memory() == 0) return ret(efx_lists::cars() + self * 0x120);
     return ret(self * 0x120 + 0x70000000);
 }
 DECOMP_PORT(002E8768, 0)

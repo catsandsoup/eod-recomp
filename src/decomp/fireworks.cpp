@@ -39,14 +39,14 @@ using namespace decomp_lang;
 // FireworkNodeNew
 static void decomp_003148D0(void) {
     Frame frame(0x40);
-    if (i32(0x3DC124) == 0) {
+    if (firework_files::nodes_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x314908, 0x24, 0x422428 /* "list_node_t::pool" */);
-        i32(0x3DC120) = call(f_0012FCF0, 0x31491C, v13, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
+        firework_files::node_pool() = call(f_0012FCF0, 0x31491C, v13, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
     }
-    int32_t v24 = call(f_0012FBE0, 0x314930, i32(0x3DC120));
-    int32_t v28 = i32(0x3DC124);
-    if (v24 != 0) i32(0x3DC124) = v28 + 1;
-    return tail(frame, f_0012FBC0, i32(0x3DC120), v24);
+    int32_t v24 = call(f_0012FBE0, 0x314930, firework_files::node_pool());
+    int32_t v28 = firework_files::nodes_in_use();
+    if (v24 != 0) firework_files::nodes_in_use() = v28 + 1;
+    return tail(frame, f_0012FBC0, firework_files::node_pool(), v24);
 }
 DECOMP_PORT(003148D0, 0)
 
@@ -370,11 +370,11 @@ static void decomp_00315330(void) {
     int32_t v22 = i32(b + 0x2C);
     u64(self + 0x24) = u64(b + 0x24);
     i32(self + 0x2C) = v22;
-    f32(self + 0x1C) = f32(self + 0x1C) * 9.81f;
-    f32(self + 0x28) = f32(self + 0x28) / f32(self + 0xC);
-    i32(self + 0x30) = call(f_00355290, 0x3153F4, c, 0);
-    int32_t v44 = call(f_0012E7D0, 0x315414, i32(self + 4) * 0x24, 0x422460 /* "fw part tab" */);
-    int32_t v48 = i32(self + 4);
+    firework_trails::gravity(self) = firework_trails::gravity(self) * 9.81f;
+    firework_trails::alpha_ramp(self) = firework_trails::alpha_ramp(self) / firework_trails::life(self);
+    firework_trails::texture(self) = call(f_00355290, 0x3153F4, c, 0);
+    int32_t v44 = call(f_0012E7D0, 0x315414, firework_trails::max_count(self) * 0x24, 0x422460 /* "fw part tab" */);
+    int32_t v48 = firework_trails::max_count(self);
     int32_t v49 = v48 - 1;
     if (v48 != 0) {
         for (;;) {
@@ -382,9 +382,9 @@ static void decomp_00315330(void) {
             if (v49 == -1) break;
         }
     }
-    i32(self + 0x34) = v44;
+    firework_trails::sparks(self) = v44;
     i32(self) = 0x423098;
-    i32(self + 0x38) = 0;
+    firework_trails::spark_count(self) = 0;
     uint64_t v59 = u64(b + 0x38);
     uint64_t v60 = u64(b + 0x40);
     uint64_t v61 = u64(b + 0x48);
@@ -392,45 +392,45 @@ static void decomp_00315330(void) {
     u64(self + 0x44) = v59;
     u64(self + 0x4C) = v60;
     u64(self + 0x54) = v61;
-    f32(self + 0x48) = f32(self + 0x48) * 9.81f;
-    f32(self + 0x54) = f32(self + 0x54) / f32(self + 0x40);
+    firework_trails::line_gravity(self) = firework_trails::line_gravity(self) * 9.81f;
+    f32(self + 0x54) = f32(self + 0x54) / firework_trails::line_life(self);
     int32_t v70 = call(f_00355290, 0x3154E4, d, 0);
-    int32_t v73 = i32(self + 0x3C);
-    int32_t v75 = i32(self + 4);
-    i32(self + 0x5C) = v70;
+    int32_t v73 = firework_trails::line_max_count(self);
+    int32_t v75 = firework_trails::max_count(self);
+    firework_trails::line_texture(self) = v70;
     int32_t v80 = call(f_0012E7D0, 0x315504, v73 * 0x14, 0x422568 /* "fw trail tab" */);
     int32_t v84 = v73 - 1;
     if (v73 == 0) {
         v85 = v75 * 4;
         v86 = v75 - 1;
-        i32(self + 0x60) = v80;
+        firework_trails::points(self) = v80;
     } else {
         v85 = v75 * 4;
         v86 = v75 - 1;
         for (;;) {
             --v84;
             if (v84 == -1) {
-                i32(self + 0x60) = v80;
+                firework_trails::points(self) = v80;
                 break;
             }
         }
     }
-    i32(self + 0x68) = call(f_0012E7D0, 0x315550, v85, 0x422568 /* "fw trail tab" */);
+    firework_trails::lines(self) = call(f_0012E7D0, 0x315550, v85, 0x422568 /* "fw trail tab" */);
     int32_t v97 = call(f_0012E7D0, 0x315568, v75 * 0x24, 0x422578 /* "fw dying tab" */);
     int32_t v101 = v86;
-    int32_t v103 = i32(self + 0x60);
+    int32_t v103 = firework_trails::points(self);
     if (v101 == -1) {
-        i32(self + 0x6C) = v97;
+        firework_trails::ended_lines(self) = v97;
     } else {
         for (;;) {
             --v101;
             if (v101 == -1) {
-                i32(self + 0x6C) = v97;
+                firework_trails::ended_lines(self) = v97;
                 break;
             }
         }
     }
-    i32(self + 0x70) = 0;
+    firework_trails::ended_line_count(self) = 0;
     if (v73 > 0) {
         int32_t i = 1;
         int32_t v107 = 0;
@@ -443,13 +443,13 @@ static void decomp_00315330(void) {
             --v108;
             i32(v109 + 0x10) = v110 == 0 ? 0 : v109 + 0x14;
             if (v108 == 0) {
-                v103 = i32(self + 0x60);
+                v103 = firework_trails::points(self);
                 break;
             }
-            v103 = i32(self + 0x60);
+            v103 = firework_trails::points(self);
         }
     }
-    i32(self + 0x64) = v103;
+    firework_trails::free_point(self) = v103;
     return ret(self);
 }
 DECOMP_PORT(00315330, 0)
@@ -462,21 +462,21 @@ static void decomp_00315620(void) {
     int32_t v18;
     i32(self) = 0x423098;
     call(f_00316508, 0x315648);
-    int32_t v14 = i32(self + 0x6C);
+    int32_t v14 = firework_trails::ended_lines(self);
     if (v14 == 0) {
-        v18 = i32(self + 0x68);
+        v18 = firework_trails::lines(self);
     } else {
         call(f_0012DC38, 0x31565C, v14);
-        v18 = i32(self + 0x68);
+        v18 = firework_trails::lines(self);
     }
-    i32(self + 0x6C) = 0;
+    firework_trails::ended_lines(self) = 0;
     if (v18 != 0) call(f_0012DC38, 0x315670, v18);
-    int32_t v22 = i32(self + 0x60);
-    i32(self + 0x68) = 0;
+    int32_t v22 = firework_trails::points(self);
+    firework_trails::lines(self) = 0;
     if (v22 != 0) call(f_0012DC38, 0x315684, v22);
-    i32(self + 0x60) = 0;
-    call(f_00351320, 0x315690, i32(self + 0x5C));
-    i32(self + 0x5C) = -1;
+    firework_trails::points(self) = 0;
+    call(f_00351320, 0x315690, firework_trails::line_texture(self));
+    firework_trails::line_texture(self) = -1;
     return tail(frame, f_00314AF8, self, b);
 }
 DECOMP_PORT(00315620, 0)
@@ -489,18 +489,18 @@ static void decomp_003156B8(void) {
     Num r14 = call_f(f_002114D0, 0x3156E4);
     Num r18 = call_f(f_002114B0, 0x3156EC);
     if (!(abs(r18) <= 1.1920929e-07f)) {
-        int32_t v28 = i32(self + 0x38);
+        int32_t v28 = firework_trails::spark_count(self);
         int32_t i = 0;
         if (v28 > 0) {
-            int32_t v30 = i32(self + 0x34);
+            int32_t v30 = firework_trails::sparks(self);
             int32_t j = 0;
             int32_t v32 = v30;
             if (v28 > 0) {
                 for (;;) {
                     Num r35 = r14 - f32(v30 + 0x18);
-                    if (!(r35 < 0.0f) && !(f32(self + 0xC) <= r35)) {
-                        Num r41 = f32(self + 0x1C);
-                        Num r43 = f32(self + 0x20);
+                    if (!(r35 < 0.0f) && !(firework_trails::life(self) <= r35)) {
+                        Num r41 = firework_trails::gravity(self);
+                        Num r43 = firework_trails::drag(self);
                         int32_t v45 = i32(v30 + 0x14);
                         u64(frame.sp) = u64(v30 + 0xC);
                         i32(frame.sp + 8) = v45;
@@ -525,7 +525,7 @@ static void decomp_003156B8(void) {
                         f32(v32 + 0x18) = f32(v30 + 0x18);
                         i32(v32 + 0x1C) = v72;
                         i32(v32 + 0x20) = v73;
-                        int32_t v74 = i32(self + 0x68);
+                        int32_t v74 = firework_trails::lines(self);
                         int32_t v75 = j * 4;
                         v32 += 0x24;
                         ++j;
@@ -540,17 +540,17 @@ static void decomp_003156B8(void) {
                             if (i32(v80 + 8) == 0) v85 = i32(v80 + 4);
                             call_at(i32(v84 + 0x18), 0x3158A8, v82, v30, v81, v85, i32(v80 + 0xC));
                         }
-                        call(f_0031AFD0, 0x3158C8, self, i32(i * 4 + i32(self + 0x68)), v30, r14);
+                        call(f_0031AFD0, 0x3158C8, self, i32(i * 4 + firework_trails::lines(self)), v30, r14);
                     }
                     ++i;
                     v30 += 0x24;
-                    if (i >= i32(self + 0x38)) break;
+                    if (i >= firework_trails::spark_count(self)) break;
                 }
             }
-            i32(self + 0x38) = j;
+            firework_trails::spark_count(self) = j;
             if (j > 0) call(f_0031ADF8, 0x3158F4, self, r14);
         }
-        v25 = i32(self + 0x70);
+        v25 = firework_trails::ended_line_count(self);
         if (v25 > 0) v25 = call(f_003159E0, 0x31590C, self, r14, r18);
     } else {
         v25 = 1;
@@ -564,14 +564,14 @@ static void decomp_00315938(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     int32_t v9;
-    if (i32(self + 0x38) <= 0 && i32(self + 0x70) <= 0) {
+    if (firework_trails::spark_count(self) <= 0 && firework_trails::ended_line_count(self) <= 0) {
         v9 = self;
     } else {
         Num r12 = call_f(f_002114D0, 0x31596C);
-        call(f_0034F8D0, 0x315978, i32(self + 0x5C));
-        if (call(f_0035DF10, 0x315984, i32(self + 0x3C) * 4) != 0) {
-            if (i32(self + 0x38) > 0) call(f_0031AC68, 0x3159A0, self, r12);
-            if (i32(self + 0x70) > 0) call(f_0031ABE0, 0x3159B4, self, r12);
+        call(f_0034F8D0, 0x315978, firework_trails::line_texture(self));
+        if (call(f_0035DF10, 0x315984, firework_trails::line_max_count(self) * 4) != 0) {
+            if (firework_trails::spark_count(self) > 0) call(f_0031AC68, 0x3159A0, self, r12);
+            if (firework_trails::ended_line_count(self) > 0) call(f_0031ABE0, 0x3159B4, self, r12);
             call(f_00361BC8, 0x3159BC);
         }
         call(f_0034F888, 0x3159C4);
@@ -614,12 +614,12 @@ static void decomp_003159E0(void) {
     int32_t v61;
     int32_t v63;
     v6 = 0;
-    r9 = f32(self + 0x48);
+    r9 = firework_trails::line_gravity(self);
     v11 = 0;
-    v12 = i32(self + 0x6C);
-    v15 = i32(self + 0x70);
+    v12 = firework_trails::ended_lines(self);
+    v15 = firework_trails::ended_line_count(self);
     v16 = v12;
-    r18 = max(0.0f, min(1.0f - f32(self + 0x4C) * x1, 1.0f));
+    r18 = max(0.0f, min(1.0f - firework_trails::line_drag(self) * x1, 1.0f));
     if (v15 > 0) {
         r20 = f32(v12 + 0x1C);
         for (;;) {
@@ -627,7 +627,7 @@ static void decomp_003159E0(void) {
             if (!(0.0f <= r22)) {
                 v61 = i32(v12);
             } else {
-                r24 = f32(self + 0x40);
+                r24 = firework_trails::line_life(self);
                 if (r22 < r24) {
                     v27 = i32(v12 + 0x18);
                     u64(frame.sp) = u64(v12 + 0x10);
@@ -660,8 +660,8 @@ static void decomp_003159E0(void) {
                                 v38 = v37;
                             } else {
                                 v33 = v37;
-                                i32(v38 + 0x10) = i32(self + 0x64);
-                                i32(self + 0x64) = v38;
+                                i32(v38 + 0x10) = firework_trails::free_point(self);
+                                firework_trails::free_point(self) = v38;
                                 v38 = v37;
                             }
                             v54 = i32(v38 + 0x10);
@@ -682,7 +682,7 @@ static void decomp_003159E0(void) {
                     i32(v16 + 0x20) = i32(v12 + 0x20);
                     f32(v16 + 0x1C) = r60;
                     v16 = v48;
-                    v15 = i32(self + 0x70);
+                    v15 = firework_trails::ended_line_count(self);
                     goto L315BC8;
                 }
                 v61 = i32(v12);
@@ -694,8 +694,8 @@ static void decomp_003159E0(void) {
                 ++v6;
                 for (;;) {
                     v63 = i32(v61 + 0x10);
-                    i32(v61 + 0x10) = i32(self + 0x64);
-                    i32(self + 0x64) = v61;
+                    i32(v61 + 0x10) = firework_trails::free_point(self);
+                    firework_trails::free_point(self) = v61;
                     v61 = v63;
                     if (v61 == 0) {
                         v12 = v49;
@@ -711,7 +711,7 @@ L315BCC:
             r20 = f32(v12 + 0x1C);
         }
     }
-    i32(self + 0x70) = v11;
+    firework_trails::ended_line_count(self) = v11;
     return ret(v64);
 }
 DECOMP_PORT(003159E0, 0)
@@ -2074,13 +2074,13 @@ static void decomp_00318028(void) {
         int32_t v51 = call_at(i32(i32(b) + 0x58), 0x318164, b, i);
         int32_t v58 = call_at(i32(i32(v51) + 8), 0x318178, v51);
         if (call(f_003A72D8, 0x318184, v58, 0x4227E0 /* "system" */) != 0) break;
-        if (i32(0x3DC124) == 0) {
+        if (firework_files::nodes_in_use() == 0) {
             int32_t v71 = call(f_0012E870, 0x3180C0, 0x24, 0x422428 /* "list_node_t::pool" */);
-            i32(0x3DC120) = call(f_0012FCF0, 0x3180D8, v71, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
+            firework_files::node_pool() = call(f_0012FCF0, 0x3180D8, v71, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
         }
-        int32_t v82 = call(f_0012FBE0, 0x3180E4, i32(0x3DC120));
-        int32_t v86 = i32(0x3DC124);
-        if (v82 != 0) i32(0x3DC124) = v86 + 1;
+        int32_t v82 = call(f_0012FBE0, 0x3180E4, firework_files::node_pool());
+        int32_t v86 = firework_files::nodes_in_use();
+        if (v82 != 0) firework_files::nodes_in_use() = v86 + 1;
         int32_t v93 = call_at(i32(i32(b) + 0x58), 0x31810C, b, i);
         call(f_00318200, 0x31811C, self, v82, v93);
         if (v9 == 0) {
@@ -3057,23 +3057,23 @@ static void decomp_00319C48(void) {
     const int32_t b = arg(1);
     int32_t v3 = b;
     if (v3 != 0) {
-        int32_t v10 = i32(0x3DC120);
+        int32_t v10 = firework_files::node_pool();
         for (;;) {
             int32_t v12 = i32(v3 + 0xC);
             call(f_0012FBC0, 0x319C7C, v10, v3);
-            int32_t v16 = i32(0x3DC124);
-            i32(0x3DC124) = v16 - 1;
+            int32_t v16 = firework_files::nodes_in_use();
+            firework_files::nodes_in_use() = v16 - 1;
             if (v16 == 1) {
-                int32_t v18 = i32(0x3DC120);
+                int32_t v18 = firework_files::node_pool();
                 if (v18 == 0) {
-                    i32(0x3DC120) = 0;
+                    firework_files::node_pool() = 0;
                 } else {
                     call_at(i32(i32(v18 + 0x20) + 8), 0x319CA8, v18, 3);
-                    i32(0x3DC120) = 0;
+                    firework_files::node_pool() = 0;
                 }
             }
             v3 = v12;
-            v10 = i32(0x3DC120);
+            v10 = firework_files::node_pool();
             if (v3 == 0) break;
         }
     }
@@ -3744,8 +3744,8 @@ static void decomp_0031ABE0(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     int32_t i = 0;
-    int32_t v12 = i32(self + 0x70);
-    int32_t v13 = i32(self + 0x6C);
+    int32_t v12 = firework_trails::ended_line_count(self);
+    int32_t v13 = firework_trails::ended_lines(self);
     if (v12 > 0) {
         int32_t v14 = i32(v13);
         for (;;) {
@@ -3755,7 +3755,7 @@ static void decomp_0031ABE0(void) {
             ++i;
             v13 += 0x24;
             call(f_00315BE8, 0x31AC38, self, v14, v15, v18, r16, x0);
-            v12 = i < i32(self + 0x70);
+            v12 = i < firework_trails::ended_line_count(self);
             if (v12 == 0) break;
             v14 = i32(v13);
         }
@@ -3770,14 +3770,14 @@ static void decomp_0031AC68(void) {
     const int32_t self = arg(0);
     const Num x0 = arg_f(0);
     int32_t i = 0;
-    int32_t v12 = i32(self + 0x38);
-    int32_t v13 = i32(self + 0x34);
+    int32_t v12 = firework_trails::spark_count(self);
+    int32_t v13 = firework_trails::sparks(self);
     if (v12 > 0) {
         for (;;) {
-            int32_t v20 = i32(i * 4 + i32(self + 0x68));
+            int32_t v20 = i32(i * 4 + firework_trails::lines(self));
             ++i;
             call(f_00315BE8, 0x31ACC4, self, v20, v13, i32(v13 + 0x1C), x0, x0);
-            v12 = i < i32(self + 0x38);
+            v12 = i < firework_trails::spark_count(self);
             v13 += 0x24;
             if (v12 == 0) break;
         }
@@ -3832,25 +3832,25 @@ static void decomp_0031ADF8(void) {
     Num r12;
     int32_t v13;
     Num r20;
-    int32_t v1 = i32(self + 0x38);
+    int32_t v1 = firework_trails::spark_count(self);
     int32_t v2 = 0;
-    int32_t v3 = i32(self + 0x34);
+    int32_t v3 = firework_trails::sparks(self);
     if (v1 > 0) {
-        int32_t v4 = i32(self + 0x68);
+        int32_t v4 = firework_trails::lines(self);
         for (;;) {
             int32_t v5 = v2 * 4;
             int32_t v7 = i32(v5 + v4);
             int32_t v8 = i32(v7 + 0x10);
             int32_t v9 = v7;
             if (v8 == 0) {
-                r12 = f32(self + 0x44);
+                r12 = firework_trails::line_step(self);
                 ++v2;
                 v13 = v3 + 0x24;
                 r20 = f32(v9 + 0xC);
             } else {
-                Num r10 = f32(self + 0x40);
+                Num r10 = firework_trails::line_life(self);
                 int32_t v11 = v8;
-                r12 = f32(self + 0x44);
+                r12 = firework_trails::line_step(self);
                 ++v2;
                 v13 = v3 + 0x24;
                 for (;;) {
@@ -3858,8 +3858,8 @@ static void decomp_0031ADF8(void) {
                         v9 = v11;
                     } else {
                         v7 = v11;
-                        i32(v9 + 0x10) = i32(self + 0x64);
-                        i32(self + 0x64) = v9;
+                        i32(v9 + 0x10) = firework_trails::free_point(self);
+                        firework_trails::free_point(self) = v9;
                         v9 = v11;
                     }
                     int32_t v19 = i32(v9 + 0x10);
@@ -3872,11 +3872,11 @@ static void decomp_0031ADF8(void) {
             }
             int32_t v23 = v5 + v4;
             if (r12 <= x0 - r20) {
-                int32_t v24 = i32(self + 0x64);
+                int32_t v24 = firework_trails::free_point(self);
                 if (v24 == 0) {
                     v23 = v5 + v4;
                 } else {
-                    i32(self + 0x64) = i32(v24 + 0x10);
+                    firework_trails::free_point(self) = i32(v24 + 0x10);
                     v23 = v5 + v4;
                     if (v24 != 0) {
                         int32_t v29 = i32(v3 + 8);
@@ -3885,8 +3885,8 @@ static void decomp_0031ADF8(void) {
                         i32(v24 + 0x10) = 0;
                         i32(v9 + 0x10) = v24;
                         f32(v24 + 0xC) = x0;
-                        v1 = i32(self + 0x38);
-                        v4 = i32(self + 0x68);
+                        v1 = firework_trails::spark_count(self);
+                        v4 = firework_trails::lines(self);
                         v23 = v5 + v4;
                     }
                 }
@@ -3911,15 +3911,15 @@ static void decomp_0031AF10(void) {
     int32_t v1 = i32(b + 0x10);
     int32_t v2 = b;
     if (v1 != 0) {
-        Num r4 = f32(self + 0x40);
+        Num r4 = firework_trails::line_life(self);
         int32_t v5 = v1;
         for (;;) {
             if (!(r4 <= x0 - f32(v5 + 0xC))) {
                 v2 = v5;
             } else {
                 b = v5;
-                i32(v2 + 0x10) = i32(self + 0x64);
-                i32(self + 0x64) = v2;
+                i32(v2 + 0x10) = firework_trails::free_point(self);
+                firework_trails::free_point(self) = v2;
                 v2 = v5;
             }
             int32_t v11 = i32(v2 + 0x10);
@@ -3927,10 +3927,10 @@ static void decomp_0031AF10(void) {
             if (v11 == 0) break;
         }
     }
-    if (d != 0 && f32(self + 0x44) <= x0 - f32(v2 + 0xC)) {
-        int32_t v17 = i32(self + 0x64);
+    if (d != 0 && firework_trails::line_step(self) <= x0 - f32(v2 + 0xC)) {
+        int32_t v17 = firework_trails::free_point(self);
         if (v17 != 0) {
-            i32(self + 0x64) = i32(v17 + 0x10);
+            firework_trails::free_point(self) = i32(v17 + 0x10);
             if (v17 != 0) {
                 int32_t v23 = i32(c + 8);
                 u64(v17) = u64(c);
@@ -3951,10 +3951,10 @@ static void decomp_0031AFD0(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
-    int32_t v2 = i32(self + 0x70);
+    int32_t v2 = firework_trails::ended_line_count(self);
     int32_t v6 = 0x24;
-    if (v2 < i32(self + 4)) {
-        int32_t v14 = i32(self + 0x6C) + v2 * v6;
+    if (v2 < firework_trails::max_count(self)) {
+        int32_t v14 = firework_trails::ended_lines(self) + v2 * v6;
         i32(v14) = b;
         int32_t v17 = i32(c + 8);
         u64(v14 + 4) = u64(c);
@@ -3964,17 +3964,17 @@ static void decomp_0031AFD0(void) {
         i32(v14 + 0x18) = v19;
         f32(v14 + 0x1C) = x0;
         i32(v14 + 0x20) = i32(c + 0x1C);
-        int32_t v22 = i32(self + 0x70);
-        i32(self + 0x70) = v22 + 1;
+        int32_t v22 = firework_trails::ended_line_count(self);
+        firework_trails::ended_line_count(self) = v22 + 1;
         return ret(v22 + 1);
     }
     int32_t v8 = b;
     if (b != 0) {
         for (;;) {
-            v6 = i32(self + 0x64);
+            v6 = firework_trails::free_point(self);
             int32_t v9 = i32(v8 + 0x10);
             i32(v8 + 0x10) = v6;
-            i32(self + 0x64) = v8;
+            firework_trails::free_point(self) = v8;
             v8 = v9;
             if (v8 == 0) break;
         }
@@ -3990,10 +3990,10 @@ static void decomp_0031B078(void) {
     int32_t b = arg(1);
     if (b != 0) {
         for (;;) {
-            v2 = i32(self + 0x64);
+            v2 = firework_trails::free_point(self);
             int32_t v3 = i32(b + 0x10);
             i32(b + 0x10) = v2;
-            i32(self + 0x64) = b;
+            firework_trails::free_point(self) = b;
             b = v3;
             if (b == 0) break;
         }
@@ -4006,9 +4006,9 @@ DECOMP_PORT(0031B078, 0)
 static void decomp_0031B0A8(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v1 = i32(self + 0x64);
+    int32_t v1 = firework_trails::free_point(self);
     i32(b + 0x10) = v1;
-    i32(self + 0x64) = b;
+    firework_trails::free_point(self) = b;
     return ret(v1);
 }
 DECOMP_PORT(0031B0A8, 0)
@@ -4016,11 +4016,11 @@ DECOMP_PORT(0031B0A8, 0)
 // FireworkTrailsNewPoint
 static void decomp_0031B0B8(void) {
     const int32_t self = arg(0);
-    int32_t v1 = i32(self + 0x64);
+    int32_t v1 = firework_trails::free_point(self);
     int32_t v2 = 0;
     if (v1 != 0) {
         v2 = v1;
-        i32(self + 0x64) = i32(v2 + 0x10);
+        firework_trails::free_point(self) = i32(v2 + 0x10);
     }
     return ret(v2);
 }
@@ -4035,14 +4035,14 @@ static void decomp_0031B0D8(void) {
     const int32_t d = arg(3);
     const int32_t e = arg(4);
     int32_t v26;
-    int32_t v21 = i32(self + 8);
+    int32_t v21 = firework_trails::per_spew(self);
     int32_t i = 0;
     if (v21 > 0) {
         for (;;) {
             v21 = call(f_0031B0B8, 0x31B128, self);
             v26 = v21;
             if (v26 == 0) break;
-            int32_t v28 = i32(self + 0x38);
+            int32_t v28 = firework_trails::spark_count(self);
             ++i;
             if (call(f_00314D00, 0x31B14C, self, b, c, d, e) == 0) {
                 v21 = call(f_0031B0A8, 0x31B160, self, v26);
@@ -4052,8 +4052,8 @@ static void decomp_0031B0D8(void) {
             u64(v26) = u64(b);
             i32(v26 + 8) = v42;
             Num r45 = call_f(f_002114D0, 0x31B184);
-            v21 = i32(self + 0x68);
-            int32_t v47 = i32(self + 8);
+            v21 = firework_trails::lines(self);
+            int32_t v47 = firework_trails::per_spew(self);
             i32(v26 + 0x10) = 0;
             i32(v28 * 4 + v21) = v26;
             f32(v26 + 0xC) = r45;
@@ -4091,9 +4091,9 @@ static void decomp_0031B1D8(void) {
     int32_t v50;
     int32_t v55;
     call(f_00316508, 0x31B1EC);
-    v9 = i32(self + 0x3C);
+    v9 = firework_trails::line_max_count(self);
     if (v9 <= 0) {
-        v55 = i32(self + 0x60);
+        v55 = firework_trails::points(self);
     } else {
         v11 = 1;
         v12 = v9;
@@ -4104,7 +4104,7 @@ L31B288:
             for (;;) {
                 v34 = v15 + 0x14;
                 v35 = v11 + 1;
-                v36 = v15 + i32(self + 0x60);
+                v36 = v15 + firework_trails::points(self);
                 v37 = v15 + 0x28;
                 v39 = v11 + 2;
                 v41 = v15 + 0x3C;
@@ -4113,12 +4113,12 @@ L31B288:
                 v15 += 0x50;
                 v11 += 4;
                 v12 -= 4;
-                v45 = v34 + i32(self + 0x60);
+                v45 = v34 + firework_trails::points(self);
                 i32(v45 + 0x10) = v35 >= v9 ? 0 : v45 + 0x14;
-                v50 = v37 + i32(self + 0x60);
+                v50 = v37 + firework_trails::points(self);
                 i32(v50 + 0x10) = v39 >= v9 ? 0 : v50 + 0x14;
                 v29 = v43 < v9;
-                v30 = v41 + i32(self + 0x60);
+                v30 = v41 + firework_trails::points(self);
                 v31 = v30 + 0x14;
                 break;
             }
@@ -4126,7 +4126,7 @@ L31B288:
             if (v14 < 3) {
                 v19 = v11 < v12;
                 if (v14 < 2) {
-                    v20 = i32(self + 0x60);
+                    v20 = firework_trails::points(self);
                     v11 = 2;
                     v15 = 0x14;
                     --v12;
@@ -4135,24 +4135,24 @@ L31B288:
                 v24 = v11 < v9;
                 ++v11;
                 --v12;
-                v25 = v15 + i32(self + 0x60);
+                v25 = v15 + firework_trails::points(self);
                 v15 += 0x14;
                 i32(v25 + 0x10) = v24 == 0 ? 0 : v25 + 0x14;
             }
             v29 = v11 < v9;
             ++v11;
             --v12;
-            v30 = v15 + i32(self + 0x60);
+            v30 = v15 + firework_trails::points(self);
             v31 = v30 + 0x14;
             v15 += 0x14;
         }
         i32(v30 + 0x10) = v29 == 0 ? 0 : v31;
         if (v12 != 0) goto L31B288;
-        v55 = i32(self + 0x60);
+        v55 = firework_trails::points(self);
     }
-    i32(self + 0x38) = 0;
-    i32(self + 0x64) = v55;
-    i32(self + 0x70) = 0;
+    firework_trails::spark_count(self) = 0;
+    firework_trails::free_point(self) = v55;
+    firework_trails::ended_line_count(self) = 0;
     return ret(v55);
 }
 DECOMP_PORT(0031B1D8, 0)
@@ -4434,10 +4434,10 @@ DECOMP_PORT(0031B898, 0)
 static void decomp_0031B9E0(void) {
     Frame frame(0x20);
     int32_t v2 = 0x3E0000;
-    int32_t v6 = i32(0x3DC120);
-    i32(0x3DC124) = 0;
+    int32_t v6 = firework_files::node_pool();
+    firework_files::nodes_in_use() = 0;
     if (v6 != 0) v2 = call_at(i32(i32(v6 + 0x20) + 8), 0x31BA10, v6, 3);
-    i32(0x3DC120) = 0;
+    firework_files::node_pool() = 0;
     return ret(v2);
 }
 DECOMP_PORT(0031B9E0, 0)
@@ -4446,16 +4446,16 @@ DECOMP_PORT(0031B9E0, 0)
 static void decomp_0031BA28(void) {
     Frame frame(0x20);
     const int32_t self = arg(0);
-    call(f_0012FBC0, 0x31BA44, i32(0x3DC120), self);
-    int32_t v13 = i32(0x3DC124) - 1;
-    i32(0x3DC124) = v13;
+    call(f_0012FBC0, 0x31BA44, firework_files::node_pool(), self);
+    int32_t v13 = firework_files::nodes_in_use() - 1;
+    firework_files::nodes_in_use() = v13;
     if (v13 == 0) {
-        int32_t v14 = i32(0x3DC120);
+        int32_t v14 = firework_files::node_pool();
         if (v14 == 0) {
-            i32(0x3DC120) = 0;
+            firework_files::node_pool() = 0;
         } else {
             v13 = call_at(i32(i32(v14 + 0x20) + 8), 0x31BA74, v14, 3);
-            i32(0x3DC120) = 0;
+            firework_files::node_pool() = 0;
         }
     }
     return ret(v13);
@@ -4465,13 +4465,13 @@ DECOMP_PORT(0031BA28, 0)
 // FireworkNodeNew2
 static void decomp_0031BA88(void) {
     Frame frame(0x40);
-    if (i32(0x3DC124) == 0) {
+    if (firework_files::nodes_in_use() == 0) {
         int32_t v13 = call(f_0012E870, 0x31BAC0, 0x24, 0x422428 /* "list_node_t::pool" */);
-        i32(0x3DC120) = call(f_0012FCF0, 0x31BAD4, v13, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
+        firework_files::node_pool() = call(f_0012FCF0, 0x31BAD4, v13, 0x422428 /* "list_node_t::pool" */, 0x20, 0x10);
     }
-    int32_t v24 = call(f_0012FBE0, 0x31BAE8, i32(0x3DC120));
-    int32_t v28 = i32(0x3DC124);
-    if (v24 != 0) i32(0x3DC124) = v28 + 1;
+    int32_t v24 = call(f_0012FBE0, 0x31BAE8, firework_files::node_pool());
+    int32_t v28 = firework_files::nodes_in_use();
+    if (v24 != 0) firework_files::nodes_in_use() = v28 + 1;
     return ret(v24);
 }
 DECOMP_PORT(0031BA88, 0)

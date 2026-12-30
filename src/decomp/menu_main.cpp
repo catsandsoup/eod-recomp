@@ -9,6 +9,7 @@
 // Native code around it: session_start.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "layout/menus.h"
 #include "layout/page.h"
 #include "layout/view.h"
 
@@ -44,8 +45,8 @@ static void decomp_002A0CF0(void) {
     Frame frame(0x20);
     if (i32(0x3D7460) != 0) call(f_00331DF0, 0x2A0D14, 0x413DE8 /* "uiAnime: system started twice" */);
     i32(0x3D7460) = 1;
-    i32(0x3D7458) = 0;
-    i32(0x3D745C) = 0;
+    motion_sets::first() = 0;
+    motion_sets::current() = 0;
     i32(0x4A7EC8) = 0;
     return ret(1);
 }
@@ -696,7 +697,7 @@ static void decomp_002A1C60(void) {
 }
 DECOMP_PORT(002A1C60, 0)
 
-// PageInit3
+// PageDestroy2
 static void decomp_002A1C68(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1036,7 +1037,7 @@ static void decomp_002A2348(void) {
 }
 DECOMP_PORT(002A2348, 0)
 
-// FaderInit
+// FaderDestroy2
 static void decomp_002A2510(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1175,7 +1176,7 @@ static void decomp_002A25B8(void) {
 }
 DECOMP_PORT(002A25B8, 0)
 
-// PageInit4
+// PageDestroy3
 static void decomp_002A25C0(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
@@ -1655,7 +1656,7 @@ static void decomp_002A38D0(void) {
 }
 DECOMP_PORT(002A38D0, 0)
 
-// ObjectDestroy2A3910
+// PlainObjectDestroy
 static void decomp_002A3910(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
