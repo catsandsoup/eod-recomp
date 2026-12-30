@@ -951,7 +951,12 @@ void test_tips_hot_potato_tag() {
 
     // Separate cars and drain remaining ~23s on `other` -> eliminates `other` at 0.0s & picks new surviving IN
     wf(kCars[other] + 0x88, 500.0f);
+    static std::vector<uint32_t> wrecked;   // by the game's own way, so that the event counts the car out and it stops
+    wrecked.clear();
+    mutator_hooks::native_wreck_car = [](uint32_t car) { wrecked.push_back(car); wf(car + 0x1BEC, 1.0f); ee_w32(car + 0x1BE8, 10u); };
     for (uint32_t t = 422; t <= 1900; ++t) eng.tick(t);
+    mutator_hooks::native_wreck_car = nullptr;
+    require(wrecked == std::vector<uint32_t>{kCars[other]}, "the car out of time is wrecked once, the way a crash does it");
     require(eng.triggers().eliminated_mask()[other],
             "slot whose fuse hits 0s is marked eliminated");
     require(ee_r32(kCars[other] + 0x1BE8) >= 10u && near(rf(kCars[other] + 0x1BEC), 1.0f),

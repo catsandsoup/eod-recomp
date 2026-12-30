@@ -872,6 +872,10 @@ extern "C" void car_wreck_now(void) {
     call(f_00331E48, 0x18D6BC);
     set(4, lw(car + 0x1DC)), set(5, by);
     call(f_001DA468, 0x18D6C8);
+    // Its driver learns it too: this takes the pedals from a person, who otherwise drives the wreck on.
+    const uint32_t driver = lwu(car + 0x260);
+    set(4, (int32_t)driver), set(5, by);
+    call_at(lwu(lwu(driver) + 0x34), 0x18D834);
 }
 
 // called by f_0018CA98 (src/game_patches.cpp) when the invincibility cheat lets the damage through

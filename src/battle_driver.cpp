@@ -378,6 +378,7 @@ bool route_target(const std::vector<eod::vfs::MapPoint> &route, float x, float z
 }
 
 void drive_player_along_ilin(uint32_t car, uint32_t pad = 0) {
+    if (ee_r32(car + 0x1BE8) >= 10) return;  // a wreck has no driver
     const float x = rf(car + 0x88), z = rf(car + 0x90);
     const float vx = rf(car + 0x104), vz = rf(car + 0x10C), speed = std::hypot(vx, vz);
     const float rx = rf(car + 0x64), rz = rf(car + 0x6C), fx = rf(car + 0x7C), fz = rf(car + 0x84);
