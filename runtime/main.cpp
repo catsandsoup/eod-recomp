@@ -321,7 +321,7 @@ namespace frame_pacing {
 // VSync on: 60 Hz, presents paced by FIFO. VSync off: decoupled, interpolated presentation capped by
 // fps_limit (-1 = refresh - 3 so a G-SYNC/FreeSync display stays in its VRR range; 0 = uncapped).
 void apply_config() {
-    if (g_config.vsync) { global_pacer().configure(60.0, false, true); return; }
+    if (vsync_now()) { global_pacer().configure(60.0, false, true); return; }
     global_pacer().configure(g_config.fps_limit > 0 ? g_config.fps_limit : 0.0);
 }
 

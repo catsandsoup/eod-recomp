@@ -4,6 +4,8 @@
 #include "core/log.h"
 #include "funcs.h"
 
+void movie_picture_damaged();  // hle_movie.cpp
+
 extern "C" {
 
 // printf(fmt, ...)
@@ -23,6 +25,7 @@ void f_00331E48(void) {
 
 // panic(fmt, ...): the game's fatal error handler
 void f_00331DF0(void) {
+    if (g_ee.r[31].uw[0] == 0x0036778Cu) { movie_picture_damaged(); return; }  // the film player: this film ends, not the game
     std::string s = ee_format_regs(arg_u32(0), 4);
     cpu_dump_state();
     fatal("game panic: %s", s.c_str());

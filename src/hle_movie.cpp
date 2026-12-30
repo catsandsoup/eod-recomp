@@ -2,14 +2,18 @@
 // ezmpegstr player (libmpeg + IPU).  With EOD_SKIP_MOVIES=1 movies are
 // skipped the same way the game skips them when it is short of memory.
 #include "../runtime/core/original_menus.h"
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
+#include <vector>
 
 #include "core/config.h"
 #include "platform/pad_script.h"
 #include "core/cpu.h"
 #include "core/eod_tracy.h"
+#include "core/frame_pacing.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "platform/platform.h"
@@ -24,16 +28,126 @@
 std::atomic<bool> g_movie_playing{false};
 bool g_movie_asked = false;  // Settings > Extras plays this one (extras.cpp)
 
+namespace {
+// The film player (0x367440) shows a picture for two display ticks and asks 0x368068 for data in between. The original
+// waited there for ever: a film cut short, a damaged one or a disc that stopped answering froze the game without a word.
+constexpr uint32_t kGiveUp = 0x004D9158;                               // the player's own "stop now"
+constexpr uint32_t kChunk = 0x004D9200, kChunkSize = 0x4000, kLeft = kChunk + kChunkSize, kReader = 0x004D91C4;
+constexpr uint32_t kFilmAt = 0x004DD22C, kFilmSize = 0x003E59F8;       // bytes given out, bytes in the file
+constexpr uint64_t kNoData_us = 3000000, kNoPicture_us = 5000000;
+
+struct Film {
+    uint32_t pictures = 0, late = 0;       // late: more than 50 ms after the one before
+    uint64_t start = 0, last = 0, worst = 0;
+    uint64_t last_tick = 0;
+    uint64_t stuck = 0, seen = 0;          // us the player has asked for data since the last picture; the last time it asked
+    uint32_t uneven = 0;                   // not two display ticks
+    std::vector<uint32_t> gaps;            // us
+    const char *why = nullptr;
+} g_film;
+
+// Time counts only while the player keeps asking: a pause, a window out of focus or a sleeping computer is no fault of the film.
+uint64_t asks() {
+    const uint64_t now = platform_time_us(), step = std::min<uint64_t>(now - g_film.seen, 100000);
+    g_film.seen = now;
+    return g_film.stuck += step;
+}
+
+void give_up(const char *why) {
+    if (!g_film.why) { g_film.why = why; WARN("film skipped after %u pictures: %s", g_film.pictures, why); }
+    ee_w32(kGiveUp, 1);
+}
+
+// The decoder looks for the next start code and does not take "no data" for an answer: it gets "end of the film", over
+// and over, enough for one of its transfers. The ring holds the picture data between the reader and the decoder.
+constexpr uint32_t kRingBase = 0x004DD208, kRingSize = 0x004DD20C, kRingWrite = 0x004DD210;
+void write_the_end() {
+    const uint32_t base = ee_r32(kRingBase), size = ee_r32(kRingSize);
+    uint32_t at = ee_r32(kRingWrite);
+    static constexpr uint8_t kEnd[4] = {0, 0, 1, 0xB7};
+    for (uint32_t i = 0; i < 4096 + 64; ++i) {
+        ee_w8(at, kEnd[i & 3]);
+        if (++at >= base + size) at = base;
+    }
+    ee_w32(kRingWrite, at);
+}
+
+bool starts_the_game(const std::string &name) {  // the makers' names, the ten short trailers behind them, the menu's trailer
+    const auto ends = [&](const char *s) { const std::string e = std::string(s) + ".pss"; return name.size() >= e.size() && name.compare(name.size() - e.size(), e.size(), e) == 0; };
+    return ends("logos") || ends("attract") || ends("siz") || ends("basz") || ends("stsz");
+}
+}  // namespace
+
+void movie_picture_shown() {
+    const uint64_t now = platform_time_us(), tick = kernel_vblank_count();
+    if (g_film.pictures) {
+        const uint64_t gap = now - g_film.last;
+        g_film.gaps.push_back(uint32_t(gap));
+        g_film.worst = std::max(g_film.worst, gap);
+        g_film.late += gap > 50000;
+        g_film.uneven += tick - g_film.last_tick != 2;
+    }
+    ++g_film.pictures;
+    g_film.stuck = 0;
+    g_film.seen = now;
+    g_film.last = now;
+    g_film.last_tick = tick;
+}
+void movie_picture_damaged() { give_up("a picture could not be read"); }
+
 extern "C" {
 
 void f_0039AFB0_orig(void);
+void f_00393748(void);  // gives the decoder a piece of the film: how much it took
 void f_0039AFB0(void) {
     if (!movie_bits_advance_fast()) f_0039AFB0_orig();
+}
+
+// FilmFeed(decoder, wait): how many bytes the decoder took; 0 = no data.
+void f_00368068(void) {
+    const EEState caller = g_ee;
+    const auto leave = [&](int32_t v) { g_ee = caller; g_ee.r[2].sd[0] = v; };
+    const uint32_t decoder = caller.r[4].uw[0];
+    const bool wait = caller.r[5].uw[0] != 0;
+    const uint64_t began = asks();
+    const auto stop = [&](const char *why) {
+        give_up(why);
+        const bool decoder_waits = caller.r[31].uw[0] == 0x00367C74;
+        if (decoder_waits) write_the_end();
+        leave(decoder_waits);
+    };
+    if (wait && g_film.why) return stop(g_film.why);
+    while (!ee_r32(kLeft)) {
+        const uint32_t reader = ee_r32(kReader);
+        g_ee.r[4].sd[0] = int32_t(kChunk);
+        g_ee.r[5].sd[0] = kChunkSize;
+        g_ee.r[31].ud[0] = 0x003680C4;
+        ee_call(reader);
+        const uint32_t got = g_ee.r[2].uw[0], at = ee_r32(kFilmAt), size = ee_r32(kFilmSize);
+        if (got && at - got < size) { ee_w32(kLeft, got); break; }
+        if (!wait) return leave(0);
+        if (got || at >= size) return stop("the file ends early");
+        if (asks() - began > kNoData_us) return stop("no data for 3 seconds");
+        IRQ_CHECK();
+    }
+    if (wait && g_film.stuck > kNoPicture_us) return stop("no picture for 5 seconds");
+    const uint32_t left = ee_r32(kLeft);
+    g_ee.r[4].sd[0] = int32_t(decoder);
+    g_ee.r[5].sd[0] = int32_t(kLeft - left);
+    g_ee.r[6].sd[0] = int32_t(left);
+    g_ee.r[31].ud[0] = 0x003680EC;
+    f_00393748();
+    const uint32_t took = g_ee.r[2].uw[0];
+    ee_w32(kLeft, left - took);
+    leave(int32_t(took));
 }
 
 void f_003670C8(void) {
     EOD_ZONE_SCOPED_N("movie.play");
     const uint64_t prof_t0 = eod_profile::enabled() ? eod_profile::now_ns() : 0;
+    char text[256];
+    ee_read_string(arg_u32(0), text, sizeof text);
+    const std::string name = text;
     const char *env_skip = getenv("EOD_SKIP_MOVIES");
     bool skip = false;
     if (env_skip && env_skip[0] != '\0') {
@@ -41,22 +155,31 @@ void f_003670C8(void) {
     } else if (editor_test_startup::state().enabled()) {
         skip = true;
     } else if (!pad_script_frame_exact() && !original_menus_for_test()) {
-        skip = g_config.fast_boot && g_config.skip_intros && !g_movie_asked;
+        // "Skip intros" is for the start of the game. The films a Career awards are shown.
+        skip = g_config.fast_boot && g_config.skip_intros && !g_movie_asked && starts_the_game(name);
     }
-    char name[256];
-    ee_read_string(arg_u32(0), name, sizeof name);
     if (skip) {
-        LOG(LOG_CORE, "skipping movie %s", name);
+        LOG(LOG_CORE, "skipping movie %s", text);
         g_ee.r[2].sd[0] = 0;
         if (prof_t0) eod_profile::record_movie(true, eod_profile::now_ns() - prof_t0);
         return;
     }
-    LOG(LOG_CORE, "playing movie %s", name);
-    g_movie_playing = true;
-    uint64_t t0 = platform_time_us();
-    f_003670C8_orig();
-    g_movie_playing = false;
-    LOG(LOG_CORE, "movie %s ended after %.1f s", name, (platform_time_us() - t0) / 1e6);
+    LOG(LOG_CORE, "playing movie %s", text);
+    g_film = {};
+    g_film.start = g_film.last = g_film.seen = platform_time_us();
+    {
+        struct Shown {  // also when the game is taken back to the hub in the middle of the film
+            Shown() { set(true); }
+            ~Shown() { set(false); }
+            static void set(bool on) { g_movie_playing = on; g_film_on = on; frame_pacing::apply_config(); }
+        } shown;
+        f_003670C8_orig();
+    }
+    auto &g = g_film.gaps;
+    std::sort(g.begin(), g.end());
+    LOG(LOG_CORE, "movie %s ended after %.1f s: %u pictures, median %.1f ms, 99 of 100 under %.1f, longest %.1f, over 50 ms %u, not two ticks %u%s%s",
+        text, (platform_time_us() - g_film.start) / 1e6, g_film.pictures, g.empty() ? 0 : g[g.size() / 2] / 1e3, g.empty() ? 0 : g[g.size() * 99 / 100] / 1e3,
+        g_film.worst / 1e3, g_film.late, g_film.uneven, g_film.why ? ", skipped: " : "", g_film.why ? g_film.why : "");
     if (prof_t0) eod_profile::record_movie(false, eod_profile::now_ns() - prof_t0);
 }
 

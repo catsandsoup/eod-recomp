@@ -3601,7 +3601,7 @@ void redraw() {
         return;
     flush();
     g_state_valid = false;
-    show(g_config.vsync);
+    show(vsync_now());
 }
 
 #ifdef EOD_PLUME

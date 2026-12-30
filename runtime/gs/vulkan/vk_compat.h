@@ -1542,7 +1542,7 @@ inline void Context::Draw(UINT count, UINT first) {
 #undef EOD_DRAW_SECTION
 }
 inline bool Context::init(bool withWindow) {
-    wantVsync = g_config.vsync;
+    wantVsync = vsync_now();
     const char *stateCache = getenv("EOD_VK_STATE_CACHE");
     cacheState = !stateCache || stateCache[0] != '0';
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
@@ -2031,7 +2031,7 @@ inline Texture *Context::acquire(bool /*frameVsync*/) {
     window_pixels(window, w, h);
     if (w <= 0 || h <= 0)
         return nullptr;
-    const bool desiredVsync = g_config.vsync;
+    const bool desiredVsync = vsync_now();
     const bool prevVsync = wantVsync;
     const bool vsyncChanged = desiredVsync != prevVsync;
     if (vsyncChanged) wantVsync = desiredVsync;

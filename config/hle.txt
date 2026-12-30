@@ -65,6 +65,7 @@
 0035E518 idle
 0035E718 idle
 
+00368068 replace  # film player: more data for the decoder, with an end to the waiting (src/hle_movie.cpp)
 0039AFB0 wrap     # movie bit-buffer consume/refill: exact RAM fast path, generated fallback
 
 001B8370 wrap     # CarUpdateOutOfBoundsRecovery as readable C++ (src/decomp_physics_collision.cpp; EOD_DIFF); optional manual-only human countdown recovery

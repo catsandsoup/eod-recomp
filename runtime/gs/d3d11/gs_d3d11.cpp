@@ -2265,7 +2265,7 @@ void redraw() {
     if (!g_on) return;
     flush();
     g_state_valid = false;
-    show(g_config.vsync);
+    show(vsync_now());
 }
 
 bool read_display(std::vector<uint32_t> &rgba, int &w, int &h) {

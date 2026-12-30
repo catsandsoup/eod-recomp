@@ -191,6 +191,11 @@ struct Config {
 };
 
 extern Config g_config;
+
+// A film plays. It is shown with VSync whatever the setting for races is: 30 pictures a second gain nothing from a
+// torn one. Every present path asks vsync_now(), not the setting.
+inline std::atomic<bool> g_film_on{false};
+inline bool vsync_now() { return g_config.vsync || g_film_on.load(std::memory_order_relaxed); }
 extern std::string g_config_path;  // the file config_load read (where the in-game menu saves)
 
 // Reads path into g_config (missing file or keys keep the defaults).

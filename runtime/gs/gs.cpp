@@ -1983,7 +1983,7 @@ void gs_frame_end(uint64_t frame, int aspect) {
         if (changed) {
             // No vsync wait while the GS thread trails the EE.
             uint64_t lag = g_ee_vblanks.load() - frame;
-            hw::present(g_config.vsync && lag < 2);
+            hw::present(vsync_now() && lag < 2);
             g_has_presented.store(true, std::memory_order_relaxed);
             frame_pacing::global_pacer().note_present();
             editor_preview_capture(frame, platform_native_window() == nullptr, false);
@@ -2654,7 +2654,7 @@ static void gs_worker() {
         {
             ProfScope prof(P_GS_IDLE);
             std::unique_lock<std::mutex> lk(g_q_mtx);
-            const bool uncapped = hw::g_on && !g_config.vsync &&
+            const bool uncapped = hw::g_on && !vsync_now() &&
                                   g_has_presented.load(std::memory_order_relaxed) &&
                                   platform_native_window() != nullptr;
             if (uncapped && g_q.empty() && !g_gs_stop) {
@@ -2702,7 +2702,7 @@ static void gs_worker() {
             }
             g_q_cv.wait(lk, [] {
                 return g_gs_stop || !g_q.empty() ||
-                       (hw::g_on && !g_config.vsync && g_has_presented.load(std::memory_order_relaxed) &&
+                       (hw::g_on && !vsync_now() && g_has_presented.load(std::memory_order_relaxed) &&
                         platform_native_window() != nullptr);
             });
             if (g_gs_stop && g_q.empty()) break;

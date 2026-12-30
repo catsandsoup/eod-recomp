@@ -12,6 +12,8 @@
 #include "mod_tracks.h"
 extern "C" void port_002C1A20(void), port_002C2188(void);  // src/decomp/
 
+void movie_picture_shown();  // hle_movie.cpp
+
 namespace {
 bool env_allows_fast_boot() {
     // Frame-scripted tests (EOD_PAD_SCRIPT) rely on exact PS2 vblank counts.
@@ -90,6 +92,7 @@ void f_002C2188(void) {
 void f_00337718(void) {
     const uint32_t caller = g_ee.r[31].uw[0];
     f_00337718_orig();
+    if (caller == 0x00367928) movie_picture_shown();
     if (caller == 0x00339DA8 || caller == 0x002C6170 || caller == 0x002CBCF0) {
         if (skip_memcard_delays()) {
             g_ee.r[2].ud[0] = (uint64_t)(int64_t)(int32_t)(g_ee.r[2].uw[0] + 10000u);
