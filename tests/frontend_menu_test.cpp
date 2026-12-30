@@ -782,6 +782,17 @@ int main() {
                 CHECK(!cm.update(in).close && cm.hub());
             }
         }
+        {   // Back on Home asks to quit, with Cancel first; Start does nothing
+            cm.open(); cm.select_home_nav(0); look(cm);
+            in = none(); in.close = true; cm.update(in);
+            CHECK(!asking(cm));
+            back(cm);
+            CHECK(asking(cm) && !push(cm).quit && !asking(cm) && cm.home_hub_open());
+            back(cm); back(cm);
+            CHECK(!asking(cm) && !cm.update(none()).quit);
+            back(cm);
+            CHECK(answer(cm, 1).quit || cm.update(none()).quit);
+        }
         {   // An Eve offers each mode once under its plain name, and Drive again keeps the track.
             const auto tracks = net->snap.retail_tracks; const auto events = net->snap.retail_track_events;
             net->snap.retail_tracks = {"Gilroy"};
@@ -829,7 +840,7 @@ int main() {
         net->snap.career_save_ok = true;
         press(cm, "leave"); answer(cm, 1);
         CHECK(net->got.size() >= 2 && net->got[net->got.size() - 2].kind == CK::CareerSaveNow && net->got.back().kind == CK::LaunchTransition && net->got.back().transition.target == 1 && cm.nav_index() == 0);
-        // Quit game: asks with Cancel first, saves a Career first and stays when that fails
+        // Quit to desktop: asks with Cancel first, saves a Career first and stays when that fails
         cm.open(); cm.set_quick_rail(true);
         CHECK(shows(cm, "quit_game"));
         sent = net->got.size();

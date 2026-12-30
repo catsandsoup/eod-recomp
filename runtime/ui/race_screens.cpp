@@ -207,7 +207,7 @@ class RacePages final : public ScreenPage {
         const std::string text = online() ? s_.is_host ? "You leave this race. Another player becomes the host." : "You leave this race."
                                : career ? s_.ee_state == CareerEve ? "Your Career is saved first. You lose this race." : "Your Career is saved first."
                                : quick_eve::stage() == quick_eve::Stage::Racing ? "You lose this race and your Eve points." : "You lose this race.";
-        open({.title = "Quit game?", .text = text,
+        open({.title = "Quit to desktop?", .text = text,
               .options = {{"Cancel", "", {}}, {"Quit", "", [this, career] { if (!career || save_now()) menu_->quit_game(); }, true}}, .back = "Cancel"});
     }
     void ask_leave_career() {
@@ -262,7 +262,7 @@ class RacePages final : public ScreenPage {
         }, true));
         else if (career) g.items.push_back(line("leave", "Leave Career", [this] { ask_leave_career(); }, true));
         else g.items.push_back(line("leave", "Quit race", [this] { ask_leave_race(); }, true));
-        g.items.push_back(line("quit_game", "Quit game", [this] { ask_quit_game(); }, true));
+        g.items.push_back(line("quit_game", "Quit to desktop", [this] { ask_quit_game(); }, true));
         s.columns = {{g}};
         const auto me = mine();
         standings(s, me ? ordinal(me->place) : "Drivers", plural(int(board_.entries.size()), "car", "cars"), false);
@@ -306,7 +306,7 @@ class RacePages final : public ScreenPage {
             go_on();
         }));
         Group end;
-        end.items.push_back(tile("quit_game", "Quit", "Quit game", "Saves first", 2, "", "Save your Career and close the game.", [this] { ask_quit_game(); }));
+        end.items.push_back(tile("quit_game", "Quit", "Quit to desktop", "Saves first", 2, "", "Save your Career and close the game.", [this] { ask_quit_game(); }));
         s.columns = {{g, town, end}};
         s.hero = [this, c](const Item *it) { return Words{.kicker = c.name + ", ranked " + ordinal(career_saves::rank()), .title = "Paused", .text = it ? it->help : "", .meta = dollars(career_saves::money()) + " in the bank"}; };
         s.on[Key::X] = [this] { ask_stuck(); };

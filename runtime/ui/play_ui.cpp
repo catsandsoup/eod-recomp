@@ -395,7 +395,7 @@ class Play final : public HubPage, page_kit::Kit {
                      {.id = "home_card:2", .name = "Quick Race", .note = "1 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
                      {.id = "home_card:4", .name = "Settings", .note = "Picture, sound", .picture = "menu:settings", .card = 4},
-                     {.id = "quit_game", .name = "Quit game", .note = "Close the game", .picture = "menu:Gilroy", .card = 6}});
+                     {.id = "quit_game", .name = "Quit to desktop", .note = "Close the game", .picture = "menu:Gilroy", .card = 6}});
         } else if (view_ == View::Race) {
             const int n = m.rules_changed();
             Cell ai = number_cell("play_ai");
@@ -664,15 +664,14 @@ class Play final : public HubPage, page_kit::Kit {
         open({.title = "THE GRID", .text = who + (ai < 0 ? " The usual drivers for this track and mode join in." : " " + (ai ? plural(ai, "computer driver", "computer drivers") : std::string("No computer drivers")) + ". " + std::to_string(ai + humans()) + " of " + std::to_string(battle_layout::kMaxCars) + " places filled."),
               .options = {{"Change opponents", "", [this] { number_dialog("play_ai"); }}, {"Close", "", {}}}, .focus = 1});
     }
+    void ask_quit() {
+        open({.title = "Quit to desktop?", .text = menu_->in_online_game() ? "You leave the lobby." : "", .options = {{"Cancel", "", {}}, {"Quit", "", [this] { menu_->quit_game(); }, true}}, .back = "Cancel"});
+    }
     void press(const Cell &c) {
         sound_ = Sound::Select;
         press_t_ = now_;
         Menu &m = *menu_;
-        if (view_ == View::Home && c.id == "quit_game") {
-            const bool lobby = m.in_online_game();
-            open({.title = "Quit game?", .text = lobby ? "You leave the lobby." : "", .options = {{"Cancel", "", {}}, {"Quit", "", [this] { menu_->quit_game(); }, true}}, .back = "Cancel"});
-            return;
-        }
+        if (view_ == View::Home && c.id == "quit_game") { ask_quit(); return; }
         if (view_ == View::Home) { m.activate_home_card(c.card, *fx_); return; }
         if (view_ == View::Pick) {
             const bool cars = sub_ == Sub::CarBrowser, tracks = sub_ == Sub::MapBrowser, save = items_[size_t(c.item)].is_save_new;
@@ -763,7 +762,8 @@ class Play final : public HubPage, page_kit::Kit {
         const Cell *c = current();
         if (in.back || in.close) {
             sound_ = Sound::Back;
-            if (view_ == View::Home) { menu_->leave_home(*fx_); sound_ = fx_->sound; }
+            if (view_ == View::Home && in.back && !menu_->over_race()) ask_quit();  // with a race behind the menu, Back goes on driving
+            else if (view_ == View::Home) { menu_->leave_home(*fx_); sound_ = fx_->sound; }
             else if (view_ == View::Pick) menu_->set_sub_screen(Sub::None);
             else menu_->select_home_nav(0);
             return;
@@ -1228,7 +1228,7 @@ void Play::draw_hints() {
     Hints h;
     const Cell *c = view_ == View::Rules || view_ == View::Join ? nullptr : current();
     if (dialog_open_) h = {{Key::A, dialog_.number ? "Done" : "Select"}, {Key::B, dialog_.back}};
-    else if (view_ == View::Home) h = {{Key::A, next_.button}};
+    else if (view_ == View::Home) h = {{Key::A, next_.button}, {Key::B, menu_->over_race() ? "Resume" : "Quit"}};
     else if (view_ == View::Rules) h = {{Key::A, line_ < int(lines_.size()) && lines_[size_t(line_)].action ? "Select" : "Change"}, {Key::B, "Done"}};
     else if (view_ == View::Join) { h = {{Key::A, "Join"}}; if (menu_->seat_join().can_start()) h.push_back({Key::Start, "Done"}); h.push_back({Key::B, "Leave"}); }
     else if (view_ == View::Pick) { if (c) h.push_back({Key::A, items_[size_t(c->item)].is_save_new ? "Save" : "Pick"}); if (car_shown_) h.push_back({Key::Stick, "Turn"}); h.push_back({Key::B, "Back"}); }

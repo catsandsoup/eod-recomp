@@ -482,6 +482,14 @@ class Online final : public ScreenPage {
               .options = {{"Cancel", "", {}}, {s_.is_host ? "Close lobby" : "Leave", "", [this] { gone(); }, true}}, .back = "Cancel"});
     }
     void gone() { inside_ = false; menu_->leave_online(); }
+    Item quit_line() {
+        Item it = action("quit_game", "Quit to desktop", "Leaves the lobby and closes the game.", [this] {
+            open({.title = "Quit to desktop?", .text = s_.is_host && who_.size() > 1 ? "You leave the lobby. Another player becomes the host." : "You leave the lobby.",
+                  .options = {{"Cancel", "", {}}, {"Quit", "", [this] { menu_->quit_game(); }, true}}, .back = "Cancel"});
+        });
+        it.red = true;
+        return it;
+    }
     bool alone() const { return who_.size() < 2; }
     // Alone in the lobby, the host drives until someone comes.
     bool drives_alone() const { return s_.is_host && alone() && !s_.evening.running; }
@@ -1114,6 +1122,7 @@ class Online final : public ScreenPage {
         Item bye = action("leave", s_.is_host && who_.size() < 2 ? "Close lobby" : "Leave lobby", s_.is_host ? "If others are here, one of them becomes the host." : "You can come back with the code.", [this] { leave(); });
         bye.red = true;
         a.push_back(bye);
+        a.push_back(quit_line());
         Item mic = flips("mic", "Microphone", "Everyone in the lobby hears you while it is on.", s_.microphone_enabled, Done([this] { send(CK::MicrophoneEnabled, "", !s_.microphone_enabled); }));
         if (!s_.voice) mic.why = "Voice is not available here.";
         else if (s_.microphone_enabled && s_.deafened) mic.help = "Off while everyone is muted.";
@@ -1168,6 +1177,7 @@ class Online final : public ScreenPage {
         Item bye = action("leave", "Leave lobby", "", [this] { ask_quit(); });
         bye.red = true;
         g.items.push_back(bye);
+        g.items.push_back(quit_line());
         s.columns = {{g}};
         s.side = [this](const Box &b) { panels(b); };
         s.back = [this] { fx_->close = true; };
