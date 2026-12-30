@@ -218,8 +218,9 @@ void store(uint32_t word, uint32_t value) {
     if (s.stamp != g_run->memory.stamp) g_run->memory.written.push_back(word), s.word = word, s.stamp = g_run->memory.stamp;
     s.value = value;
 }
+bool g_any_address = false;
 void sane(uint32_t a) {
-    if (a >= 0xFFFF0000u) std::longjmp(g_out, 1);  // a field of -1
+    if (!g_any_address && a >= 0xFFFF0000u) std::longjmp(g_out, 1);  // a field of -1
 }
 template <class T>
 T read(uint32_t a) {
@@ -240,7 +241,7 @@ T read(uint32_t a) {
 template <class T>
 void write(uint32_t a, T v) {
     sane(a);
-    if (a < 0x00090000u || a - 0x02000000u < 0x6E000000u || a >= 0x70004000u) std::longjmp(g_out, 1);  // no place to write to: a small number, or a float
+    if (!g_any_address && (a < 0x00090000u || a - 0x02000000u < 0x6E000000u || a >= 0x70004000u)) std::longjmp(g_out, 1);  // no place to write to: a small number, or a float
     if (g_run == &g_original && a < kStack && a + 0x4000u >= kStack && sizeof(T) >= 4) {
         uint64_t bits = 0;
         std::memcpy(&bits, &v, sizeof v);
@@ -508,7 +509,10 @@ int main(int argc, char **argv) {
         g_words = &words;
         uint64_t good = 0, bad = 0;
         g_under_test = port.address;
-        for (g_round = 1; g_round <= rounds; ++g_round) {
+        // A function that seldom ends gets more worlds, in which a bad address is memory like any other, until enough of them end.
+        g_any_address = false;
+        for (g_round = 1; g_round <= rounds || (good * 20 < rounds && g_round <= rounds * 2); ++g_round) {
+            if (g_round > rounds) g_any_address = true;
             for (Run *run : {&g_original, &g_port}) {
                 begin(*run, g_round);
                 if (run == &g_original) g_unfair = false;
