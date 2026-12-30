@@ -159,6 +159,8 @@ struct MicroRoundDef {
 struct GametypeConfig {
     std::string id;
     std::string name;
+    std::string match;                      // rules by match_script.h, as JSON: they judge, and none of the fields below apply
+    std::string event;                      // with `match`: the game's event they are played on; "" for a Battle
     uint32_t base_event_type = 0x18000224u; // Default: retail Battle
     std::string default_track = "Anoka";
     uint32_t base_rule_flags = RF_NONE;
@@ -714,6 +716,7 @@ struct JsonValue {
     std::string str;
     std::vector<JsonValue> arr;
     std::vector<std::pair<std::string, JsonValue>> obj;
+    size_t from = 0, to = 0;   // where it stands in the text
 
     const JsonValue *field(const char *key) const {
         if (type != Object) return nullptr;
@@ -840,7 +843,10 @@ private:
             if (pos_ >= s_.size() || s_[pos_] != ':') { err = "Expected ':' after key '" + key + "'"; return false; }
             ++pos_;
             JsonValue val;
+            skip_ws();
+            val.from = pos_;
             if (!parse_value(val, err, depth)) return false;
+            val.to = pos_;
             out.obj.emplace_back(std::move(key), std::move(val));
             skip_ws();
             if (pos_ < s_.size() && s_[pos_] == ',') { ++pos_; continue; }
@@ -913,6 +919,8 @@ inline bool parse_gametype_json(const std::string &json_text, GametypeConfig &ou
     GametypeConfig cfg;
     if (const auto *v = root.field("id"); v && v->type == detail::JsonValue::String) cfg.id = v->str;
     if (const auto *v = root.field("name"); v && v->type == detail::JsonValue::String) cfg.name = v->str;
+    if (const auto *v = root.field("match"); v && v->type == detail::JsonValue::Object) cfg.match = json_text.substr(v->from, v->to - v->from);
+    if (const auto *v = root.field("event"); v && v->type == detail::JsonValue::String) cfg.event = v->str;
     cfg.base_event_type = detail::parse_u32_field(root.field("base_event_type"), 0x18000224u);
     if (const auto *v = root.field("default_track"); v && v->type == detail::JsonValue::String) cfg.default_track = v->str;
     cfg.base_rule_flags = detail::parse_flag_array(root.field("base_rule_flags"), parse_rule_flag_name);
@@ -1216,6 +1224,12 @@ inline std::string serialize_gametype_json(const GametypeConfig &in_cfg) {
     os << "{\n";
     os << "  \"id\": " << detail::json_escape(c.id) << ",\n";
     os << "  \"name\": " << detail::json_escape(c.name) << ",\n";
+    if (!c.match.empty()) {   // the engine's own fields say nothing here
+        os << "  \"default_track\": " << detail::json_escape(c.default_track) << ",\n";
+        if (!c.event.empty()) os << "  \"event\": " << detail::json_escape(c.event) << ",\n";
+        os << "  \"match\": " << c.match << "\n}\n";
+        return os.str();
+    }
     os << "  \"base_event_type\": " << detail::json_escape(hex_evt) << ",\n";
     os << "  \"default_track\": " << detail::json_escape(c.default_track) << ",\n";
     os << "  \"base_rule_flags\": "; detail::write_flag_array(os, rule_flag_names(c.base_rule_flags)); os << ",\n";

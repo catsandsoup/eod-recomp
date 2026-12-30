@@ -1,5 +1,7 @@
 // The rules of a match: each one shown to work, and shown to do nothing where it must not.
 #include "event_rules.h"
+#include "match_events.h"
+#include "mode_words.h"
 #include "match_script.h"
 
 #include <nlohmann/json.hpp>
@@ -367,9 +369,35 @@ void script() {
     g.m.stop();
     CHECK(!does(R"({"do":"say","text":"x"})"), "no match");
 }
+// The settings page: every step up or down leaves rules that a match accepts, and every setting can be moved.
+void the_page() {
+    std::mt19937 rng(7);
+    std::vector<std::string> starts{mode_words::from("Battle (8 AI)"), mode_words::from("Demolition Derby")};
+    for (const auto *e : match_events::kAll) starts.emplace_back(e->rules);
+    CHECK(mode_words::from("Suicide Race").empty(), "a race has its own judge");
+    for (const std::string &start : starts) {
+        std::string rules = start;
+        CHECK(mode_words::check(rules).empty(), "%s", mode_words::check(rules).c_str());
+        int who = -1;
+        for (const auto &s : mode_words::settings(rules, who)) {   // one step each way, from the start
+            std::string up = start, down = start;
+            int a = -1, b = -1;
+            const bool moved = mode_words::change(up, a, s.id, 1) | mode_words::change(down, b, s.id, -1);
+            CHECK(moved && (s.id == "m_who" || mode_words::changed(start, up) || mode_words::changed(start, down)), "%s cannot be changed", s.id.c_str());
+        }
+        for (int i = 0; i < 4000; ++i) {
+            const auto page = mode_words::settings(rules, who);
+            const std::string id = page[rng() % page.size()].id, before = rules;
+            const bool ok = mode_words::change(rules, who, id, rng() % 2 ? 1 : -1);
+            CHECK(ok && mode_words::check(rules).empty(), "%s from %s: %s", id.c_str(), before.c_str(), mode_words::check(rules).c_str());
+            if (i % 200 == 199) rules = start, who = -1;
+        }
+    }
+}
 }  // namespace
 
 int main() {
+    the_page();
     script();
     contracts(); lives_and_respawns(); who_may_hurt_whom(); credit_and_scores(); zones(); turning(); ends(); a_broken_script(); sync();
     std::printf("%zu events, %d failures\n", std::size(events::kContracts), g_bad);
