@@ -3571,6 +3571,7 @@ void Session::submit(game_frontend::Command c) {
     }
     case K::CareerWarp: {
         career_warp_arm(static_cast<int>(c.value), -1, 2);
+        career_leave_hub_menu();
         break;
     }
     case K::CareerSaveNow: {
