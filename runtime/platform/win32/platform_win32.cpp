@@ -477,7 +477,8 @@ keyboard_input::Context win32_keyboard_context() {
         return v;
     };
     const uint32_t title = word(0x003D7BB8), alternate = word(0x003D7BBC);
-    const uint32_t race = word(0x00437BB8), modal = word(0x004A1AD4);
+    const uint32_t race = word(0x00437BB8);
+    const uint32_t modal = word(0x004A1AD4) | (word(0x003CDA24) == 1);  // the second: "Race to the track against ...?" on the highway
     return keyboard_input::context(title, alternate, race, modal);
 }
 
