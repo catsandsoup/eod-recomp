@@ -24,11 +24,11 @@ static bool get(Reader &r, std::vector<Event> &events, size_t most) {
     for (size_t i = 0; i < n; ++i) {
         Event e;
         e.track = r.str(); e.contest = r.str(); e.preset = uint8_t(r.u8()); e.ai = uint8_t(r.u8());
-        // get_rules() reads to the end of a message, so the nine bytes are cut out for it.
-        if (!r.ok || r.e - r.p < 9) return false;
-        Reader own(r.p, 9);
+        // get_rules() reads to the end of a message, so its own bytes are cut out for it.
+        if (!r.ok || r.e - r.p < kRulesBytes) return false;
+        Reader own(r.p, kRulesBytes);
         e.rules = get_rules(own);
-        r.p += 9;
+        r.p += kRulesBytes;
         if (!own.ok || e.track.empty() || e.contest.empty()) return false;
         events.push_back(std::move(e));
     }

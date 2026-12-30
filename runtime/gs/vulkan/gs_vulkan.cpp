@@ -3,6 +3,7 @@
 #ifdef EOD_VULKAN
 #include "../../core/r7_audit.h"
 #include <algorithm>
+#include <bit>
 #include <array>
 #include "core/trace.h"
 #include <atomic>
@@ -1821,7 +1822,11 @@ void decode_level(const Env &e, int lvl, int w, int h, std::vector<uint32_t> &ou
     }
 }
 
-int tex_levels(const Env &e) { return (e.mmin >= 2 && e.mxl > 0) ? std::min(e.mxl, 6) + 1 : 1; }
+int tex_levels(const Env &e) {
+    if (e.mmin < 2 || e.mxl <= 0) return 1;
+    // A texture has no more levels than halvings down to 1x1; asking for more is a fatal error in the graphics driver.
+    return std::min({(int)e.mxl + 1, 7, (int)std::bit_width((unsigned)std::max({(int)e.tw, (int)e.th, 1}))});
+}
 
 ID3D11ShaderResourceView *host_texture(int idx, uint32_t native_alpha_high, alpha_order::Range &alpha, uint64_t &id);
 

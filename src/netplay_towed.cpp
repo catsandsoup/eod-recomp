@@ -85,6 +85,19 @@ bool get(netplay::Reader &r, Row &row) {
     return true;
 }
 
+void put(netplay::Writer &w, const Pedals &p) {
+    w.i16(std::clamp(p.steer, -1.f, 1.f), 32000.f);
+    for (float v : {p.gas, p.brake, p.handbrake}) w.u8(static_cast<uint32_t>(std::clamp(v, 0.f, 1.f) * 255.f));
+    w.u8(p.reverse);
+}
+bool get(netplay::Reader &r, Pedals &p) {
+    p.steer = std::clamp(r.i16(32000.f), -1.f, 1.f);
+    for (float *v : {&p.gas, &p.brake, &p.handbrake}) *v = float(r.u8()) / 255.f;
+    const uint32_t reverse = r.u8();
+    p.reverse = reverse;
+    return r.ok && reverse <= 1;
+}
+
 bool may_break(uint32_t) {
     return g_allowed || !netplay_hooks::event_active || !netplay_hooks::event_active() || !netplay_hooks::is_host || netplay_hooks::is_host();
 }

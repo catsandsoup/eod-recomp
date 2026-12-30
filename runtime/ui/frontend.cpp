@@ -500,7 +500,8 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
             const std::string model = it.id.substr(4);
             const int seat = std::clamp(car_browser_seat_, 0, 3);
             const bool lobby = net_ && session_kind_ == game_frontend::SessionKind::Online;
-            if (!lobby) {  // the lobby's car is not the one for Quick Race
+            if (!car_browser_for_.empty()) set_field_car(car_browser_for_, int(it.car_num));
+            else if (!lobby) {  // the lobby's car is not the one for Quick Race
                 split_seats_[seat].car_model = model;
                 split_seats_[seat].vehicle_num = it.car_num;
                 split_seats_[seat].paint = it.paint;
@@ -1068,8 +1069,16 @@ void Menu::cancel_join() {
     if (net_) net_->submit({game_frontend::Command::Kind::Cancel});
 }
 
-// The numbers the picked mode goes by, by id: how long, how many, which goal.
-std::vector<std::string> Menu::goals() {
+void Menu::pick_field_car(const std::string &rule) {
+    if (online_lobby()) choose_for_lobby(SubScreen::CarBrowser); else set_sub_screen(SubScreen::CarBrowser);
+    car_browser_seat_ = 0;
+    car_browser_for_ = rule;
+}
+void Menu::set_field_car(const std::string &rule, int number) {
+    if (online_lobby()) { lobby_option("set:" + rule + ":" + std::to_string(number)); return; }
+    (rule == "hunted_car" ? offline_rules_.hunted_car : offline_rules_.other_car) = number;
+}
+match_rules::ModeRuleGroup Menu::mode_group() {
     resolve_seats();
     uint32_t type = 0;
     const auto s = net_ ? net_->snapshot() : game_frontend::Snapshot{};
@@ -1080,7 +1089,11 @@ std::vector<std::string> Menu::goals() {
         for (size_t e = 0; e < events.size() && e < types.size(); ++e) if (events[e] == offline_event_) { type = types[e]; break; }
         break;
     }
-    const auto group = match_rules::classify_mode(offline_event_, type, offline_preset_);
+    return match_rules::classify_mode(offline_event_, type, uint8_t(offline_preset_));
+}
+// The numbers the picked mode goes by, by id: how long, how many, which goal.
+std::vector<std::string> Menu::goals() {
+    const auto group = mode_group();
     std::vector<std::string> out;
     if (match_rules::mode_uses_laps(group)) out.push_back("play_laps");
     if (match_rules::mode_uses_kills(group, offline_preset_)) out.push_back("play_kills");

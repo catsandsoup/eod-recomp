@@ -25,10 +25,12 @@ struct Rules {
     int targets = 0;       // 0 = default, -1 = ALL VS 1, 1..kMaxTargets = explicit target count
     int drivers = 0;       // dares: -1 easier, 1 harder computer drivers
     int difficulty = 0;    // computer drivers: 0 = the event's own, 1 Rookie, 2 Pro, 3 Veteran, 4 Champ, 5 Legend
-    bool operator==(const Rules &o) const {
-        return kills == o.kills && time_limit_s == o.time_limit_s &&
-               flags == o.flags && laps == o.laps && targets == o.targets && drivers == o.drivers && difficulty == o.difficulty;
-    }
+    int role = 0;          // field_plan::Role: which side the people play in Gauntlet and Detention
+    int hunted_car = 0;    // vehicle number the hunted side drives; 0 = the event's own hearse or bus
+    int other_car = 0;     // vehicle number of the model all other computer drivers take; 0 = the usual mix
+    int hunt = 0;          // computer drivers: 0 = as the event has it, 1 all go for whoever leads
+    int pairs = 0;         // Chain Race online: 1 = two people per chain, one in each car
+    bool operator==(const Rules &o) const = default;
 };
 
 constexpr int kNativeKills = 5, kMaxKills = 999;
@@ -36,6 +38,7 @@ constexpr int kMinTime = 30, kMaxTime = 3600;
 constexpr int kNativeFlags = 4, kMaxFlags = 99;
 constexpr int kMaxLaps = 50;
 constexpr int kTargetsAllVs1 = -1, kMaxTargets = 127;
+constexpr int kMaxVehicle = 0xFFFFFF;   // vehicle numbers, those of mods too
 
 inline constexpr const char *kDifficulty[] = {"Rookie", "Pro", "Veteran", "Champ", "Legend"};  // the game's own names
 
@@ -48,6 +51,11 @@ inline Rules clamp(Rules r) {
     else if (r.targets > kMaxTargets) r.targets = kMaxTargets;
     r.drivers = std::clamp(r.drivers, -1, 1);
     r.difficulty = std::clamp(r.difficulty, 0, 5);
+    r.role = std::clamp(r.role, 0, 2);
+    r.hunt = std::clamp(r.hunt, 0, 1);
+    r.pairs = std::clamp(r.pairs, 0, 1);
+    r.hunted_car = std::clamp(r.hunted_car, 0, kMaxVehicle);
+    r.other_car = std::clamp(r.other_car, 0, kMaxVehicle);
     return r;
 }
 
@@ -205,6 +213,11 @@ inline int online_targets(int chosen, ModeRuleGroup g, int cars) {
     if (chosen != 0 || !mode_uses_targets(g)) return chosen;
     return std::clamp((cars + (g == ModeRuleGroup::Soccer ? 8 : 4)) / (g == ModeRuleGroup::Soccer ? 16 : 8), 1, kMaxTargets);
 }
+
+// One side hunts, the other is hunted, and everybody may be on either.
+inline bool mode_has_sides(ModeRuleGroup g) { return g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention; }
+
+inline const char *hunted_name(ModeRuleGroup g) { return g == ModeRuleGroup::Detention ? "bus" : "hearse"; }
 
 inline bool mode_uses_tips_fuse(uint8_t preset_id, uint32_t rule_flags) {
     constexpr uint8_t kPresetTipsTag = 2;       // mutator::PRESET_TIPS_TAG

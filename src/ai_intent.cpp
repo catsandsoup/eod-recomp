@@ -590,4 +590,55 @@ Controls Brain::think(int self, const World &world, const Intent &intent, const 
     return out;
 }
 
+Dodge dodge(int self, const World &w, float steer, const Traits &raw) {
+    if (self < 0 || self >= static_cast<int>(w.cars.size()) || !w.cars[self].in || !known(steer)) return {steer, 0};
+    const Traits t = clean(raw);
+    const Car &me = w.cars[self];
+    const float speed = size(me.velocity);
+    if (speed < 5 || dot(me.velocity, me.forward) < 0) return {steer, 0};
+    const float look = mix(0.4f, 1.7f, t.intelligence), reach = speed * look + 6;
+    struct Thing { Vec at, velocity; float radius; };
+    std::array<Thing, 16> things;
+    size_t count = 0;
+    const auto add = [&](Vec at, Vec velocity, float radius) {
+        const Vec d = at - me.at;
+        if (count < things.size() && dot(d, me.forward) > 0 && size(d) < reach + radius) things[count++] = {at, velocity, radius};
+    };
+    for (const Obstacle &o : w.obstacles) add(o.at, o.velocity, o.radius + kCar * 0.55f);
+    for (int i = 0; i < static_cast<int>(w.cars.size()); ++i) {
+        const Car &c = w.cars[i];
+        // Racing side by side is not a hazard; a car that stands, or comes the other way, is.
+        if (i != self && c.in && dot(me.velocity - c.velocity, unit(me.velocity)) > std::max(6.0f, speed * 0.4f)) add(c.at, c.velocity, kCar);
+    }
+    if (!count) return {steer, 0};
+    const Ground *ground = w.ground && w.ground->ready() && w.ground->room(me.at) > 0 ? w.ground : nullptr;
+    const float tight = std::max(kTurning, speed * speed / kGrip), forward = std::atan2(me.forward.x, me.forward.z);
+    constexpr int kSteps = 8;
+    Dodge best{steer, 0};
+    float least = 1e30f, first = 1e9f;
+    for (int k = 0; k <= 16; ++k) {
+        const float turn = std::clamp(steer + (k + 1) / 2 * (k & 1 ? 0.125f : -0.125f), -1.0f, 1.0f);
+        float cost = std::fabs(turn - steer) * 0.6f, hits = 1e9f;
+        Vec p = me.at;
+        for (int s = 1; s <= kSteps; ++s) {
+            const float part = speed * look / kSteps;
+            // Hold the wheel for the first half and straighten it again after.
+            const float h = forward + turn * std::min(static_cast<float>(s), kSteps * 0.5f) * part / tight;
+            const Vec from = p;
+            p = p + Vec{std::sin(h), std::cos(h)} * part;
+            for (size_t i = 0; i < count; ++i) {
+                const Vec apart = from - (things[i].at + things[i].velocity * (look * (s - 1) / kSteps)), move = p - from - things[i].velocity * (look / kSteps);
+                const float when = std::clamp(-dot(apart, move) / std::max(dot(move, move), 1e-4f), 0.0f, 1.0f), gap = size(apart + move * when) - things[i].radius;
+                if (gap < 0) cost += 0.5f + std::min(-gap, 2.0f) * 0.5f, hits = std::min(hits, part * s);
+                else if (gap < 0.8f) cost += 0.1f * (1 - gap / 0.8f);
+            }
+            if (ground && ground->free_way(from, p, 1.0f) < part - 0.01f) { cost += 1.2f; hits = std::min(hits, part * s); break; }
+        }
+        if (cost < least - 1e-4f) least = cost, best.steer = turn, first = hits;
+        if (!k && hits > 1e8f) return {steer, 0};      // nothing in the way
+    }
+    if (first < speed * 1.1f) best.brake = std::clamp(1.2f - first / (speed * 1.1f), 0.2f, 1.0f) * mix(1.0f, 0.4f, t.risk_taking);
+    return best;
+}
+
 }  // namespace ai

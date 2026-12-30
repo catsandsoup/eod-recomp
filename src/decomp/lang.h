@@ -14,6 +14,8 @@
 void decomp_parity_args(unsigned given);  // which arguments the port gives its next call: bit n $a0 + n, bit 8 + n $f12 + n
 #endif
 
+extern "C" uint32_t eod_visual_car_slot_read(uint32_t address);  // src/visual_car_list.cpp
+
 namespace decomp_lang {
 
 // ---- numbers: no infinities, division by zero saturates (runtime/include/ee.h) ----
@@ -176,5 +178,10 @@ void tail_at(const Frame &frame, int32_t fn, A... a) { detail::args(a...); frame
 
 // A field behind the car records of a race setup, which moved when the grid grew past twenty (src/battle_layout.h kSetup*).
 inline int32_t setup_fix(int32_t a) { return static_cast<int32_t>(eod_setup_fix(static_cast<uint32_t>(a))); }
+// How much of a race setup to clear: `native` bytes, more when it is one of those that grew with the grid.
+inline int32_t setup_bytes(uint32_t setup, int32_t native) { return native + (eod_setup_is_wd(setup) ? static_cast<int32_t>(EOD_SETUP_GROWTH) : 0); }
+inline int32_t at_most(uint32_t n, int32_t most) { return static_cast<int32_t>(n) > most ? most : static_cast<int32_t>(n); }
+// The drawn car behind an entry of the original table of twenty; cars past it live in src/visual_car_list.cpp.
+inline int32_t visual_car(int32_t entry) { return static_cast<int32_t>(eod_visual_car_slot_read(static_cast<uint32_t>(entry))); }
 
 }  // namespace decomp_lang

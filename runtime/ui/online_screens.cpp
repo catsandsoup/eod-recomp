@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../../src/field_plan.h"
 #include "../../src/mutator_schema.h"
 #include "../../src/netplay_invariants.h"
 #include "../../src/netplay_online_wire.h"
@@ -590,6 +591,26 @@ class Online final : public ScreenPage {
         }
         open(std::move(d));
     }
+    static std::string side_text(int role, const std::string &hunted) {
+        return role == field_plan::kHunted ? "All drive a " + hunted : role == field_plan::kHunters ? "All against the " + hunted : "Host drives the " + hunted;
+    }
+    // Which side people play, and what the computer drivers drive.
+    void field_dialog() {
+        const auto *role = find_option("role"), *hunted = find_option("hunted_car"), *other = find_option("other_car");
+        Dialog d{.title = role ? "SIDES AND CARS" : "THEIR CARS", .text = role ? "Pick the sides and what everybody drives." : "What the computer drivers drive."};
+        if (role) {
+            const int now = std::atoi(role->value.c_str());
+            d.options.push_back({"Sides", side_text(now, role->help), [this, now, hunted = role->help] {
+                pick("Sides", "", "role", {{side_text(0, hunted), 0}, {side_text(1, hunted), 1}, {side_text(2, hunted), 2}}, now);
+            }});
+            if (hunted) d.options.push_back({"The " + role->help, hunted->value.empty() ? "Usual car" : hunted->value, [this] { menu_->pick_field_car("hunted_car"); }});
+        }
+        if (other) d.options.push_back({role ? "The others" : "Pick a car", other->value.empty() ? "Mixed" : other->value, [this] { menu_->pick_field_car("other_car"); }});
+        if ((role && role->value != "0") || (hunted && !hunted->value.empty()) || (other && !other->value.empty()))
+            d.options.push_back({"Default", "", [this] { for (const char *id : {"role", "hunted_car", "other_car"}) set(id, "0"); }});
+        d.options.push_back({"Close", "", {}});
+        open(std::move(d));
+    }
     int difficulty() const {
         const std::string v = option_value("difficulty");
         for (int i = 0; i < 5; ++i) if (v == match_rules::kDifficulty[i]) return i + 1;
@@ -623,15 +644,29 @@ class Online final : public ScreenPage {
                 pick(g.name, g.about, g.id, {{"Default", 0}, {name(g.a), g.a}, {name(g.b), g.b}, {name(g.c), g.c}}, 9999);
             }, [this, id = std::string(g.id)](int d) { option(id, d); })));
         }
+        if (const auto *pairs = find_option("pairs")) {
+            const bool two = pairs->value == "1";
+            a.items.push_back(hosted(setting_tile("pairs", "Per chain", two ? "Two players" : "One player", two ? "One in each car" : "The game steers the back car", 2,
+                                                  [this, two] { set("pairs", two ? "0" : "1"); }, [this, two](int) { set("pairs", two ? "0" : "1"); })));
+        }
         const int all = cars();
         Item ai = setting_tile("ai_bots", "Cars", all < 0 ? "Default" : std::to_string(all), all < 0 ? "Set by the game" : all > int(who_.size()) ? plural(all - int(who_.size()), "computer car", "computer cars") : "Players only", 2, [this] {
             pick("Cars", "", "ai_bots", car_choices(), s_.lobby_ai_count);
         }, [this](int d) { step_cars(d); });
         if (all >= 0) ai.bar = float(all) / float(battle_layout::kMaxCars);
         a.items.push_back(hosted(ai));
-        if (s_.lobby_ai_count != 0 && find_option("difficulty")) a.items.push_back(hosted(setting_tile("difficulty", "Drivers", option_value("difficulty"), "Skill level", 2, [this] {
-            pick("Drivers", "How good the computer drivers are.", "difficulty", {{"Rookie", 1}, {"Pro", 2}, {"Veteran", 3}, {"Champ", 4}, {"Legend", 5}}, difficulty());
+        if (s_.lobby_ai_count != 0 && find_option("difficulty")) a.items.push_back(hosted(setting_tile("difficulty", "Drivers", option_value("difficulty"), option_value("hunt") == "1" ? "Hunt the leader" : "Skill level", 2, [this] {
+            Dialog d{.title = "DRIVERS", .text = "How good the computer drivers are.", .focus = difficulty() - 1};
+            for (int i = 1; i <= 5; ++i) d.options.push_back({match_rules::kDifficulty[i - 1], i == difficulty() ? "Now" : "", [this, i] { set("difficulty", std::to_string(i)); }});
+            const bool hunt = option_value("hunt") == "1";
+            d.options.push_back({"Hunt the leader", hunt ? "On" : "Off", [this, hunt] { set("hunt", hunt ? "0" : "1"); }});
+            open(std::move(d));
         }, [this](int d) { option("difficulty", d); })));
+        if (const auto *other = find_option("other_car"); other && (s_.lobby_ai_count != 0 || find_option("role"))) {
+            const auto *role = find_option("role");
+            a.items.push_back(hosted(setting_tile("field", role ? "Sides and cars" : "Their cars", role ? side_text(std::atoi(role->value.c_str()), role->help) : other->value.empty() ? "Mixed" : other->value,
+                                                  role ? "Who drives what" : "For all computer drivers", 2, [this] { field_dialog(); })));
+        }
         if (s_.is_host || s_.dare) a.items.push_back(hosted(setting_tile("dare", "Dare", s_.dare ? "Playing one" : "Play one", s_.dare ? "First place wins the dare" : "Everyone drives the dare's car", 2, [this] { menu_->open_dares(frontend::DaresView::Pick); })));
 
         const auto *car = find_option("car"), *paint = find_option("paint");

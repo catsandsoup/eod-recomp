@@ -996,6 +996,7 @@ static void decomp_001A9018(void) {
     const int32_t self = arg(0);
     int32_t v27;
     int32_t v10 = i32(self);
+    Num result = 0.0f;
     if (v10 != 1) {
         int32_t v13 = i32(self + 4);
         int32_t v20 = v13 * 0xB4 + 0x4836D0;
@@ -1080,7 +1081,7 @@ static void decomp_001A9018(void) {
         u64(0x483DE0) = u64(0x483DF8);
         u64(0x483DE8) = u64(0x483E00);
         i32(0x483DF0) = i32(0x483E08);
-        call(f_001A8C30, 0x1A9298, self);
+        result = call_f(f_001A8C30, 0x1A9298, self);
         v10 = v13 * 0xB4 + 0x4836D0;
         int32_t v82 = frame.sp;
         if ((v10 & 7) == 0) {
@@ -1121,9 +1122,9 @@ static void decomp_001A9018(void) {
         u64(0x483DE8) = v96;
         i32(0x483DF0) = v97;
     }
-    return ret(v10);
+    return ret_f(result, v10);
 }
-DECOMP_PORT(001A9018, kDiffNoResult)
+DECOMP_PORT(001A9018, kDiffFloatRet | kDiffNoResult)
 
 static void decomp_001A93B8(void) {
     Frame frame(0x130);

@@ -19,6 +19,11 @@ inline std::vector<uint32_t> (*places)() = nullptr;                // every slot
 inline void (*step)() = nullptr;                        // once per world step, before the game's own
 inline void (*driven)(uint32_t car, bool ai) = nullptr; // after its driver has set the pedals
 inline void (*new_world)() = nullptr;                   // a new world is about to be built
+// The same moments for the hardest drivers and those who hunt the leader (src/race_drivers.cpp): any event, no match needed.
+inline void (*drivers_step)() = nullptr;
+inline void (*drivers_driven)(uint32_t car) = nullptr;
+inline void (*drivers_hit)(int by, int victim, float damage) = nullptr;
+inline void (*drivers_new_world)() = nullptr;
 // Offline: the event goes on although the local player is out of it, so its results wait (src/derby_referee.cpp).
 inline bool (*goes_on)() = nullptr;
 }  // namespace match_hooks

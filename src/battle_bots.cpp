@@ -15,6 +15,7 @@
 #include "grid_spawn.h"
 #include "mod_cars.h"
 #include "event_contract.h"
+#include "field_plan.h"
 #include "ring_spawn.h"
 #include "match_rules.h"
 #include "session_start.h"
@@ -675,29 +676,69 @@ void name_repeated_drivers(uint32_t description) {
 // Gauntlet and Detention with several targets, or without people: the game gives the hearse / bus to humans only, so
 // computer drivers take the wheel of the missing ones. The event then picks its targets by the car they sit in
 // (choose_targets, src/decomp_asymmetric_events.cpp). Online the host's grid already carries them.
-void seat_hunted_drivers(uint32_t description) {
+// With a side or a hunted car chosen in the setup (match_rules::Rules) the seats decide, not the cars: every computer
+// works the same ones out, and the host's grid says who drives what. The other computer drivers take the model chosen
+// for them, in any event.
+void seat_drivers(uint32_t description) {
     using namespace decomp_battle;
+    std::vector<bool> &hunted_seats = field_plan::seats();
+    hunted_seats.clear();
     if (!ram_object(description, battle_layout::setup_off(0x9A8))) return;
+    const match_rules::Rules &rules = match_rules::active();
     const uint32_t type = ee_r32(description + battle_layout::setup_off(0x9A4));
-    if (type != special_chassis::kGauntlet && type != special_chassis::kDetention) return;
     const bool online = netplay_hooks::event_active && netplay_hooks::event_active();
-    if (online && !(netplay_hooks::is_host && netplay_hooks::is_host())) return;
-    uint32_t hunted = 0;
-    if (!special_chassis::vehicle(type, hunted)) return;
+    const bool sides = type == special_chassis::kGauntlet || type == special_chassis::kDetention;
     const int n = std::min<int>(static_cast<int>(ee_r32(description + kDescOffCarCount)), static_cast<int>(battle_layout::kSetupCapacity));
-    const auto record = [&](int i) { return description + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride; };
-    const auto person = [&](int i) {
-        if (online && netplay_hooks::player_seat && netplay_hooks::player_seat(static_cast<uint32_t>(i))) return true;
-        const int32_t id = static_cast<int32_t>(ee_r32(record(i) + kCarOffDriverId));
+    const auto car = [&](int i) { return description + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride + 0x6Cu; };
+    const auto driver = [&](int i) { return ee_r32(description + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride + kCarOffDriverId); };
+    int first = -1;
+    const auto plays = [&](int i) {
+        if (online && netplay_hooks::player_seat) return netplay_hooks::player_seat(static_cast<uint32_t>(i));
         for (uint32_t h = 0; h < ee_r32(kHumanCount) && h < 8; ++h)
-            if (static_cast<int32_t>(ee_r32(kHumanTable + h * kRecordStride + 4)) == id) return true;
-        return id < 0;  // a ghost
+            if (ee_r32(kHumanTable + h * kRecordStride + 4) == driver(i)) return true;
+        return false;
     };
+    const auto ghost = [&](int i) { return static_cast<int32_t>(driver(i)) < 0; };
+    if (online && netplay_hooks::host_seat) first = netplay_hooks::host_seat();
+    else for (int i = 0; i < n && first < 0; ++i) if (plays(i)) first = i;
+
+    if (sides && n > 1 && (rules.role || rules.hunted_car || rules.other_car))
+        hunted_seats = field_plan::hunted_seats(n, match_rules::target_count(n, 1), !rules.role && !online && ee_r32(kHumanCount) > 1 ? field_plan::kHunted : rules.role, first, plays);
+    if (online && !(netplay_hooks::is_host && netplay_hooks::is_host())) return;   // the grid has the cars
+
+    // The paints of a model, one after the other.
+    const auto paints_of = [](int number) {
+        for (const auto &v : session_catalog::vehicles())
+            if (static_cast<int>(v.number) == number) {
+                auto all = session_catalog::paints(v.name);
+                return all.empty() ? std::vector<uint32_t>{v.number} : all;
+            }
+        return std::vector<uint32_t>{};
+    };
+    const std::vector<uint32_t> hunted_paints = paints_of(rules.hunted_car), other_paints = paints_of(rules.other_car);
+    size_t a = 0, b = 0;
+    if (!hunted_seats.empty()) {
+        uint32_t usual = 0;
+        special_chassis::vehicle(type, usual);
+        for (int i = 0; i < n; ++i) {
+            if (ghost(i) && !plays(i)) continue;
+            const uint32_t before = ee_r32(car(i));
+            if (hunted_seats[static_cast<size_t>(i)]) ee_w32(car(i), !hunted_paints.empty() ? hunted_paints[a++ % hunted_paints.size()] : usual ? usual : before);
+            else if (plays(i)) ee_w32(car(i), driver(i));      // a person's number is that of their own car
+            else if (!other_paints.empty()) ee_w32(car(i), other_paints[b++ % other_paints.size()]);
+        }
+        std::fprintf(stderr, "[roster] %d of %d seats are hunted\n", static_cast<int>(std::count(hunted_seats.begin(), hunted_seats.end(), true)), n);
+        return;
+    }
+    for (int i = 0; i < n && !other_paints.empty(); ++i)
+        if (!plays(i) && !ghost(i)) ee_w32(car(i), other_paints[b++ % other_paints.size()]);
+    uint32_t hunted = 0;
+    if (!sides || !special_chassis::vehicle(type, hunted)) return;
     int missing = n > 1 ? match_rules::target_count(n, 1) : 0;
-    for (int i = 0; i < n; ++i) missing -= special_chassis::drives(type, ee_r32(record(i) + 0x6C));
+    for (int i = 0; i < n; ++i) missing -= special_chassis::drives(type, ee_r32(car(i)));
     for (int i = 0; i < n && missing > 0; ++i) {
-        if (person(i) || special_chassis::drives(type, ee_r32(record(i) + 0x6C))) continue;
-        ee_w32(record(i) + 0x6C, hunted);
+        if (plays(i) || ghost(i) || special_chassis::drives(type, ee_r32(car(i)))) continue;
+        ee_w32(car(i), hunted);
         std::fprintf(stderr, "[roster] computer driver in seat %d takes the hunted car %u\n", i, hunted);
         --missing;
     }
@@ -722,7 +763,7 @@ extern "C" void f_001116E0(void) {
     if (std::exchange(pending_field, false)) mod_cars::assign_field(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_pre(description);
     keep_eve_field(description);
-    seat_hunted_drivers(description);
+    seat_drivers(description);
     eod_battle_001116E0();
     name_repeated_drivers(description);
     if (netplay_hooks::event_active && netplay_hooks::event_active()) netplay_hooks::roster_post(description);

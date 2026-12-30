@@ -27,6 +27,13 @@ uint32_t towed_by(uint32_t car);                    // also after the hitch brok
 bool read(const Link &link, Row &row);
 void put(netplay::Writer &w, const Row &row);
 bool get(netplay::Reader &r, Row &row);
+// A second person in the car behind, in a chain race for pairs. The computer that drives the front car owns the pair: it
+// simulates both cars and gets the rear person's pedals over the network. Without fresh pedals the car follows by itself.
+struct Pedals { float steer = 0, gas = 0, brake = 0, handbrake = 0; bool reverse = false; };   // steer: 1 full right
+inline constexpr uint64_t kPedalsLastUs = 1500000;
+void put(netplay::Writer &w, const Pedals &p);
+bool get(netplay::Reader &r, Pedals &p);
+inline bool (*rear_drives)(uint32_t car) = nullptr; // asked in the pulled car's own step; true: its pedals are set
 bool may_break(uint32_t car);                       // asked by the game before a hitch breaks
 
 class Follower {

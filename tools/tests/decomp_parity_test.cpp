@@ -12,6 +12,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -382,6 +385,7 @@ void ee_write128_slow(uint32_t a, const R128 *v) { for (int i = 0; i < 4; ++i) w
 void ee_service_interrupts(void) { step(); }
 void eod_awards_fix_humans(uint32_t record) { MEM_SW(record + 0x130C, static_cast<uint32_t>(g_round) + 7); }  // leaves a mark: both sides have to call it
 int32_t eod_last_man_survivors(uint32_t driver, int32_t rank) { return static_cast<int32_t>(shaped(mix(g_round + driver * 7ull + static_cast<uint32_t>(rank)))); }
+uint32_t eod_visual_car_slot_read(uint32_t address) { return MEM_LW(address); }
 void ee_break(uint32_t, uint32_t) { std::longjmp(g_out, 1); }
 void ee_call(uint32_t target) {
     answer(target, 0xFF, 0xFF);
@@ -408,6 +412,26 @@ void diff_run(uint32_t address, void (*replacement)(void), void (*)(void), unsig
     answer(address, 0, 0);
 }
 
+// Functions whose float result some caller of the original reads. A port of one that is not marked kDiffFloatRet would leave
+// a stale number there, and compare() would never look: a race that runs behind the loading screen, once.
+std::set<uint32_t> float_results() {
+    std::set<uint32_t> found;
+    for (const auto &file : std::filesystem::directory_iterator(EOD_GAME_CODE)) {
+        std::ifstream in(file.path());
+        std::set<uint32_t> open;  // called, and register f0 not yet read, set or lost since
+        for (std::string line; std::getline(in, line);) {
+            const size_t at = line.find("f_00");
+            const bool calls = at != std::string::npos && line.compare(at + 10, 3, "();") == 0;
+            const size_t set = line.find("FPR[0].");
+            const bool sets = set != std::string::npos && line.find(" = ", set) < set + 10 && line.find("FPR[0].", set + 7) == std::string::npos && line.find("if (") == std::string::npos;
+            if (set != std::string::npos && !sets && line.find("if (") == std::string::npos) found.insert(open.begin(), open.end());
+            if (set != std::string::npos || calls || line.find("ee_call") != std::string::npos || line.find("goto") != std::string::npos || line.starts_with("L_") || line.starts_with("}")) open.clear();
+            if (calls) open.insert(static_cast<uint32_t>(std::strtoul(line.c_str() + at + 2, nullptr, 16)));
+        }
+    }
+    return found;
+}
+
 int main(int argc, char **argv) {
     const uint64_t rounds = argc > 1 ? std::strtoull(argv[1], nullptr, 10) : 400;
     unsigned part = 0, parts = 0;
@@ -416,6 +440,8 @@ int main(int argc, char **argv) {
     size_t tested = 0;
     int failed = 0, thin = 0;
     uint64_t compared = 0;
+    const std::set<uint32_t> floats = float_results();
+    if (floats.empty()) return std::puts("no callers found in " EOD_GAME_CODE), 1;
     for (const Port &port : kPorts) {
         if (only && port.address != only) continue;
         if (parts && static_cast<size_t>(&port - kPorts) % parts != part - 1) continue;
@@ -442,6 +468,7 @@ int main(int argc, char **argv) {
             else if (compare(port.address, bad == 0)) ++bad;
         }
         compared += good;
+        if (floats.count(port.address) && !(g_flags & kDiffFloatRet)) ++bad, std::printf("  %06X returns a float that a caller reads: mark it kDiffFloatRet\n", port.address);
         if (bad) ++failed, std::printf("FAIL %06X: %llu of %llu rounds differ\n", port.address, static_cast<unsigned long long>(bad), static_cast<unsigned long long>(good));
         else if (good * 20 < rounds) ++thin, std::printf("thin %06X: only %llu rounds end\n", port.address, static_cast<unsigned long long>(good));
     }

@@ -33,6 +33,7 @@
 //   +0x1A00 wheels [4] x 0x54: [0] radius, +0x20 hub, +0x50 flags (0x80 tossed)
 //   +0x1BE8 wreck state (0 intact, 1..4 damaged, 10/11/12 wrecked)   +0x1BEC damage 0..1
 //   +0x1BF4 damage flash   +0x1BF8 cleared each call   +0x1C04 the side a wheel came off
+#include "field_plan.h"
 #include "battle_layout.h"
 #include "core/cpu.h"
 #include "core/diff_harness.h"
@@ -585,6 +586,7 @@ void apply_collision_damage() {
     if (netplay_impact_fixture::enabled())
         netplay_impact_fixture::contact(car, other, strength, before, lf(car + 0x1BEC), lwu(car + 0x1BE8));
     const float delta = fsub_ps2(now, before);
+    if (match_hooks::drivers_hit && delta > 0) match_hooks::drivers_hit(other, lw(car + 0x1DC), delta);
     if (match_hooks::hit && delta > 0) match_hooks::hit(other, lw(car + 0x1DC), delta);
     if (fcmp_lt(bf(kMinDelta), delta)) {
         sf(car + 0x1BF4, fmin_ps2(fadd_ps2(lf(car + 0x1BF4), fmul_ps2(delta, bf(kFlash))), bf(kHalf)));
@@ -717,7 +719,7 @@ void setup_damage_and_panels() {
     const bool network_player = netplay_hooks::remote_driver_car && netplay_hooks::remote_driver_car(car);
     const int bus = netplay_hooks::detention_bus_slot;
     const bool detention = bus >= 0 && netplay_hooks::event_active && netplay_hooks::event_active();
-    const bool player_rules = detention ? ee_r8(car + 0x252) == bus : who == kHuman || network_player;
+    const bool player_rules = detention ? ee_r8(car + 0x252) == bus || field_plan::hunted(static_cast<int>(ee_r8(car + 0x252))) : who == kHuman || network_player;
     if (player_rules) {
         call(f_00176768, 0x18B574);
         set(4, lw(reg(2) + 0x40));

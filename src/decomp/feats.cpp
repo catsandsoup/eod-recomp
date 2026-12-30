@@ -3,6 +3,8 @@
 #include "port.h"
 
 extern "C" {
+void f_002040E0(void);
+void f_00201728(void), f_002E03C8(void), f_002E0C80(void);
 void f_00119290(void), f_0011B960(void), f_0011DDA0(void), f_0011DEE0(void), f_001237B0(void), f_001252F0(void), f_00125388(void);
 void f_00125558(void), f_0012A270(void), f_0012DC38(void), f_00134DD0(void), f_00137940(void), f_00176768(void), f_001AFE90(void);
 void f_001AFEA0(void), f_001BBEE8(void), f_001BC348(void), f_001D9B60(void), f_00201638(void), f_002032E8(void), f_002034A0(void);
@@ -1108,3 +1110,153 @@ static void decomp_00204F68(void) {
     }
 }
 DECOMP_PORT(00204F68, kDiffNoResult)
+
+static void decomp_002056F8(void) {
+    Frame frame(0x30);
+    const int32_t self = arg(0);
+    int32_t v25;
+    if (call(f_002DE250, 0x20570C) == 0) {
+        v25 = 0;
+    } else {
+        i32(frame.sp) = 0;
+        call(f_002040E0, 0x205720, frame.sp);
+        int32_t v20 = call_at(i32(i32(self) + 0x20), 0x20573C, self, 0x405798 /* "value" */, 0xF);
+        v25 = i32(frame.sp) >= v20;
+    }
+    return ret(v25);
+}
+DECOMP_PORT(002056F8, 0)
+
+static void decomp_00205758(void) {
+    Frame frame(0x90);
+    const int32_t self = arg(0);
+    Num r64;
+    Num r65;
+    int32_t v128;
+    int32_t v7;
+    int32_t driver3;
+    Num r141;
+    int32_t v14;
+    int32_t v78;
+    Num r142;
+    int32_t v82;
+    int32_t driver4;
+    int32_t v21;
+    int32_t v22;
+    int32_t drivers;
+    int32_t v91;
+    int32_t driver;
+    int32_t v39;
+    Num r104;
+    Num r105;
+    int32_t driver2;
+    int32_t driver5;
+    int32_t v51;
+    int32_t v116;
+    int32_t driver6;
+    v7 = 0;
+    v14 = call(f_00176768, 0x20578C);
+    v21 = 0;
+    if (i32(v14 + 0x14) == 0x880421A) {
+        v22 = 0;
+        drivers = call(f_001BC348, 0x2057A8);
+        if (drivers > 0) {
+            if ((drivers & 1) != 0) {
+                driver = call(f_001BBEE8, 0x2057CC, 0);
+                v39 = call_at(i32(i32(driver) + 0x1C), 0x2057E0, driver);
+                if (i32(v39 + 0x1E0) == 0x50) {
+                    ++v22;
+                } else {
+                    driver2 = call(f_001BBEE8, 0x2057F4, 0);
+                    v51 = call_at(i32(i32(driver2) + 0x10), 0x205808, driver2);
+                    if (v51 != 0) {
+                        r64 = call_f_at(i32(i32(self) + 0x28), 0x20582C, self, 0x405798 /* "value" */, Num(10.0f));
+                        r65 = f32(v51 + 0x90);
+                        if (!(r65 < r64)) {
+                            ++v22;
+                            goto L205854;
+                        }
+                        if (0.0f <= r65) v7 = 1;
+                    }
+                    ++v22;
+                }
+L205854:
+                v21 = v7;
+                if (v22 >= drivers) return ret(v21);
+            }
+            for (;;) {
+                driver3 = call(f_001BBEE8, 0x205868, v22);
+                v78 = call_at(i32(i32(driver3) + 0x1C), 0x20587C, driver3);
+                v82 = v22 + 1;
+                if (i32(v78 + 0x1E0) != 0x50) {
+                    driver4 = call(f_001BBEE8, 0x205890, v22);
+                    v91 = call_at(i32(i32(driver4) + 0x10), 0x2058A4, driver4);
+                    if (v91 != 0) {
+                        v7 = 0;
+                        r104 = call_f_at(i32(i32(self) + 0x28), 0x2058CC, self, 0x405798 /* "value" */, Num(10.0f));
+                        r105 = f32(v91 + 0x90);
+                        v82 = v22 + 1;
+                        if (!(r105 < r104)) goto L2058F4;
+                        if (0.0f <= r105) {
+                            v7 = 1;
+                            goto L2058F4;
+                        }
+                    }
+                    v82 = v22 + 1;
+                }
+L2058F4:
+                driver5 = call(f_001BBEE8, 0x2058FC, v82);
+                v116 = call_at(i32(i32(driver5) + 0x1C), 0x205910, driver5);
+                if (i32(v116 + 0x1E0) == 0x50) {
+                    v22 += 2;
+                } else {
+                    driver6 = call(f_001BBEE8, 0x205924, v82);
+                    v128 = call_at(i32(i32(driver6) + 0x10), 0x205938, driver6);
+                    if (v128 != 0) {
+                        v7 = 0;
+                        r141 = call_f_at(i32(i32(self) + 0x28), 0x205960, self, 0x405798 /* "value" */, Num(10.0f));
+                        r142 = f32(v128 + 0x90);
+                        if (!(r142 < r141)) {
+                            v22 += 2;
+                            goto L205988;
+                        }
+                        if (0.0f <= r142) v7 = 1;
+                    }
+                    v22 += 2;
+                }
+L205988:
+                if (v22 >= drivers) break;
+            }
+        }
+        v21 = v7;
+    }
+    return ret(v21);
+}
+DECOMP_PORT(00205758, 0)
+
+static void decomp_002059C8(void) {
+    Frame frame(0x30);
+    const int32_t self = arg(0);
+    int32_t v33;
+    if (call(f_002DE250, 0x2059E0) == 0) {
+        v33 = 0;
+    } else {
+        int32_t v10 = call(f_002E0C80, 0x2059F0);
+        int32_t v14 = call(f_002E03C8, 0x2059F8);
+        int32_t v18 = call(f_00201728, 0x205A00, v14);
+        v33 = 1;
+        if (v10 + v18 < call_at(i32(i32(self) + 0x20), 0x205A20, self, 0x405798 /* "value" */, 0x64)) v33 = 0;
+    }
+    return ret(v33);
+}
+DECOMP_PORT(002059C8, 0)
+
+static void decomp_00205A48(void) {
+    return ret(0);
+}
+DECOMP_PORT(00205A48, 0)
+
+static void decomp_00205A50(void) {
+    return ret(0);
+}
+DECOMP_PORT(00205A50, 0)

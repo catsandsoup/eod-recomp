@@ -49,6 +49,7 @@ inline bool main_selection_active = false;
 inline bool (*race_order)(uint32_t *order, uint32_t cars) = nullptr;            // online: the host's running order replaces the one given
 inline void (*official_results)(unified_results::RaceResults &) = nullptr;      // online: the host's places, times and laps
 inline bool (*player_seat)(uint32_t slot) = nullptr;                            // online: a person drives this car, here or elsewhere
+inline int (*host_seat)() = nullptr;                                             // online: the seat of the host's own car, -1 none
 inline int (*last_man_out)(uint32_t slot) = nullptr;                            // online guest: 1 out, 0 still in, by the host; -1 decide here
 inline bool (*race_running)() = nullptr;                      // an online race is under way: nothing may pause it
 inline double world_rate = 1.0;   // online guest: how much faster or slower the world runs to meet the host's clock

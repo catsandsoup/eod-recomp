@@ -3,6 +3,7 @@
 #include "port.h"
 
 extern "C" {
+void f_00128AF0(void), f_0012A550(void), f_0012A608(void), f_0012BEB8(void), f_0012C0B0(void), f_0012F4F0(void);
 void f_00119290(void), f_0011B960(void), f_0011C7B0(void), f_0011DC10(void), f_0011DC30(void), f_0011DC70(void), f_0011E010(void);
 void f_00120A78(void), f_001252C0(void), f_00125388(void), f_00128940(void), f_00128958(void), f_00128A30(void), f_00129210(void);
 void f_00129260(void), f_00129338(void), f_00129558(void), f_00129B30(void), f_00129CD8(void), f_0012A1A0(void), f_0012A220(void);
@@ -1475,6 +1476,107 @@ static void decomp_0012AEE8(void) {
     return tail(f_0012AEF0, self, b, c, 0);
 }
 DECOMP_PORT(0012AEE8, kDiffNoResult)
+
+static void decomp_0012B9B8(void) {
+    Frame frame(0x650);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    int32_t v69;
+    int32_t v74;
+    int32_t i;
+    int32_t v15;
+    int32_t v87;
+    int32_t v26;
+    int32_t v91;
+    int32_t v34;
+    int32_t v35;
+    int32_t v99;
+    int32_t v38;
+    int32_t v43;
+    int32_t v109;
+    int32_t v110;
+    int32_t v111;
+    int32_t v114;
+    i = 0;
+    i32(frame.sp + 0x5A0) = b;
+    v15 = 0;
+L12BAF0:
+    for (;;) {
+        if (v15 >= call(f_0012A550, 0x12BAF8)) {
+            v26 = ~d != 0;
+            if (v26 < c) {
+                for (;;) {
+                    if (i <= 0) break;
+                    // More cars than kinds of car: once each was used, all may be used again.
+                    int32_t used = 0;
+                    while (used < i && i32(frame.sp + used * 4) != 0) ++used;
+                    if (used == i) for (used = 0; used < i; ++used) i32(frame.sp + used * 4) = 0;
+                    v34 = call(f_0012F4F0, 0x12BB24, 1, i);
+                    v35 = v34 * 4;
+                    v38 = v26 * 4;
+                    if (i32(frame.sp + v35) == 0) {
+                        ++v26;
+                        v43 = frame.sp + v35 + 0x2D0;
+                    } else {
+                        ++v26;
+                        for (;;) {
+                            v34 = v34 + 1 >= i ? 0 : v34 + 1;
+                            v35 = v34 * 4;
+                            if (i32(frame.sp + v35) == 0) {
+                                v43 = frame.sp + v35 + 0x2D0;
+                                break;
+                            }
+                        }
+                    }
+                    i32(v38 + self) = i32(v43);
+                    i32(frame.sp + v35) = 1;
+                    if (v26 >= c) break;
+                }
+            }
+            return ret(call(f_003A6130, 0x12BBA8, self, c, 4, 0x12C110));
+        }
+        v69 = call(f_0012A608, 0x12BA10, v15);
+        v74 = call(f_00128AF0, 0x12BA1C, i32(v69 + 4));
+        if (call(f_0012BEB8, 0x12BA2C, v74, i32(frame.sp + 0x5A0)) == 0) {
+            ++v15;
+        } else {
+            if (call(f_0012C0B0, 0x12BA3C, i32(v69 + 4)) != 0) {
+                ++v15;
+            } else {
+                v87 = i32(v74 + 4);
+                v91 = 0;
+                if (call(f_002DE250, 0x12BA4C) == 0) {
+                    ++v15;
+                    for (;;) {
+                        if (v91 >= call(f_0012A270, 0x12BABC)) break;
+                        v114 = call(f_0012A280, 0x12BAA8, v91);
+                        ++v91;
+                        if (v87 == i32(v114 + 4)) goto L12BAF0;
+                    }
+                } else {
+                    ++v15;
+                    for (;;) {
+                        if (v91 >= call(f_002E1BB0, 0x12BA7C)) break;
+                        v99 = call(f_002E4280, 0x12BA68, v91);
+                        ++v91;
+                        if (i32(v99 + 4) == v87) goto L12BAF0;
+                    }
+                }
+                v109 = i32(v69 + 4);
+                v110 = i * 4;
+                if (v109 != d) {
+                    v111 = frame.sp + v110;
+                    ++i;
+                    i32(v111 + 0x2D0) = v109;
+                    i32(v111) = 0;
+                }
+            }
+        }
+    }
+}
+DECOMP_PORT(0012B9B8, kDiffNoResult)
 
 static void decomp_0012BBD8(void) {
     Frame frame(0xB0);

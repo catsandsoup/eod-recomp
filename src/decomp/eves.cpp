@@ -3,6 +3,8 @@
 #include "port.h"
 
 extern "C" {
+void f_00112278(void), f_001125E8(void), f_00112948(void), f_001740E0(void), f_00201E58(void), f_00204148(void), f_00212F08(void);
+void f_00112270(void), f_001123D8(void), f_00112798(void), f_00120930(void), f_001218C0(void), f_00122AE8(void), f_001252F0(void), f_0012E870(void), f_002009B0(void), f_00212EE8(void);
 void f_00107D00(void), f_0010A2F8(void), f_00112D10(void), f_00112D48(void), f_00115AD0(void), f_00116AC8(void), f_00118970(void);
 void f_00119078(void), f_00119290(void), f_0011B8C8(void), f_0011B960(void), f_0011C278(void), f_0011C730(void), f_0011C7B0(void);
 void f_0011D6D0(void), f_0011DB60(void), f_0011DBB0(void), f_0011DBC0(void), f_0011DBD0(void), f_0011DBE0(void), f_0011DBF0(void);
@@ -26,7 +28,264 @@ void f_0039BD40(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void), f_0
 
 using namespace decomp_lang;
 
+constexpr int32_t kTrackerDrivers = 30;  // room for drivers in a tracker; the Eve's id stands behind them
+// Who drives what in an Eve; it grew with the grid (src/battle_layout.h).
+static void copy_davmap(int32_t to, int32_t from) {
+    for (int32_t at = 0; at < static_cast<int32_t>(battle_layout::kDavmapSize); at += 4) i32(to + at) = i32(from + at);
+}
+
 // EventSetupSelectInitial
+static void decomp_0011F9E8(void) {
+    Frame frame(0x90);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    const int32_t d = arg(3);
+    int32_t v32;
+    int32_t i;
+    int32_t v51;
+    int32_t v62;
+    int32_t v72;
+    int32_t j;
+    int32_t v80;
+    int32_t v91;
+    int32_t v95;
+    int32_t v99;
+    int32_t v100;
+    int32_t v103;
+    int32_t v106;
+    int32_t v110;
+    int32_t v114;
+    int32_t k;
+    int32_t v118;
+    int32_t m;
+    int32_t v132;
+    int32_t v143;
+    int32_t v147;
+    int32_t v151;
+    int32_t v152;
+    int32_t v155;
+    int32_t v158;
+    int32_t v162;
+    int32_t v166;
+    int32_t n;
+    int32_t v170;
+    int32_t v186;
+    int32_t v187;
+    int32_t v198;
+    int32_t v202;
+    int32_t v206;
+    int32_t v207;
+    int32_t v210;
+    int32_t v213;
+    int32_t v217;
+    int32_t v221;
+    int32_t v222;
+    int32_t v225;
+    int32_t v232;
+    i32(0x3C4BE4) = 1;
+    i32(0x4394F0) = c;
+    call(f_00120A18, 0x11FA34);
+    v32 = b + 0x448;
+    copy_davmap(0xA0000, b);
+    i = 0;
+    call(f_00120930, 0x11FB34);
+    v51 = i32(setup_fix(self + 0x9CC));
+    i32(0x4394F4) = i32(setup_fix(self + 0x9B0));
+    i32(0x4394F8) = v51;
+    call(f_00112270, 0x11FB4C, self);
+    call(f_00112798, 0x11FB58, v32, i32(b + 0x444));
+    if (i32(b + 0x444) > 0) {
+        v62 = i * 4;
+        for (;;) {
+            ++i;
+            i32(v62 + 0xBA000) = call(f_001123D8, 0x11FB78, i32(v32 + v62));
+            v62 = i * 4;
+            if (i >= i32(b + 0x444)) break;
+        }
+    }
+    v72 = i32(0x4394F0);
+    if (v72 != 0) {
+        if (v72 != 1) {
+            if (v72 != 2) {
+                v232 = i32(b + 0x444);
+                goto L11FE98;
+            }
+            v186 = 0;
+            v187 = call(f_0012E870, 0x11FDB4, 0x2824, 0x3EEAF8 /* "UncaringEveResultsTracker" */);
+            i32(v187) = 0x3EEC40;
+            call(f_00122AE8, 0x11FDCC, v187);
+            v198 = call(f_00125388, 0x11FDD4, i32(setup_fix(self + 0x9D0)));
+            v202 = call(f_00125558, 0x11FDDC, i32(v198 + 4));
+            v206 = i32(setup_fix(self + 0x9AC));
+            i32(v187 + 0x1898) = i32(v202);
+            v207 = i32(v202 + 0x70);
+            i32(v187 + 0x1794) = v206;
+            i32(v187 + 0xC) = v207;
+            if (v207 <= 0) {
+                v221 = i32(b);
+            } else {
+                v210 = i32(v187 + 0x1898);
+                for (;;) {
+                    v213 = call(f_001252F0, 0x11FE10, v210, v186);
+                    v217 = v186 * 4;
+                    ++v186;
+                    i32(v187 + v217 + 0x1798) = i32(v213);
+                    if (v186 >= i32(v187 + 0xC)) {
+                        v221 = i32(b);
+                        break;
+                    }
+                    v210 = i32(v187 + 0x1898);
+                }
+            }
+            v222 = 0;
+            v221 = at_most(v221, kTrackerDrivers);
+            i32(v187 + 0x181C) = v221;
+            if (v221 > 0) {
+                v225 = v222 * 4;
+                for (;;) {
+                    ++v222;
+                    i32(v187 + v225 + 0x1820) = i32(b + v225 + 4);
+                    v225 = v222 * 4;
+                    if (v222 >= i32(v187 + 0x181C)) break;
+                }
+            }
+            i32(0x3C4BF8) = v187;
+            i32(v187) = 0x3EEB50;
+            i32(v187 + 4) = 0;
+        } else {
+            m = 0;
+            v132 = call(f_0012E870, 0x11FCA8, 0x28A4, 0x3EEAD8 /* "UnorderedEveResultsTracker" */);
+            i32(v132) = 0x3EEC40;
+            call(f_00122AE8, 0x11FCC0, v132);
+            v143 = call(f_00125388, 0x11FCC8, i32(setup_fix(self + 0x9D0)));
+            v147 = call(f_00125558, 0x11FCD0, i32(v143 + 4));
+            v151 = i32(setup_fix(self + 0x9AC));
+            i32(v132 + 0x1898) = i32(v147);
+            v152 = i32(v147 + 0x70);
+            i32(v132 + 0x1794) = v151;
+            i32(v132 + 0xC) = v152;
+            if (v152 <= 0) {
+                v166 = i32(b);
+            } else {
+                v155 = i32(v132 + 0x1898);
+                for (;;) {
+                    v158 = call(f_001252F0, 0x11FD00, v155, m);
+                    v162 = m * 4;
+                    ++m;
+                    i32(v132 + v162 + 0x1798) = i32(v158);
+                    if (m >= i32(v132 + 0xC)) {
+                        v166 = i32(b);
+                        break;
+                    }
+                    v155 = i32(v132 + 0x1898);
+                }
+            }
+            n = 0;
+            v166 = at_most(v166, kTrackerDrivers);
+            i32(v132 + 0x181C) = v166;
+            if (v166 > 0) {
+                v170 = n * 4;
+                for (;;) {
+                    ++n;
+                    i32(v132 + v170 + 0x1820) = i32(b + v170 + 4);
+                    v170 = n * 4;
+                    if (n >= i32(v132 + 0x181C)) break;
+                }
+            }
+            i32(v132 + 0x28A0) = d;
+            i32(v132) = 0x3EEBC8;
+            call(f_001218C0, 0x11FD88, v132);
+            i32(0x3C4BF8) = v132;
+        }
+    } else {
+        j = 0;
+        v80 = call(f_0012E870, 0x11FBBC, 0x2820, 0x3EEAC0 /* "EveResultsTracker" */);
+        i32(v80) = 0x3EEC40;
+        call(f_00122AE8, 0x11FBD4, v80);
+        v91 = call(f_00125388, 0x11FBDC, i32(setup_fix(self + 0x9D0)));
+        v95 = call(f_00125558, 0x11FBE4, i32(v91 + 4));
+        v99 = i32(setup_fix(self + 0x9AC));
+        i32(v80 + 0x1898) = i32(v95);
+        v100 = i32(v95 + 0x70);
+        i32(v80 + 0x1794) = v99;
+        i32(v80 + 0xC) = v100;
+        if (v72 < v100) {
+            v103 = i32(v80 + 0x1898);
+            for (;;) {
+                v106 = call(f_001252F0, 0x11FC18, v103, j);
+                v110 = j * 4;
+                ++j;
+                i32(v80 + v110 + 0x1798) = i32(v106);
+                if (j >= i32(v80 + 0xC)) break;
+                v103 = i32(v80 + 0x1898);
+            }
+        }
+        v114 = at_most(i32(b), kTrackerDrivers);
+        k = 0;
+        i32(v80 + 0x181C) = v114;
+        if (v114 > 0) {
+            v118 = k * 4;
+            for (;;) {
+                ++k;
+                i32(v80 + v118 + 0x1820) = i32(b + v118 + 4);
+                v118 = k * 4;
+                if (k >= i32(v80 + 0x181C)) break;
+            }
+        }
+        i32(0x3C4BF8) = v80;
+    }
+    v232 = i32(b + 0x444);
+L11FE98:
+    call(f_00212EE8, 0x11FEA0, v32, v232);
+    call(f_002009B0, 0x11FEA8);
+    call(f_001740E8, 0x11FEB0);
+    return tail(frame, f_00120838, v32, i32(b + 0x444));
+}
+DECOMP_PORT(0011F9E8, kDiffNoResult)
+
+static void decomp_0011FEE8(void) {
+    Frame frame(0xA0);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    const int32_t c = arg(2);
+    if (c != 0) {
+        int32_t v19 = i32(0x3C4BF8);
+        call_at(i32(i32(v19) + 0x6C), 0x11FF3C, v19, c, c);
+    }
+    call(f_001740E0, 0x11FF50);
+    call(f_00201E58, 0x11FF58);
+    call(f_00204148, 0x11FF60);
+    int32_t v35 = i32(0x3C4BF8);
+    if (v35 != 0) {
+        call_at(i32(i32(v35) + 8), 0x11FF7C, v35, 3);
+        i32(0x3C4BF8) = 0;
+    }
+    const int32_t v52 = b + 0x448;
+    i32(setup_fix(self + 0x9B0)) = i32(0x4394F4);
+    copy_davmap(b, 0xA0000);
+    int32_t i = 0;
+    if (i32(b + 0x444) > 0) {
+        int32_t v71 = i * 4;
+        for (;;) {
+            ++i;
+            call(f_00112278, 0x1200B4, i32(v71 + 0xBA000));
+            v71 = i * 4;
+            if (i >= i32(b + 0x444)) break;
+        }
+    }
+    call(f_00212F08, 0x1200CC);
+    call(f_001125E8, 0x1200D8, v52, i32(b + 0x444));
+    int32_t v89 = call(f_00112948, 0x1200E0, self);
+    i32(0x3C4BEC) = 0;
+    i32(0x4394FC) = 0;
+    i32(0x3C4BE8) = 0;
+    i32(0x4394F4) = 0;
+    i32(0x3C4BE4) = 0;
+    return ret(v89);
+}
+DECOMP_PORT(0011FEE8, kDiffNoResult)
+
 static void decomp_00120650(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
@@ -2123,6 +2382,49 @@ static void decomp_00125298(void) {
     return ret(v4);
 }
 DECOMP_PORT(00125298, 0)
+
+static void decomp_001252F0(void) {
+    Frame frame(0x10);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    int32_t d = arg(3);
+    int32_t v16;
+    int32_t v20;
+    int32_t v22;
+    int32_t i = 0;
+    int32_t j = 0;
+    if (i32(0x3C4CF8) > 0) {
+        for (;;) {
+            d = 0x90000;
+            v16 = j * 0x28;
+            if (i32(v16 + 0x90004) != self) {
+                v20 = i32(0x3C4CF8);
+            } else {
+                v20 = i32(0x3C4CF8);
+                if (i32(v16 + 0x90024) != 0) {
+                    int32_t v21 = i != b;
+                    ++i;
+                    if (v21 == 0) {
+                        v22 = v16 + d;
+                        return ret(v22);
+                    }
+                }
+            }
+            ++j;
+            if (j >= v20) break;
+        }
+    }
+    call(f_00331DF0, 0x125374, 0x3EEFE0 /* "Eve: Chris sucks.  Tried to find eve %d, contest %d." */, self, b, d, i, self);
+    v22 = 0;
+    return ret(v22);
+}
+DECOMP_PORT(001252F0, 0)
+
+static void decomp_00125388(void) {
+    const int32_t self = arg(0);
+    return ret(self * 0x28 + 0x90000);
+}
+DECOMP_PORT(00125388, 0)
 
 static void decomp_001253A0(void) {
     return ret(i32(0x3C4CF8));

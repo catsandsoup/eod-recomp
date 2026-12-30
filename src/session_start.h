@@ -41,6 +41,7 @@ struct SessionRequest {
     int ai = -1;                   // Battle/Action AI count override (0..127), or -1 for native default
     int laps = -1;                 // 1..50: race lap override, or -1 for native rules
     match_rules::Rules rules{};    // kills= / time= / flags= / targets=: match end rules (0 = game default)
+    std::string hunted_model, other_model;  // hunted_car= / other_car= given by name, looked up at the start
     std::string place;             // career: free-roam place (career_place_index); default home
     int eve = -1;                  // career: run this Career Eve (index) as soon as free roam starts
     // Per-seat split-screen overrides (seats 0..3):

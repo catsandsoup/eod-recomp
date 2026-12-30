@@ -20,6 +20,7 @@
 #include "core/diff_harness.h"
 #include "match_rules.h"
 #include "soccer_teams.h"
+#include "field_plan.h"
 #include "special_chassis.h"
 #include "core/memory.h"
 #include "ee.h"
@@ -1308,7 +1309,11 @@ void decomp_001675C0(void) {
 void choose_targets(hunt::Targets &targets, uint32_t desc, uint32_t slot_addr) {
     const int32_t cars = lw(desc + kDescOffCarCount);
     const uint32_t type = lwu(desc + battle_layout::setup_off(0x9A4u));
-    targets.choose(cars, match_rules::target_count(cars, 1), lw(slot_addr), [&](int i) {
+    if (field_plan::chosen()) {       // the setup says who is hunted, whatever they drive
+        int want = 0;
+        for (int i = 0; i < cars; ++i) want += field_plan::hunted(i);
+        targets.choose(cars, want, field_plan::hunted(lw(slot_addr)) ? lw(slot_addr) : -1, field_plan::hunted);
+    } else targets.choose(cars, match_rules::target_count(cars, 1), lw(slot_addr), [&](int i) {
         return special_chassis::drives(type, lwu(desc + kDescOffRecords + static_cast<uint32_t>(i) * kCarRecordStride + 0x6Cu));
     });
     sw(slot_addr, static_cast<uint32_t>(targets.lead()));

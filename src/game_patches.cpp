@@ -354,6 +354,7 @@ extern "C" void f_001B5840(void) {
     race_results::tick();
     if (mutator_hooks::on_world_tick) mutator_hooks::on_world_tick();
     if (match_hooks::step) match_hooks::step();
+    if (match_hooks::drivers_step) match_hooks::drivers_step();
     const uint32_t flags = ee_r32(0x003C4190);
     // The inline feat targets the selected driver, not every world car:
     // 1B5C00 indexes 485230 by 485280; driver+4 is its car.

@@ -6,6 +6,7 @@
 #include "track_fire.h"
 #include "battle_driver.h"
 #include "chicken_weapon.h"
+#include "driver_eyes.h"
 #include "event_rules.h"
 #include "match_events.h"
 #include "mutator_hooks.h"
@@ -24,7 +25,6 @@
 #include <cstdio>
 #include <cstring>
 
-extern "C" void f_00212500(void);          // the ground under a point: triangle found last in $a0, point in and out, normal, surface
 extern "C" void f_001675C0(void);          // BattleMaster::respawn(master, slot)
 extern "C" void car_wreck_now(void);       // src/car_damage.cpp: car in $a0, by whom in $a1
 
@@ -164,22 +164,6 @@ void release() {   // the game's own handling back, when a match stops in a runn
 }
 
 // ---- The world, as its drivers see it ----
-// The ground is asked a few thousand times a step until every place a car can reach is known: a second or two.
-void survey() {
-    State &s = S();
-    if (s.ground.ready()) return;
-    constexpr uint32_t kCache = battle_layout::kScratch + 0x500u, kPoint = kCache + 0x10, kNormal = kCache + 0x20, kSurface = kCache + 0x30;
-    const EEState saved = g_ee;
-    ee_w32(kCache, 0xFFFFFFFFu);
-    const bool done = s.ground.survey([](float x, float z, float near_y) {
-        wf(kPoint, x); wf(kPoint + 4, near_y + 1); wf(kPoint + 8, z);
-        g_ee.r[4].ud[0] = kCache; g_ee.r[5].ud[0] = kPoint; g_ee.r[6].ud[0] = kNormal; g_ee.r[7].ud[0] = kSurface;
-        f_00212500();
-        return ai::Ground::Probe{g_ee.r[2].uw[0] != 0, rf(kPoint + 4), rf(kNormal + 4)};
-    }, 6000);
-    g_ee = saved;
-    if (done) std::fprintf(stderr, "[match] the drivers know the ground: %zu m2 to drive on\n", s.ground.cells() * 4);
-}
 void look_at_places() {
     State &s = S();
     s.edge.clear();
@@ -206,29 +190,14 @@ void look() {
     s.seen.assign(static_cast<size_t>(s.cars), {});
     s.obstacles.clear();
     for (int i = 0; i < s.cars; ++i) {
-        const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i));
-        if (!car) continue;
         ai::Car &c = s.seen[static_cast<size_t>(i)];
-        c.at = {rf(car + 0x88), rf(car + 0x90)};
-        c.velocity = {rf(car + 0x104), rf(car + 0x10C)};
-        c.forward = {rf(car + 0x7C), rf(car + 0x84)};
-        if (!std::isfinite(c.at.x + c.at.z + c.velocity.x + c.velocity.z + c.forward.x + c.forward.z)) { c = {}; continue; }
-        const match::CarState &m = s.match.car(i);
-        const bool wreck = wrecked(car);
-        c.role = m.role;
-        c.in = s.match.in(i) && !wreck;
+        if (!driver_eyes::look(i, c)) continue;
+        c.role = s.match.car(i).role;
+        c.in &= s.match.in(i);
         c.targetable = s.match.may_target(match::kNobody, i);
-        c.health = std::clamp(1 - rf(car + kDamage), 0.0f, 1.0f);
         if (!c.in) s.obstacles.push_back({c.at, 2.4f});
     }
-    // Chickens on their way: the original drivers never look for them (no use of the weapon list in src/decomp/ai_*.cpp).
-    const uint32_t weapons = std::min(ee_r32(battle_layout::kWeaponRegistryCount), battle_layout::kMaxCars);
-    for (uint32_t i = 0; i < weapons; ++i) {
-        const uint32_t weapon = ee_r32(battle_layout::kWeaponRegistry + i * 12 + 8), body = weapon - chicken_weapon::kInterface;
-        if (weapon <= chicken_weapon::kInterface || !chicken_weapon::valid(body, 0x228) || ee_r32(weapon) != 0x3F9528u || !ee_r32(body + 0x1F4)) continue;
-        const ai::Obstacle chicken{{rf(body + 0x88), rf(body + 0x90)}, 3, {rf(body + 0x104), rf(body + 0x10C)}};
-        if (std::isfinite(chicken.at.x + chicken.at.z + chicken.velocity.x + chicken.velocity.z)) s.obstacles.push_back(chicken);
-    }
+    driver_eyes::chickens(s.obstacles);
     s.zones.clear();
     for (const match::Zone &z : s.match.rules().zones) s.zones.push_back(z.shape);
 }
@@ -303,9 +272,7 @@ void begin(match::Rules rules, const match::Plot &plot, std::vector<uint8_t> rol
         if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i)))
             s.grid[static_cast<size_t>(i)] = mutator::make_yaw_pose(rf(car + 0x88), rf(car + 0x8C), rf(car + 0x90), std::atan2(rf(car + 0x7C), rf(car + 0x84)));
     }
-    std::vector<ai::Ground::Seed> stand;
-    for (int i = 0; i < s.cars; ++i) if (const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(i))) stand.push_back({{rf(car + 0x88), rf(car + 0x90)}, rf(car + 0x8C)});
-    s.ground.begin(stand);
+    driver_eyes::start(s.ground, s.cars);
     install(true);
     std::fprintf(stderr, "[match] \"%s\": %d cars, %zu roles, %zu zones\n", rules.name.c_str(), s.cars, rules.roles.size(), rules.zones.size());
 }
@@ -470,7 +437,7 @@ static void tick() {
         set_handling(i, p.mass, p.grip, p.speed, p.power);
     }
     burn_hay();
-    if (!guest()) survey();
+    if (!guest()) driver_eyes::survey(s.ground);
     look();
     draw();
 }
@@ -492,9 +459,7 @@ static void driven(uint32_t car, bool computer) {
             const ai::World world{s.now, s.seen, s.obstacles, s.zones, s.routes, s.edge, &s.ground};
             const ai::Controls c = s.brains[static_cast<size_t>(slot)].think(slot, world, m.wants, m.traits);
             for (int i = 0; i < s.cars; ++i) s.seen[static_cast<size_t>(i)].targetable = keep[static_cast<size_t>(i)];
-            // The brain's right is (fz, -fx); the game steers to its own right vector.
-            const float same = rf(car + 0x64) * rf(car + 0x84) - rf(car + 0x6C) * rf(car + 0x7C) >= 0 ? 1.0f : -1.0f;
-            battle_driver_controls(car, c.steer * same, c.gas, c.brake, c.handbrake, c.reverse ? -1 : -10);
+            driver_eyes::steer(car, c);
             if (c.fire && s.match.may_fire(slot)) battle_driver_fire(static_cast<uint32_t>(slot), car);
         }
     }

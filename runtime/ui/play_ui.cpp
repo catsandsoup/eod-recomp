@@ -9,6 +9,7 @@
 
 #include "../../src/battle_layout.h"
 #include "../../src/career_saves.h"
+#include "../../src/field_plan.h"
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
 #include "../../src/special_events.h"
@@ -196,6 +197,11 @@ class Play final : public HubPage, page_kit::Kit {
     const game_frontend::SplitSeatConfig &seat(int i) const { return menu_->split_seats()[size_t(std::clamp(i, 0, 3))]; }
     // The car the chooser has marked: the lobby's when it was opened from a lobby.
     bool has_car(const std::string &model, uint32_t number, bool career) const {
+        if (const std::string &rule = menu_->car_browser_for(); !rule.empty()) {
+            if (!menu_->online_lobby()) { const auto r = menu_->race_numbers().rules; return int(number) == (rule == "hunted_car" ? r.hunted_car : r.other_car); }
+            for (const auto &o : snap_.options) if (o.id == rule) return o.value == model;
+            return false;
+        }
         if (!menu_->online_lobby()) { const auto &s = seat(menu_->car_browser_seat()); return career ? number == s.vehicle_num : model == s.car_model; }
         if (career) return number == snap_.car_pic;
         for (const auto &c : snap_.car_catalog)
@@ -299,6 +305,8 @@ class Play final : public HubPage, page_kit::Kit {
         if (v == View::Race && split() && m.seat_devices().size() < 2) m.set_session_kind(SessionKind::Solo);  // left the seat screen alone
         if (v == View::Race) {
             goals_ = m.goals();
+            const auto group = m.mode_group();
+            hunted_ = match_rules::mode_has_sides(group) ? match_rules::hunted_name(group) : nullptr;
         }
         build();
         if (fresh) {
@@ -396,7 +404,8 @@ class Play final : public HubPage, page_kit::Kit {
             if (eve()) { race[1].note = "Or build a custom Eve"; race[1].value = "Random events"; }
             else for (const auto &g : goals_) race.push_back(number_cell(g));
             race.push_back(ai);
-            if (bots) race.push_back({.id = "drivers", .name = "Drivers", .note = "Skill level", .value = match_rules::kDifficulty[std::clamp(m.cfg().ai_difficulty, 1, 5) - 1]});
+            if (bots) race.push_back({.id = "drivers", .name = "Drivers", .note = m.race_numbers().rules.hunt ? "Hunt the leader" : "Skill level", .value = match_rules::kDifficulty[std::clamp(m.cfg().ai_difficulty, 1, 5) - 1]});
+            if ((bots || hunted_) && !eve()) race.push_back(field_cell());
             if (m.custom_rules_apply() && !eve()) race.push_back({.id = "rules", .name = "Custom rules", .note = "Weapons, physics", .value = n ? std::to_string(n) + " changed" : "Standard"});
             std::vector<Cell> who{{.id = "players", .name = "Players", .note = "Up to 4 players", .value = split() ? plural(humans(), "player", "players") : "1 player"}};
             for (int i = 0; i < humans(); ++i) who.push_back(car_cell(i));
@@ -561,6 +570,52 @@ class Play final : public HubPage, page_kit::Kit {
     void drivers_dialog() {
         Dialog d{.title = "DRIVERS", .text = "How good the computer drivers are. Saved for all Quick Races.", .focus = std::clamp(menu_->cfg().ai_difficulty, 1, 5) - 1};
         for (int i = 1; i <= 5; ++i) d.options.push_back({match_rules::kDifficulty[i - 1], drivers_about(i), [this, i] { set_drivers(i); }});
+        const bool hunt = menu_->race_numbers().rules.hunt;
+        d.options.push_back({"Hunt the leader", hunt ? "On, for this race" : "Off", [this, hunt] {
+            auto n = menu_->race_numbers();
+            n.rules.hunt = !hunt;
+            menu_->set_race_numbers(n);
+            drivers_dialog();
+            dialog_.focus = 5;
+            dialog_t_ = now_ - 1;
+        }});
+        open(std::move(d));
+    }
+    // Which side people play, and what the computer drivers drive.
+    std::string field_car(int number, const char *usual) const {
+        for (const auto &c : snap_.car_catalog) if (number && int(c.vehicle_num) == number) return car_name(c.model);
+        return usual;
+    }
+    static std::string side_text(int role, const std::string &hunted) {
+        return role == field_plan::kHunters ? "Against the " + hunted : "The " + hunted;
+    }
+    Cell field_cell() const {
+        const auto r = menu_->race_numbers().rules;
+        Cell c{.id = "field", .name = hunted_ ? "Sides and cars" : "Their cars", .note = "Set by the game", .value = "Mixed"};
+        if (r.other_car) { c.value = field_car(r.other_car, "Mixed"); c.note = "For all computer drivers"; }
+        if (hunted_) { c.value = side_text(r.role, hunted_); c.note = r.other_car ? "Against: " + field_car(r.other_car, "Mixed") : "You drive"; }
+        return c;
+    }
+    void field_dialog(int focus = 0) {
+        const auto r = menu_->race_numbers().rules;
+        Dialog d{.title = hunted_ ? "SIDES AND CARS" : "THEIR CARS", .text = hunted_ ? "Pick your side and what everybody drives." : "What the computer drivers drive.", .focus = focus};
+        const auto again = [this](int at) { field_dialog(at); dialog_t_ = now_ - 1; };
+        if (hunted_) {
+            d.options.push_back({split() ? "You all play" : "You play", side_text(r.role, hunted_), [this, again] {
+                auto n = menu_->race_numbers();
+                n.rules.role = n.rules.role == field_plan::kHunters ? field_plan::kUsual : field_plan::kHunters;
+                menu_->set_race_numbers(n);
+                again(0);
+            }});
+            d.options.push_back({"The " + std::string(hunted_), field_car(r.hunted_car, "Usual car"), [this] { menu_->pick_field_car("hunted_car"); }});
+        }
+        d.options.push_back({hunted_ ? "The others" : "Pick a car", field_car(r.other_car, "Mixed"), [this] { menu_->pick_field_car("other_car"); }});
+        if (r.role || r.hunted_car || r.other_car) d.options.push_back({"Default", "", [this] {
+            auto n = menu_->race_numbers();
+            n.rules.role = n.rules.hunted_car = n.rules.other_car = 0;
+            menu_->set_race_numbers(n);
+        }});
+        d.options.push_back({"Close", "", {}});
         open(std::move(d));
     }
     void number_dialog(const std::string &row) {
@@ -614,8 +669,9 @@ class Play final : public HubPage, page_kit::Kit {
             const bool cars = sub_ == Sub::CarBrowser, tracks = sub_ == Sub::MapBrowser, save = items_[size_t(c.item)].is_save_new;
             const std::string track = track_name(), mode = mode_name();
             const int driver = m.car_browser_seat();
+            const bool field_car = !m.car_browser_for().empty();
             m.activate_browser_item(c.item, *fx_);
-            if (!save) {  // on to the next step
+            if (!save && !field_car) {  // on to the next step
                 auto &next = pos_[int(View::Race) * 100 + split()];
                 if (cars) next = {1, split() ? std::min(driver + 2, humans()) : 2};
                 else next = {0, tracks ? 1 : 2};
@@ -634,6 +690,7 @@ class Play final : public HubPage, page_kit::Kit {
         else if (c.id == "players") players_dialog();
         else if (c.id == "rules") m.press("open_rules_drawer", *fx_);
         else if (c.id == "drivers") drivers_dialog();
+        else if (c.id == "field") field_dialog();
         else if (number(c.id)) number_dialog(c.id);
         else m.press(c.id, *fx_);  // a player's car
     }
@@ -779,6 +836,7 @@ class Play final : public HubPage, page_kit::Kit {
     Sub sub_ = Sub::None;
     std::array<int, 4> last_{-1, -1, -1, -1};
     std::vector<std::string> goals_;  // the number rows this mode uses
+    const char *hunted_ = nullptr;    // "bus", "hearse": the mode has two sides
     std::vector<Shelf> shelves_;
     std::vector<Menu::BrowserItem> items_;
     struct Line { std::string id, name, about, value; bool action = false; int part = 0; bool toggle = false; float meter = -1; };
@@ -806,7 +864,7 @@ void Play::draw_header() {
     std::string title = "EVE OF DESTRUCTION";
     if (view_ == View::Rules) title = upper(mode_name()) + " RULES";
     if (view_ == View::Join) title = "WHO IS PLAYING?";
-    if (view_ == View::Pick) title = sub_ == Sub::MapBrowser ? "CHOOSE A TRACK" : sub_ == Sub::ModeBrowser ? "CHOOSE A MODE" : split() ? "PLAYER " + std::to_string(menu_->car_browser_seat() + 1) + " CAR" : "CHOOSE A CAR";
+    if (view_ == View::Pick) title = sub_ == Sub::MapBrowser ? "CHOOSE A TRACK" : sub_ == Sub::ModeBrowser ? "CHOOSE A MODE" : menu_->car_browser_for() == "hunted_car" ? "THE HUNTED CAR" : !menu_->car_browser_for().empty() ? "THE OTHER CARS" : split() ? "PLAYER " + std::to_string(menu_->car_browser_seat() + 1) + " CAR" : "CHOOSE A CAR";
     const Style &big = main && tight ? kTitleSmall : kTitle;
     const float w = put(big, 96, main && tight ? 66.0f : 62.0f, kText, title);
     if (view_ == View::Join) return;

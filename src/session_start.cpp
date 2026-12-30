@@ -23,6 +23,7 @@
 #include "native_garage.h"
 #include "career_upgrades.h"
 #include "battle_bots.h"
+#include "field_plan.h"
 #include "special_chassis.h"
 #include "battle_layout.h"
 #include "battle_events.h"
@@ -826,6 +827,13 @@ void start() {
     const long car = find_car(P.req.car, P.req.paint);
     if (car < 0) { std::fprintf(stderr, "[SESSION] no vehicle '%s' paint %d\n", P.req.car.c_str(), P.req.paint); return; }
     P.car = (uint32_t)car;
+    for (const auto &[model, field] : {std::pair{&P.req.hunted_model, &match_rules::Rules::hunted_car}, {&P.req.other_model, &match_rules::Rules::other_car}}) {
+        if (model->empty()) continue;
+        const long number = find_car(*model, 0);
+        if (number < 0) { std::fprintf(stderr, "[SESSION] no vehicle '%s'\n", model->c_str()); return; }
+        P.req.rules.*field = static_cast<int>(number);
+        match_rules::set_active(P.req.rules);
+    }
     if (split)
         std::fprintf(stderr, "[SESSION] head-to-head request: track '%s' event '%s' vehicle %ld humans %d\n",
                      P.req.track.c_str(), event.c_str(), car, P.req.humans);
@@ -1085,6 +1093,10 @@ bool session_parse(const char *text, SessionRequest &out, std::string &err) {
         else if (key == "time") { if (!number(val, v) || (v != 0 && (v < match_rules::kMinTime || v > match_rules::kMaxTime))) { err = "bad time '" + val + "'"; return false; } r.rules.time_limit_s = (int)v; }
         else if (key == "flags") { if (!number(val, v) || v < 0 || v > match_rules::kMaxFlags) { err = "bad flags '" + val + "'"; return false; } r.rules.flags = (int)v; }
         else if (key == "difficulty") { if (!number(val, v) || v < 0 || v > 5) { err = "bad difficulty '" + val + "'"; return false; } r.rules.difficulty = (int)v; }
+        else if (key == "hunt") { if (!number(val, v) || v < 0 || v > 1) { err = "bad hunt '" + val + "'"; return false; } r.rules.hunt = (int)v; }
+        else if (key == "role") { if (!number(val, v) || v < 0 || v > 2) { err = "bad role '" + val + "'"; return false; } r.rules.role = (int)v; }
+        else if (key == "hunted_car") { if (!number(val, v)) r.hunted_model = val; else if (v >= 0 && v <= match_rules::kMaxVehicle) r.rules.hunted_car = (int)v; else { err = "bad hunted_car '" + val + "'"; return false; } }
+        else if (key == "other_car") { if (!number(val, v)) r.other_model = val; else if (v >= 0 && v <= match_rules::kMaxVehicle) r.rules.other_car = (int)v; else { err = "bad other_car '" + val + "'"; return false; } }
         else if (key == "targets") { if (!number(val, v) || v < match_rules::kTargetsAllVs1 || v > match_rules::kMaxTargets) { err = "bad targets '" + val + "'"; return false; } r.rules.targets = (int)v; }
         else if (key == "place") r.place = val;
         else if (key == "eve") { if (!number(val, v) || v < 0 || v > 63) { err = "bad eve '" + val + "'"; return false; } r.eve = (int)v; }
@@ -2045,7 +2057,7 @@ extern "C" void f_00120650(void) {
             for (uint32_t i = 0; i < pcount && i < battle_layout::kCapacity; ++i) {
                 const uint32_t rec = session + 0x2C + i * 0x78;
                 // The roster put this human in the event's own chassis (Gauntlet hearse, Detention bus): keep it.
-                if (ee_r32(rec) == 0x50 && special_chassis::drives(event_type, ee_r32(rec + 0x6C))) continue;
+                if (ee_r32(rec) == 0x50 && (field_plan::chosen() ? field_plan::hunted(int(i)) : special_chassis::drives(event_type, ee_r32(rec + 0x6C)))) continue;
                 if (ee_r32(rec) == 0x50 && (ee_r8(rec + 0x70) & 3) == 0) {
                     if (ee_r32(rec + 0x6C) != (uint32_t)override_car) {
                         ee_w32(rec + 0x6C, (uint32_t)override_car);

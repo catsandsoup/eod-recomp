@@ -318,6 +318,9 @@ constexpr Cut kCut[] = {
     {{"Backward Race", "bwd_race", 0x02002109, "Drive the whole race in reverse. Finish first to win."}, "Ashland Dennison", "external_table=c_backwards_race;laps=40;max_cars=10"},
     {{"Reverse Race", "reverse_race", 0x0020210D, "Race the track the other way around. Finish first to win."}, kEverywhere, "external_table=c_normal_race;laps=40;max_cars=14"},
     {{"Figure-8 Trailer Race", "figure8_trailer_race", 0x01002906, "Pull a trailer around a track that crosses itself. Finish first to win."}, kAllButWelch, "external_table=c_figure8_race;laps=50;max_cars=8"},
+    {{"Capture the Flag", "capture", 0x18006222, "Take the flag and bring it back. First to the target wins."}, kAllButWelch, "external_table=c_battle;max_cars=8"},
+    {{"King of the Ring", "king_of_ring", 0x18800216, "Stay in the ring to score. Most points wins."}, kAllButWelch, "external_table=c_battle;max_cars=8"},
+    {{"Egg Trailer Race", "egg_trailer_race", 0x3904, "Pull a trailer of eggs. Finish first to win."}, kAllButWelch, "external_table=c_normal_race;laps=30;max_cars=8"},
     // Not from the disc: its trailer, whip-around and shortcut flags in one type, on the jump course.
     {{"Everything Race", "everything_race", kEverythingRace, "Trailers, jumps and the shortcut, and you turn around every lap. Finish first to win."}, kAllButWelch, "external_table=c_jump_race;laps=30;max_cars=8"},
 };

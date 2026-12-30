@@ -619,6 +619,10 @@ int main() {
         CHECK(hub.race_numbers().rules.targets == 0);
         turn(hub, "play_targets", 1); CHECK(hub.race_numbers().rules.targets == match_rules::step_targets(0, 1));
         turn(hub, "play_targets", 1); CHECK(hub.race_numbers().rules.targets == 2);
+        hub.set_field_car("hunted_car", 505); hub.set_field_car("other_car", 14);
+        CHECK(hub.race_numbers().rules.hunted_car == 505 && hub.race_numbers().rules.other_car == 14);
+        hub.pick_field_car("other_car"); CHECK(hub.sub_screen() == Sub::CarBrowser && hub.car_browser_for() == "other_car");
+        hub.press("rules_back", fx); CHECK(hub.sub_screen() == Sub::None && hub.car_browser_for().empty());
         Effects go_fx;
         hub.press("launch_solo", go_fx);
         CHECK(go_fx.close && net->got.back().kind == CK::LaunchTransition);

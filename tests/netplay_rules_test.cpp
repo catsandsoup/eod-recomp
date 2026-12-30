@@ -1,7 +1,10 @@
 #undef NDEBUG  // the asserts below are the test, also in a release build
 #include "netplay_hooks.h"
 #include "event_contract.h"
+#include "field_plan.h"
 #include "match_rules.h"
+#include "netplay_wire.h"
+#include <algorithm>
 #include "netplay_event_completion.h"
 #include <array>
 #include <cassert>
@@ -15,6 +18,25 @@ int rules(){++calls;return shared_rules;}
 constexpr std::array<netplay_hooks::RaceRule,5> flags={
  netplay_hooks::Turbo,netplay_hooks::Chickens,netplay_hooks::Invincible,
  netplay_hooks::Durability,netplay_hooks::ManualRecovery};
+// Which seats are hunted, with people on any side.
+void sides(){
+ const auto count=[](const std::vector<bool>&v){return std::count(v.begin(),v.end(),true);};
+ const auto person=[](int i){return i==3||i==7||i==9;};
+ for(int cars:{1,2,10,24,64,128})for(int want:{1,2,8,50,127})for(int role:{0,1,2})for(int first:{-1,3,7}){
+  const auto v=field_plan::hunted_seats(cars,want,role,first,person);
+  assert(int(v.size())==cars&&count(v)>=1&&(cars==1||count(v)<cars));
+  if(role==field_plan::kHunters&&cars>3+3)for(int i=0;i<cars;++i)assert(!v[size_t(i)]||!person(i));
+  if(role==field_plan::kHunted)for(int i=0;i<cars&&cars>4;++i)assert(!person(i)||v[size_t(i)]);
+  if(role==field_plan::kUsual&&first>=0&&first<cars)assert(v[size_t(first)]);
+ }
+ assert(count(field_plan::hunted_seats(128,50,field_plan::kHunters,3,person))==50);
+ const auto all=[](int){return true;};
+ assert(count(field_plan::hunted_seats(8,1,field_plan::kHunters,0,all))==1);    // nobody else could be hunted
+ match_rules::Rules r{.kills=7,.targets=-1,.difficulty=5,.role=2,.hunted_car=505,.other_car=14,.hunt=1,.pairs=1};
+ netplay::Writer w;netplay::put_rules(w,r);
+ assert(int(w.b.size())==netplay::kRulesBytes);
+ netplay::Reader in(w.b.data(),w.b.size());assert(netplay::get_rules(in)==r);
+}
 // The retail event list 0x3C3A70 in its own order, with what each event has always been online and in the rules menu.
 void contracts(){
  using enum events::Online;
@@ -51,6 +73,7 @@ void contracts(){
 }
 int main(){
  contracts();
+ sides();
  using namespace netplay_hooks;
  // Disconnected hooks and an explicitly offline session preserve preferences.
  for(bool personal:{false,true})for(auto flag:flags)assert(rule(flag,personal)==personal);

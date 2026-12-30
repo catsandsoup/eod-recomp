@@ -20,7 +20,7 @@ namespace netplay {
 // 20: variable-sized, losslessly encoded room appearance with explicit baked dimensions.
 // 19: bounded baked room appearances with host verification.
 // 18: match_rules::targets wire field + <=1200B MTU packet chunking (K_GRID, K_BATTLE_STATE, K_EVENT_RESULTS, K_LOBBY).
-constexpr uint16_t kMagic = 0x7D3E, kProtocol = 28;
+constexpr uint16_t kMagic = 0x7D3E, kProtocol = 29;
 constexpr int kMaxPlayers = static_cast<int>(kMaxSlotBits);
 constexpr size_t kMaxDatagramBytes = 1200;
 constexpr size_t kOuterHeaderBytes = 4; // magic u16 + kind u8 + from u8
@@ -68,6 +68,8 @@ constexpr size_t kLiveRows = 10;
 constexpr uint8_t K_WATCH = K_LIVE + 1;
 // Host -> guests: event u32, then one page of match::Match::write() (event_rules.h): rules, roles and scores of the match.
 constexpr uint8_t K_MATCH = K_WATCH + 1;
+// Rear driver of a chained pair -> host, and host -> the guest who drives the front car: event u32, tick u32, slot u8, netplay_towed::Pedals.
+constexpr uint8_t K_PEDALS = K_MATCH + 1;
 // Chat from nobody: joined, left, wrecked, won.
 constexpr uint8_t kSystemChat = 254;
 // guest phase, reported in heartbeats
@@ -92,7 +94,9 @@ struct Reader {
     float i16(float scale) { return (float)(int16_t)u16() / scale; }
     std::string str() { size_t n = u8(); if (size_t(e - p) < n) { ok = false; return {}; } std::string s((const char *)p, n); p += n; return s; }
 };
-// Match end rules (lobby trailer and K_START trailer): kills u16, time limit seconds u16, flags u8, laps u8, targets i8.
+// Match end rules (lobby trailer and K_START trailer): kills u16, time limit seconds u16, flags u8, laps u8, targets i8, drivers i8,
+// difficulty u8, role u8, hunted car u32, other cars u32, hunt u8, pairs u8.
+constexpr int kRulesBytes = 20;
 inline void put_rules(Writer &w, const match_rules::Rules &r) {
     const match_rules::Rules c = match_rules::clamp(r);
     w.u16(static_cast<uint32_t>(c.kills)); w.u16(static_cast<uint32_t>(c.time_limit_s));
@@ -100,6 +104,7 @@ inline void put_rules(Writer &w, const match_rules::Rules &r) {
     w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.targets)));
     w.u8(static_cast<uint8_t>(static_cast<int8_t>(c.drivers)));
     w.u8(static_cast<uint32_t>(c.difficulty));
+    w.u8(static_cast<uint32_t>(c.role)); w.u32(static_cast<uint32_t>(c.hunted_car)); w.u32(static_cast<uint32_t>(c.other_car)); w.u8(static_cast<uint32_t>(c.hunt)); w.u8(static_cast<uint32_t>(c.pairs));
 }
 inline match_rules::Rules get_rules(Reader &r) {
     match_rules::Rules out;
@@ -109,6 +114,7 @@ inline match_rules::Rules get_rules(Reader &r) {
     if (r.p < r.e) out.targets = static_cast<int>(static_cast<int8_t>(r.u8()));
     if (r.p < r.e) out.drivers = static_cast<int>(static_cast<int8_t>(r.u8()));
     if (r.p < r.e) out.difficulty = static_cast<int>(r.u8());
+    if (r.p < r.e) { out.role = static_cast<int>(r.u8()); out.hunted_car = static_cast<int>(r.u32()); out.other_car = static_cast<int>(r.u32()); out.hunt = static_cast<int>(r.u8()); out.pairs = static_cast<int>(r.u8()); }
     return r.ok ? match_rules::clamp(out) : match_rules::Rules{};
 }
 inline void put_result_row(Writer &w, const EventResultRow &row) {

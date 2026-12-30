@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 extern "C" {
+void f_0021C658(void), f_0034CB98(void);
 void f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012F3C8(void), f_001D4F48(void);
 void f_002112B8(void), f_002112E8(void), f_00211378(void), f_002114B0(void), f_002114D0(void), f_002117E8(void), f_002117F0(void);
 void f_00212500(void), f_00212600(void), f_00213E80(void), f_0021CAF8(void), f_0021CD90(void), f_002E7D78(void), f_002E7E08(void);
@@ -1064,6 +1065,84 @@ static void decomp_0030CCB0(void) {
     return ret(self + 0x24);
 }
 DECOMP_PORT(0030CCB0, kDiffNoResult)
+
+static void decomp_0030CE28(void) {
+    Frame frame(0xD0);
+    const int32_t self = arg(0);
+    const int32_t b = arg(1);
+    int32_t v14;
+    int32_t v79;
+    int32_t v80;
+    int32_t v82;
+    int32_t v22;
+    int32_t v23;
+    Num r31;
+    Num r33;
+    Num r35;
+    uint64_t v38;
+    uint64_t v39;
+    uint64_t v40;
+    uint64_t v42;
+    int32_t v48;
+    int32_t v54;
+    int32_t v56;
+    int32_t v59;
+    v14 = call(f_002E8768, 0x30CE58, b);
+    v22 = visual_car(b * 4 + 0x3D1C90);
+    v23 = call(f_0021C658, 0x30CE74, v22);
+    call(f_0034CB98, 0x30CE80, v23, frame.sp);
+    r31 = f32(frame.sp);
+    r33 = f32(frame.sp + 8);
+    r35 = f32(frame.sp + 0x10);
+    v38 = u64(v14 + 8);
+    v39 = u64(v14 + 0x10);
+    v40 = u64(v14 + 0x18);
+    u64(self) = u64(v14);
+    u64(self + 8) = v38;
+    u64(self + 0x10) = v39;
+    u64(self + 0x18) = v40;
+    v42 = u64(v14 + 0x28);
+    u64(self + 0x20) = u64(v14 + 0x20);
+    u64(self + 0x28) = v42;
+    f32(frame.sp + 0x20) = r31;
+    f32(frame.sp + 0x24) = r33;
+    f32(frame.sp + 0x28) = r35;
+    v48 = i32(frame.sp + 0x28);
+    u64(self + 0x30) = u64(frame.sp + 0x20);
+    i32(self + 0x38) = v48;
+    i32(self + 0x3C) = b;
+    i32(frame.sp + 0x20) = 0;
+    i32(frame.sp + 0x24) = 0;
+    i32(frame.sp + 0x28) = 0;
+    i32(frame.sp + 0x30) = 0;
+    i32(frame.sp + 0x34) = 0;
+    i32(frame.sp + 0x38) = 0;
+    i32(frame.sp + 0x40) = 0;
+    i32(frame.sp + 0x44) = 0;
+    i32(frame.sp + 0x48) = 0;
+    call(f_0030CCB0, 0x30CF58, self, frame.sp + 0x20, frame.sp + 0x30, frame.sp + 0x40);
+    v54 = i32(0x3DC080);
+    i16(frame.sp + 0x50) = u16(v14 + 0x30);
+    v56 = call(f_00310C70, 0x30CF70, v54);
+    v59 = v56;
+    if (v59 != 0) {
+        v56 = call(f_0030B3D0, 0x30CF94, kKeep, v59, frame.sp + 0x20, frame.sp + 0x30, frame.sp + 0x40, frame.sp + 0x50);
+        if (v56 != 0) {
+            f32(v59 + 0x24) = 20.0f;
+            v79 = i32(0x3DC084);
+            v80 = i16(frame.sp + 0x50);
+            v82 = ((v59 - v54) * (int32_t)0xBA2E8BA3u) >> 2;
+            i32(v59 + 0x28) = 1;
+            v56 = call(f_0030C368, 0x30CFE8, v79, v82, v59, v59 + 0xC, v59 + 0x18, v80);
+            goto L30CFE8;
+        }
+    }
+    v82 = -1;
+L30CFE8:
+    i32(self + 0x40) = v82;
+    return ret(v56);
+}
+DECOMP_PORT(0030CE28, kDiffNoResult)
 
 static void decomp_0030D010(void) {
     Frame frame(0xA0);

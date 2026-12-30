@@ -118,6 +118,11 @@ private:
     bool started_ = false;
 };
 
+// For a car somebody else drives, the game's own race driver for one: the wheel it needs to miss the wrecks, chickens and
+// slow cars it is about to hit, as close to `steer` as will do; `brake` when there is no way past.
+struct Dodge { float steer = 0, brake = 0; };
+Dodge dodge(int self, const World &world, float steer, const Traits &traits);
+
 const char *name(Want w);
 bool parse(const char *text, Want &out);
 

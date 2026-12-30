@@ -284,6 +284,11 @@ public:
     bool custom_rules_apply() const;  // the engine runs them on a Battle, unless the mode has a match of its own
     std::string save_mode();              // keeps the rules as "My mode N"; returns the name
     int car_browser_seat() const { return car_browser_seat_; }
+    // The car page also picks what the computer drivers take: "hunted_car" or "other_car"; empty while a person picks.
+    const std::string &car_browser_for() const { return car_browser_for_; }
+    void pick_field_car(const std::string &rule);
+    void set_field_car(const std::string &rule, int number);
+    match_rules::ModeRuleGroup mode_group();
     std::vector<std::string> events_on(const std::string &track) const;  // the modes the game has on that track
     std::vector<std::string> tracks_with_events() const;
     std::string take_launch_error() { return std::exchange(launch_error_, {}); }
@@ -413,7 +418,7 @@ private:
     bool net_busy_ = false;  // a lobby or a failed join owns PLAY; refreshed by update()
     std::string launch_error_;
     SubScreen sub_screen_ = SubScreen::None, chooser_back_ = SubScreen::None;
-    void leave_chooser() { sub_screen_ = std::exchange(chooser_back_, SubScreen::None); }
+    void leave_chooser() { car_browser_for_.clear(); sub_screen_ = std::exchange(chooser_back_, SubScreen::None); }
     void take_seats(bool split, Effects &fx);  // the joined controllers onto the match's player ports
     std::unique_ptr<HubPage> dares_, screens_, online_, race_, setup_;
     struct RaceSetup { std::string track, event, map; uint8_t preset; game_frontend::MutatorDraft draft, base; };
@@ -424,6 +429,7 @@ private:
     int browser_cat_ = 0;
     size_t seats_checked_ = 0;  // size of the car list the seats were last checked against
     int car_browser_seat_ = 0;
+    std::string car_browser_for_;
     bool quick_rail_ = false;
     ModManager mods_;
     uint64_t now_ms_ = 0;

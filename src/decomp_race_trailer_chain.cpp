@@ -1886,9 +1886,11 @@ void decomp_001DB438(void) {
         target = fsub_ps2(target, damp_steer);
         target = fmin_ps2(target, bf(0x3F800000u));
         target = fmax_ps2(bf(0xBF800000u), target);
-        g_ee.fpr[12].f = target;
-        setu(4, car);
-        call(f_0018AA80, 0x001DB638u);
+        if (!netplay_towed::rear_drives || !netplay_towed::rear_drives(car)) {
+            g_ee.fpr[12].f = target;
+            setu(4, car);
+            call(f_0018AA80, 0x001DB638u);
+        }
     }
 
     setu(4, car);

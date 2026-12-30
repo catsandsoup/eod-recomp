@@ -21,7 +21,7 @@ using StartInfo = netplay_hooks::StartInfo;
 
 struct DesignFriend { std::string name, channel; };
 
-struct RosterSlot { uint32_t driver = 0, vehicle = 0; uint8_t owner = 0xFF; };   // owner 0xFF = AI
+struct RosterSlot { uint32_t driver = 0, vehicle = 0; uint8_t owner = 0xFF, rear = 0xFF; };   // owner 0xFF = AI; rear: who drives the car chained behind
 
 class Session : public game_frontend::Network {
 public:
@@ -84,6 +84,8 @@ public:
     const std::vector<EventResultRow> *event_results() const;
     int own_slot() const;                         // the grid seat of the driver here, -1 outside an event
     float results_seconds_left() const;
+    int host_seat() const;
+    bool rear_drives(uint32_t car);                             // the host's own car, -1 when it has none
     bool player_seat(uint32_t slot) const;             // a person drives this car, on whichever computer
     int last_man_out(uint32_t slot) const;             // netplay_hooks::last_man_out
     bool race_order(uint32_t *order, uint32_t cars);   // puts the host's running order over the one worked out here
