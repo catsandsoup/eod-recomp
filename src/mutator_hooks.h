@@ -119,6 +119,7 @@ inline void (*on_world_view)() = nullptr;
 inline void (*on_offline_world_construct)(uint32_t description) = nullptr;
 inline bool (*ground_snap_y)(float x, float z, float &out_y) = nullptr;
 inline void (*native_repair_car)(uint32_t car) = nullptr;
+inline void (*native_wreck_car)(uint32_t car) = nullptr;   // by the rules, by nobody: the car stops, the event counts it out
 inline void (*native_set_car_pose)(uint32_t car, const float pose_4x3[12]) = nullptr;
 inline void (*native_reset_slot_hud)(uint32_t slot) = nullptr;
 inline void (*native_detach_trailer)(uint32_t trailer_car) = nullptr;

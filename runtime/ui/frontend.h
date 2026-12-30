@@ -3,6 +3,8 @@
 // The pages (play_ui, menu_screens, race_screens, online_screens) draw themselves and ask this model for values and
 // changes; the overlay (overlay_core.cpp) feeds Input and applies Effects. Unit-tested by tests/frontend_menu_test.cpp.
 #pragma once
+#include <optional>
+#include <chrono>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -224,6 +226,8 @@ public:
     void cancel_join();
     void retry_join() { if (join_attempt_ && net_) submit_join(*join_attempt_); else cancel_join(); }
     void leave_online();
+    void quit_game();                         // closes the game; online the others are told first
+    bool in_online_game() const { return net_busy_; }
     void hide_garage_code(bool on) { garage_code_hidden_ = on; }
     void choose_for_lobby(SubScreen s);       // the track, mode or rules page for the lobby; Quick Race keeps its own set-up
     bool open_online_garage(Effects &fx);     // false: no car to work on
@@ -416,6 +420,7 @@ private:
     game_frontend::MutatorDraft mutator_draft_{}, draft_base_{};  // base: the mode as it was picked
     std::unique_ptr<HubPage> hub_;
     bool net_busy_ = false;  // a lobby or a failed join owns PLAY; refreshed by update()
+    std::optional<std::chrono::steady_clock::time_point> quit_at_;
     std::string launch_error_;
     SubScreen sub_screen_ = SubScreen::None, chooser_back_ = SubScreen::None;
     void leave_chooser() { car_browser_for_.clear(); sub_screen_ = std::exchange(chooser_back_, SubScreen::None); }

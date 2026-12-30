@@ -1166,7 +1166,8 @@ void career_warp_clear() {
     g_career_warp = PendingCareerWarp{};
 }
 
-void career_leave_hub_menu() { g_leave_hub_menu = g_active_menu_caller == 0x0036AB8Cu; }
+bool career_hub_menu_open() { return g_active_menu_caller == 0x0036AB8Cu; }
+void career_leave_hub_menu() { g_leave_hub_menu = career_hub_menu_open(); }
 
 PendingCareerWarp &career_warp_state() { return g_career_warp; }
 
@@ -1707,7 +1708,7 @@ extern "C" void f_00270C10(void) {
     }
     if (caller == 0x0036AB8Cu && g_leave_hub_menu) {
         g_leave_hub_menu = false;
-        log("career: hub left for the garage (4)");
+        log("career: hub left for a jump (4)");
         ret_s32(4);
         return;
     }

@@ -687,7 +687,7 @@ void Engine::hurt_leader() {
     if (!valid_ram(car, 0x1C34u) || ee_r32(car + 0x1BE8u) >= 10u || netplay_car::is_puppet(car)) return;
     const float damage = std::min(1.0f, rf(car + 0x1BECu) + kPerTick);
     wf(car + 0x1BECu, damage);
-    if (damage >= 1.0f) ee_w32(car + 0x1BE8u, 10u);
+    if (damage >= 1.0f) wreck_car_now(car);
 }
 
 void Engine::apply_slot_role(uint32_t slot, const RoleOverride &role) {

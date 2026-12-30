@@ -56,12 +56,6 @@ void repair_car_now(uint32_t car) {
     }
 }
 
-void wreck_car_now(uint32_t car) {
-    if (!valid_ram(car, 0x1C34u)) return;
-    wf(car + 0x1BECu, 1.0f);
-    ee_w32(car + 0x1BE8u, 10u);
-}
-
 bool point_in_trigger(const ActiveTriggerState &t, const float p[3]) {
     const float dx = p[0] - t.center[0];
     const float dy = p[1] - t.center[1];
@@ -140,6 +134,17 @@ void apply_tips_role(uint32_t slot, RoleId role, const std::vector<RoleOverride>
 }
 
 } // namespace
+
+void wreck_car_now(uint32_t car) {
+    if (!valid_ram(car, 0x1C34u)) return;
+    // The two values alone leave a wreck that drives on. A copy of someone else's car is wrecked by its own computer.
+    if (mutator_hooks::native_wreck_car && !netplay_car::is_puppet(car)) {
+        mutator_hooks::native_wreck_car(car);
+        return;
+    }
+    wf(car + 0x1BECu, 1.0f);
+    ee_w32(car + 0x1BE8u, 10u);
+}
 
 void TriggerSystem::reset() {
     defs_.clear();

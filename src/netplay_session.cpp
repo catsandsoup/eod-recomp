@@ -2124,6 +2124,11 @@ struct Session::Impl {
         if (preset != mutator::PRESET_STANDARD) return mutator::preset_label(preset);
         return (role == Role::Host) ? event_pick : lobby_event;
     }
+    // The lobby itself shows a saved mode by the name its host gave it; the public list does not.
+    std::string mode_in_lobby() const {
+        const bool own = (role == Role::Host ? gametype_preset : lobby_gametype_preset) == mutator::PRESET_CUSTOM_JSON;
+        return own && !host_mutator_draft.name.empty() ? host_mutator_draft.name : mode_display_name();
+    }
     std::string battle_event_for_track(const session_catalog::Track *t) const {
         if (!t) return {};
         if (!maps.id.empty()) return t->human_battle_contest;
@@ -2747,7 +2752,7 @@ game_frontend::Snapshot Session::snapshot() const {
             s.options.push_back({"ai_bots","CARS",ai_label(d.ai_count),s.phase == S::Phase::Lobby && !d.human_battle(),"All cars together, players included. OFF: players only."});
             s.options.push_back({"public_lobby", "WHO CAN JOIN", d.public_lobby ? "ANYONE" : "CODE ONLY", lobby, "ANYONE puts this lobby in the public lobby list. CODE ONLY needs your Garage Code."});
             s.options.push_back({"track", "TRACK", d.track_name.empty() ? "Loading game data..." : d.track_name, d.maps.id.empty(), ""});
-            s.options.push_back({"mode", "MODE", d.mode_display_name(), s.phase == S::Phase::Lobby,
+            s.options.push_back({"mode", "MODE", d.mode_in_lobby(), s.phase == S::Phase::Lobby,
                                  d.gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.gametype_preset) : ""});
         } else {
             for (auto &p : d.lobby_players) {
@@ -2785,7 +2790,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 s.options.push_back({"targets","TARGETS",match_rules::targets_label(d.lobby_match.targets),false,"Host only."});
             s.options.push_back({"ai_bots","CARS",ai_label(d.lobby_ai_count),false,"Host only."});
             s.options.push_back({"track", "TRACK", d.lobby_track, false, "Host only."});
-            s.options.push_back({"mode", "MODE", d.mode_display_name(), false,
+            s.options.push_back({"mode", "MODE", d.mode_in_lobby(), false,
                                  d.lobby_gametype_preset != mutator::PRESET_STANDARD ? mutator::preset_description(d.lobby_gametype_preset) : "Host only."});
         }
         if (dare) {
@@ -3566,6 +3571,7 @@ void Session::submit(game_frontend::Command c) {
     }
     case K::CareerWarp: {
         career_warp_arm(static_cast<int>(c.value), -1, 2);
+        career_leave_hub_menu();
         break;
     }
     case K::CareerSaveNow: {

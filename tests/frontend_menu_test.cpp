@@ -829,6 +829,18 @@ int main() {
         net->snap.career_save_ok = true;
         press(cm, "leave"); answer(cm, 1);
         CHECK(net->got.size() >= 2 && net->got[net->got.size() - 2].kind == CK::CareerSaveNow && net->got.back().kind == CK::LaunchTransition && net->got.back().transition.target == 1 && cm.nav_index() == 0);
+        // Quit game: asks with Cancel first, saves a Career first and stays when that fails
+        cm.open(); cm.set_quick_rail(true);
+        CHECK(shows(cm, "quit_game"));
+        sent = net->got.size();
+        press(cm, "quit_game");
+        CHECK(asking(cm) && !push(cm).quit && net->got.size() == sent && cm.quick_rail_open());
+        net->snap.career_save_ok = false;
+        press(cm, "quit_game");
+        CHECK(!answer(cm, 1).quit && !cm.update(none()).quit && net->got.back().kind == CK::CareerSaveNow && cm.quick_rail_open());
+        net->snap.career_save_ok = true;
+        press(cm, "quit_game");
+        CHECK((answer(cm, 1).quit || cm.update(none()).quit) && net->got.back().kind == CK::CareerSaveNow);
         // an Eve race: nothing that would lose the Eve without asking, and the way out of a hang
         net->snap.ee_state = 7;
         cm.open(); cm.set_quick_rail(true);
