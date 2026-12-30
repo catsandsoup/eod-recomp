@@ -556,6 +556,27 @@ TriggerSystem::TickResult TriggerSystem::tick_host(
     return res;
 }
 
+// A guest's own car: the host sees only a copy of it and cannot hurt it.
+void TriggerSystem::tick_guest(float dt, int local_slot) {
+    const uint32_t car = local_slot >= 0 && local_slot < static_cast<int>(kMaxSlots) ? netplay_car::car_of_slot(static_cast<uint32_t>(local_slot)) : 0u;
+    if (!car_alive(car)) return;
+    if (eliminated_mask_[static_cast<size_t>(local_slot)]) {
+        mutator_hooks::slots[static_cast<size_t>(local_slot)].feat_bits &= ~FB_INVINCIBLE;
+        wreck_car_now(car);
+        return;
+    }
+    float pos[3];
+    read_car_pos(car, pos);
+    for (size_t i = 0; i < states_.size() && i < defs_.size(); ++i) {
+        const auto &st = states_[i];
+        if (!st.active || st.kind != TriggerKind::RingOut || defs_[i].dps_outside <= 0.0f) continue;
+        if (std::hypot(pos[0] - st.center[0], pos[2] - st.center[2]) <= st.radius) continue;
+        const float damage = std::clamp(rf(car + 0x1BECu) + defs_[i].dps_outside * dt, 0.0f, 1.0f);
+        wf(car + 0x1BECu, damage);
+        if (damage >= 1.0f) wreck_car_now(car);
+    }
+}
+
 void TriggerSystem::apply_remote(const TriggerSyncPacket &pkt, int local_slot, uint32_t slot_count) {
     states_ = pkt.triggers;
     eliminated_mask_ = pkt.eliminated_mask;

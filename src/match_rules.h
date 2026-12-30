@@ -189,9 +189,12 @@ inline bool mode_uses_laps(ModeRuleGroup g) {
     return g == ModeRuleGroup::Race || g == ModeRuleGroup::Gauntlet || g == ModeRuleGroup::Detention;
 }
 
-inline bool mode_uses_kills(ModeRuleGroup g, uint8_t preset_id = 0) {
-    constexpr uint8_t kPresetCustomJson = 7; // mutator::PRESET_CUSTOM_JSON
-    return g == ModeRuleGroup::Battle || preset_id == kPresetCustomJson;
+// rule_flags: of the party mode. Tips, Infection and a last-car-running match have an end of their own.
+inline bool mode_uses_kills(ModeRuleGroup g, uint8_t preset_id = 0, uint32_t rule_flags = 0) {
+    constexpr uint8_t kDestructionWare = 4, kFiesta = 5, kCustomJson = 7;            // mutator::PRESET_*
+    constexpr uint32_t kOwnEnd = 0x40000000u | 0x10000000u | 0x04000000u;            // mutator::RF_TIPS_TAG, RF_INFECTION_TAG, RF_PUSH_OFF
+    if (rule_flags & kOwnEnd) return false;
+    return g == ModeRuleGroup::Battle || preset_id == kDestructionWare || preset_id == kFiesta || preset_id == kCustomJson;
 }
 
 inline bool mode_uses_time_limit(ModeRuleGroup g) {

@@ -555,6 +555,7 @@ void test_presets_and_trigger_wire_codec() {
     for (uint8_t id = mutator::PRESET_TIPS_TAG; id <= mutator::PRESET_CUSTOM_JSON; ++id) {
         if (!mutator::preset_offered(id)) { mutator::GametypeConfig none; require(!mutator::build_preset(id, none), "a retired mode builds nothing"); continue; }
         mutator::GametypeConfig p;
+        if (id == mutator::PRESET_CUSTOM_JSON && !std::getenv("EOD_GAMETYPE_JSON")) { require(!mutator::build_preset(id, p), "a mode of one's own is never another mode in disguise"); continue; }
         require(mutator::build_preset(id, p), "built-in preset constructs cleanly");
         netplay::Writer w;
         mutator::put_mutator_config(w, p);
@@ -678,8 +679,60 @@ void test_last_car_wins() {
     require(!r.update(cars({0, 1})) && r.update(cars({})) && r.places(2).size() == 2, "the last two at once still end it");
     eng.set_config(mutator::make_tips_tag_preset());
     eng.on_world_bound(41, 1u, true, 0);
-    require(!mutator_hooks::last_car_wins, "other party modes keep their rules");
+    require(mutator_hooks::last_car_wins && !mutator_hooks::kills_decide(), "Tips is over when one car is left");
+    eng.set_config(mutator::make_infection_preset());
+    eng.on_world_bound(42, 1u, true, 0);
+    require(!mutator_hooks::last_car_wins && mutator_hooks::infection.on && !mutator_hooks::kills_decide(), "Infection goes by who is healthy");
+    eng.set_config(mutator::make_fiesta_roulette_preset());
+    eng.on_world_bound(43, 1u, true, 0);
+    require(mutator_hooks::kills_decide(), "Fiesta Roulette is a Battle to a number of kills");
     eng.clear_config();
+}
+
+// What the rules page sets for everybody holds in modes with roles and in modes with rounds.
+void test_rules_reach_every_mode() {
+    std::memset(g_ram, 0, EE_RAM_SIZE);
+    constexpr uint32_t kCar[3] = {0x00140000, 0x00144000, 0x00148000};
+    ee_w32(0x0048522C, 3);
+    ee_w32(0x00494D28, 3);
+    for (uint32_t i = 0; i < 3; ++i) { ee_w32(battle_layout::kParticipantTable + 4 * i, kCar[i]); wf(kCar[i] + 0x88, 200.0f * float(i)); }
+    auto &eng = mutator::engine();
+    for (auto make : {mutator::make_tips_tag_preset, mutator::make_infection_preset, mutator::make_destructionware_preset}) {
+        auto cfg = make();
+        cfg.shuffle_rounds = false;
+        cfg.base_feats |= mutator::FB_TURBO;
+        cfg.base_traits.gravity_scale = 0.5f;
+        cfg.base_traits.chicken_reload_sec = 6.0f;
+        eng.set_config(cfg);
+        eng.on_world_bound(50, 7u, true, 0);
+        eng.tick(1); eng.tick(2);
+        const bool rounds = !cfg.micro_rounds.empty() && cfg.roles.empty();
+        for (int i = 0; i < 3; ++i) {
+            const auto &st = mutator_hooks::slots[size_t(i)];
+            require(near(st.traits.gravity_scale, rounds ? 0.5f * cfg.micro_rounds[0].traits.gravity_scale : 0.5f), "gravity for everybody holds");
+            require(st.traits.chicken_reload_sec > 2.0f * 1.2f, "the reload time holds");
+            require((st.feat_bits & mutator::FB_TURBO) != 0, "turbo for everybody holds");
+        }
+    }
+    // Offline the rules are set while the event is being built: the game still counts the cars of the event before it.
+    mutator::GametypeConfig all;
+    all.base_traits.gravity_scale = 0.5f;
+    ee_w32(0x0048522C, 1);
+    eng.set_config(all);
+    eng.on_world_bound(52, 7u, true, 0, 3);
+    ee_w32(0x0048522C, 3);
+    eng.tick(1);
+    require(near(mutator_hooks::slots[2].traits.gravity_scale, 0.5f) && mutator_hooks::slots[2].active, "the rules hold for every car, not only for those of the event before");
+    eng.set_config(mutator::make_infection_preset());
+    eng.on_world_bound(51, 7u, true, 0);
+    eng.tick(1); eng.tick(2);
+    require(!mutator_hooks::infection.over, "two are healthy");
+    wf(kCar[1] + 0x88, 1.0f); eng.tick(3);
+    require(mutator_hooks::slots[1].role == mutator::RoleId::Infected && !mutator_hooks::infection.over, "one is left");
+    eng.tick(1 + 180 * 60);
+    require(mutator_hooks::infection.over && mutator_hooks::infection.places == std::vector<uint32_t>({2, 0, 1}), "who stayed healthy wins, then who infected most");
+    eng.clear_config();
+    require(!mutator_hooks::infection.on, "the next event starts clean");
 }
 
 void test_halo_infection_tag() {
@@ -1100,6 +1153,7 @@ int main() {
     test_presets_and_trigger_wire_codec();
     test_shrinking_zone();
     test_last_car_wins();
+    test_rules_reach_every_mode();
     test_halo_infection_tag();
     test_ctf_flag_and_stop_and_go();
     test_chain_tether_and_trailer_detach();

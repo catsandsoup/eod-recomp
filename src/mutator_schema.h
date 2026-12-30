@@ -82,7 +82,7 @@ struct PhysicsTraits {
             return std::isfinite(v) ? std::clamp(v, lo, hi) : def;
         };
         gravity_scale        = clamp_f(gravity_scale, 0.10f, 4.00f, 1.0f);
-        mass_scale           = clamp_f(mass_scale, 0.25f, 5.00f, 1.0f);
+        mass_scale           = clamp_f(mass_scale, 0.40f, 5.00f, 1.0f);
         grip_scale           = clamp_f(grip_scale, 0.20f, 3.00f, 1.0f);
         torque_scale         = clamp_f(torque_scale, 0.25f, 3.00f, 1.0f);
         top_speed_scale      = clamp_f(top_speed_scale, 0.40f, 3.00f, 1.0f);

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "battle_layout.h"
+#include "mutator_hooks.h"
 #include "event_contract.h"
 #include "core/cpu.h"
 #include "core/memory.h"
@@ -151,6 +152,12 @@ unified_results::RaceResults collect(uint32_t result_buf, bool aborted, const st
         }
     }
     if (!have_places && arena) have_places = master_places(place, cars, !aborted);
+    // A Battle that kills do not decide (Infection, Tips) keeps its order in the referee's ranking; the places above count kills.
+    if (const uint32_t master = ee_r32(kMasterPtr); !mutator_hooks::kills_decide() && ptr_ok(master, battle_layout::kMasterSize) && ee_r32(master) == battle_layout::kMasterVtable && ee_r32(master + 4) >= 2) {
+        const uint32_t ranked = std::min(cars, ee_r32(master + battle_layout::kCount));
+        for (uint32_t i = 0; i < ranked; ++i)
+            if (const uint32_t slot = ee_r32(master + battle_layout::kRanking + 4 * i); slot < cars) place[slot] = (int)i + 1, have_places = true;
+    }
 
     const int race_laps = arena ? 0 : (int)ee_r32(kRaceLaps);
     if (!arena) out.laps_total = std::max(0, race_laps);

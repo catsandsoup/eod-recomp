@@ -64,6 +64,9 @@ inline bool active = false;
 inline bool suppress_weapons = false;
 inline bool last_car_wins = false;             // Battle Royale: one life each, kills do not end it
 inline battle_royale::Referee royale{};
+struct Infection { bool on = false, over = false; std::vector<uint32_t> places; };
+inline Infection infection{};                  // who is healthy decides it, not the kills
+inline bool kills_decide() { return !last_car_wins && !infection.on; }
 inline uint32_t active_rule_flags = 0;
 inline uint8_t global_warp_gen = 0;
 inline std::array<SlotState, mutator::kMaxSlots> slots{};

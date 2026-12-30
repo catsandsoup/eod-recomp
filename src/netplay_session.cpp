@@ -317,7 +317,7 @@ bool read_battle_standings(size_t count, const SlotMask &eligible, BattleStandin
         const uint32_t record = master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride;
         standings.points[slot] = static_cast<int32_t>(ee_r32(record + 0x0C) - ee_r32(record + 0x14));
         standings.place[slot] = ++rank;
-        if (rank == 1 && !mutator_hooks::last_car_wins && standings.points[slot] < match_rules::kill_target()) return false;
+        if (rank == 1 && mutator_hooks::kills_decide() && standings.points[slot] < match_rules::kill_target()) return false;
     }
     return rank > 0;
 }
@@ -2314,6 +2314,10 @@ struct Session::Impl {
         gametype_preset = preset;
         event_pick = contest;
         mutator::GametypeConfig cfg;
+        if (preset == mutator::PRESET_CUSTOM_JSON && has_host_mutator_draft && host_mutator_draft.preset_id == preset && !host_mutator_draft.custom_json.empty()) {
+            send_lobby_mutator_draft();   // the host's own mode came just before, as a draft
+            return;
+        }
         has_host_mutator_draft = preset != mutator::PRESET_STANDARD && mutator::build_preset(preset, cfg);
         host_mutator_draft = {};
         if (has_host_mutator_draft) populate_draft_from_config(host_mutator_draft, cfg, preset);
@@ -2401,7 +2405,7 @@ struct Session::Impl {
                 }
                 if (!bev.empty()) {
                     for (uint8_t p = 1; p < mutator::preset_count(); ++p) {
-                        if (mutator::preset_offered(p)) entries.push_back({p, bev});
+                        if (mutator::preset_offered(p) && (p != mutator::PRESET_CUSTOM_JSON || gametype_preset == p)) entries.push_back({p, bev});
                     }
                 }
                 if (!entries.empty()) {
@@ -2730,7 +2734,7 @@ game_frontend::Snapshot Session::snapshot() const {
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.capacity()),s.phase == S::Phase::Lobby && !d.human_battle(),"Includes the host. Race capacity depends on the event."});
             const bool lobby = s.phase == S::Phase::Lobby;
-            if (match_rules::mode_uses_kills(mode_group, active_preset))
+            if (match_rules::mode_uses_kills(mode_group, active_preset, d.host_mutator_draft.rule_flags))
                 s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.match.kills),lobby,"Battle: net kills a driver needs to win (1-" + std::to_string(match_rules::kMaxKills) + ")."});
             if (match_rules::mode_uses_laps(mode_group))
                 s.options.push_back({"laps","LAPS",match_rules::laps_label(d.match.laps),lobby,"Races, Gauntlet and Detention: number of laps."});
@@ -2769,7 +2773,7 @@ game_frontend::Snapshot Session::snapshot() const {
                 return std::to_string(v);
             };
             s.options.push_back({"players","MAX PLAYERS",std::to_string(d.lobby_capacity),false,"Host only."});
-            if (match_rules::mode_uses_kills(mode_group, active_preset))
+            if (match_rules::mode_uses_kills(mode_group, active_preset, d.host_mutator_draft.rule_flags))
                 s.options.push_back({"kills","KILLS TO WIN",match_rules::kills_label(d.lobby_match.kills),false,"Host only."});
             if (match_rules::mode_uses_laps(mode_group))
                 s.options.push_back({"laps","LAPS",match_rules::laps_label(d.lobby_match.laps),false,"Host only."});

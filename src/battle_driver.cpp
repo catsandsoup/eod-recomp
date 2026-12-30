@@ -1,4 +1,5 @@
 #include "match_hooks.h"
+#include "match_rules.h"
 #include "watch_camera.h"
 #include "netplay_hooks.h"
 #include "mutator_hooks.h"
@@ -83,10 +84,23 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
         return;
     }
     const bool tips_mode = mutator_hooks::is_tips_active();
-    const uint8_t tips_in = mutator_hooks::tips_tagger_slot();
+    const auto infected=[&](uint32_t i){return mutator_hooks::slots[i].role==mutator::RoleId::Infected;};
+    const bool infection=mutator_hooks::infection.on && slot<mutator::kMaxSlots;
+    // Whom this car runs from: the tagged car, or the nearest infected one.
+    uint32_t tips_in = mutator_hooks::tips_tagger_slot();
+    if(infection && !infected(slot)) {
+        float best=1e30f;tips_in=UINT32_MAX;
+        for(uint32_t i=0;i<count && i<mutator::kMaxSlots;++i) if(infected(i) && !ee_r32(master+0x458+i*0x50)) {
+            const uint32_t c=ee_r32(battle_layout::kParticipantTable+i*4);
+            if(!valid(c,0x1C34)) continue;
+            const float d=std::hypot(rf(c+0x88)-x,rf(c+0x90)-z);
+            if(d<best){best=d;tips_in=i;}
+        }
+    }
     auto opponent=[&](uint32_t index)->uint32_t {
         if(index>=count || index==slot || ee_r32(master+0x458+index*0x50)) return 0;
         if(tips_mode && netplay::slot_in(mutator_hooks::hud.eliminated_mask, index)) return 0;
+        if(infection && infected(slot) && infected(index)) return 0;
         uint32_t c=ee_r32(battle_layout::kParticipantTable+index*4);
         if(!valid(c,0x1C34) || !std::isfinite(rf(c+0x88)) || !std::isfinite(rf(c+0x90))) return 0;
         if(tips_mode && ee_r32(c+0x1BE8)>=10u) return 0;
@@ -95,7 +109,7 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
     bool tips_fleeing = false;
     float flee_dx = 0.0f, flee_dz = 0.0f;
     uint32_t target = 0;
-    if (tips_mode && tips_in < count && slot != tips_in) {
+    if ((tips_mode || (infection && !infected(slot))) && tips_in < count && slot != tips_in) {
         const uint32_t it_car = ee_r32(battle_layout::kParticipantTable + tips_in * 4);
         if (valid(it_car, 0x1C34) && std::isfinite(rf(it_car + 0x88)) && std::isfinite(rf(it_car + 0x90))) {
             tips_fleeing = true;
@@ -194,14 +208,18 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
     else {
         // Drive at the opponent, control speed for the turn, and accelerate
         // into aligned contact. Brief handbraking helps turn without permanent spin.
-        float desired=front>.8f?25.0f:(front>.2f?12.0f:6.0f);
+        static constexpr float kPace[]={0.7f,1.0f,1.15f,1.3f,1.5f};  // Rookie to Legend
+        const float pace=kPace[std::clamp(match_rules::active().difficulty,1,5)-1+(match_rules::active().difficulty==0)];
+        float desired=(front>.8f?25.0f:(front>.2f?12.0f:6.0f))*pace;
         if(routing) desired=std::min(desired,18.0f);
         if(speed>desired){gas=.1f;brake=.45f;}
         if(front<.1f && speed>9){handbrake=.35f;}
     }
     controls(car,steer,gas,brake,handbrake,reversing?-1:-10);
     if (mutator_hooks::is_tips_active()) return;
-    if((ee_r32(0x3C4190)&9)!=9) return;
+    const auto *own=mutator_hooks::state_for_slot(static_cast<int>(slot));
+    if(own ? !(own->feat_bits&(mutator::FB_CHICKEN_MORTAR|mutator::FB_RAIN_CHICKENS)) && !netplay_hooks::rule(netplay_hooks::Chickens,false)
+           : (ee_r32(0x3C4190)&9)!=9) return;
     if(uint32_t iface=chicken_weapon::interface_for(slot)) {
         float flight=range/(28+speed);
         float ax=tx+tvx*flight-x,az=tz+tvz*flight-z;
@@ -210,7 +228,7 @@ void drive(uint32_t slot,uint32_t car,uint32_t master,uint32_t count) {
         float aim_error=std::fabs(ax*rx+az*rz);
         float elevation=rf(target+0x8C)-rf(car+0x8C);
         // Native state 1 needs a released input first; do not edit reload state.
-        float radius=netplay_hooks::tuned(netplay_hooks::ChickenSize,g_config.chicken_radius_scale);
+        float radius=netplay_hooks::tuned(netplay_hooks::ChickenSize,g_config.chicken_radius_scale)*(own?own->traits.chicken_radius_scale:1.0f);
         if(!std::isfinite(radius) || radius<=0) radius=1;
         float safe_range=7.5f*radius+3.0f+speed*.15f;
         bool fire=ee_r32(iface+4)==2 && !reversing && range>safe_range && range<85 &&

@@ -37,6 +37,14 @@ constexpr uint32_t kCourseMagic = 0x104F128Bu;
 constexpr uint32_t kEventMasterAddr = 0x003CF194;
 constexpr float kBaseGravity = 9.81f;
 
+// CarBase, as car_step.cpp (1882B0) reads it: the torque curve below and above the peak, and the gearing
+// (final drive, and the road speed the automatic shifts by).
+constexpr uint32_t kEngineTorque[8] = {0x3D8, 0x3DC, 0x3E0, 0x3E4, 0x3E8, 0x3EC, 0x3F8, 0x3FC};
+constexpr uint32_t kGearing[2] = {0x404, 0x40C};
+// Tuning (vehicle_dynamics.cpp), four wheels each: 1 / hub mass, 1 / wheel inertia, contact stiffness and damping,
+// spring, damper out and in, anti-roll, brake.
+constexpr uint32_t kSuspension[9] = {0x40, 0x50, 0x80, 0x90, 0xC0, 0xD0, 0xE0, 0xF0, 0x140};
+
 bool valid_ram(uint32_t a, uint32_t bytes) {
     return a && !(a & 3u) && bytes <= EE_RAM_SIZE && a <= EE_RAM_SIZE - bytes;
 }
@@ -78,6 +86,22 @@ int body_index_of(uint32_t car) {
     return -1;
 }
 
+// Two sets of rules at once: factors multiply, a reload time counts against the usual 3 seconds.
+PhysicsTraits combined(const PhysicsTraits &a, const PhysicsTraits &b) {
+    PhysicsTraits t;
+    t.gravity_scale = a.gravity_scale * b.gravity_scale;
+    t.mass_scale = a.mass_scale * b.mass_scale;
+    t.grip_scale = a.grip_scale * b.grip_scale;
+    t.torque_scale = a.torque_scale * b.torque_scale;
+    t.top_speed_scale = a.top_speed_scale * b.top_speed_scale;
+    t.damage_taken_scale = a.damage_taken_scale * b.damage_taken_scale;
+    t.chicken_force_scale = a.chicken_force_scale * b.chicken_force_scale;
+    t.chicken_radius_scale = a.chicken_radius_scale * b.chicken_radius_scale;
+    t.chicken_reload_sec = a.chicken_reload_sec * (b.chicken_reload_sec / PhysicsTraits{}.chicken_reload_sec);
+    t.sanitize();
+    return t;
+}
+
 uint32_t mix32(uint32_t x) {
     x ^= x >> 16;
     x *= 0x7feb352du;
@@ -93,7 +117,11 @@ float rand_range(uint32_t &state, float lo, float hi) {
     return lo + u * (hi - lo);
 }
 
+// How many cars this event has. Offline the rules are set while the event is still being built, when the game's own
+// count is that of the event before it: then the caller says it.
+uint32_t announced_cars = 0;
 uint32_t active_slot_count() {
+    if (announced_cars) return announced_cars;
     return std::min<uint32_t>(std::max<uint32_t>(netplay_car::slot_count(), 1u), kMaxSlots);
 }
 
@@ -138,6 +166,7 @@ void Engine::clear_config() {
 
 void Engine::reset_match() {
     mutator_hooks::last_car_wins = false;
+    mutator_hooks::infection = {};
     mutator_hooks::royale.reset();
     match_active_ = false;
     pending_initial_round_ = false;
@@ -211,11 +240,17 @@ void Engine::apply_round_defaults(uint32_t active_flags, uint32_t active_feats, 
         }
     }
 
-    if (!config_.roles.empty() && !(active_flags & RF_TIPS_TAG)) {
-        apply_slot_role(0, config_.roles[0]);
-        if (config_.roles.size() > 1) {
+    // The rules set for everybody hold for a role too: its own strengths come on top.
+    live_roles_ = config_.roles;
+    for (auto &r : live_roles_) {
+        r.feat_bits |= active_feats;
+        r.traits = combined(traits, r.traits);
+    }
+    if (!live_roles_.empty() && !(active_flags & RF_TIPS_TAG)) {
+        apply_slot_role(0, live_roles_[0]);
+        if (live_roles_.size() > 1) {
             for (uint32_t slot = 1; slot < count; ++slot) {
-                const auto &r = config_.roles[1 + ((slot - 1) % (config_.roles.size() - 1))];
+                const auto &r = live_roles_[1 + ((slot - 1) % (live_roles_.size() - 1))];
                 apply_slot_role(slot, r);
             }
         }
@@ -259,10 +294,9 @@ void Engine::begin_micro_round(uint32_t order_pos, uint32_t sim_tick) {
 
     const uint32_t active_flags = config_.base_rule_flags | def.rule_flags;
     const uint32_t active_feats = config_.base_feats | def.global_feats;
-    PhysicsTraits combined = def.traits;
-    combined.sanitize();
+    const PhysicsTraits traits = combined(config_.base_traits, def.traits);
 
-    apply_round_defaults(active_flags, active_feats, combined);
+    apply_round_defaults(active_flags, active_feats, traits);
 
     const uint32_t count = active_slot_count();
     if (!def.triggers.empty()) triggers_.spawn_from_defs(def.triggers);
@@ -270,7 +304,7 @@ void Engine::begin_micro_round(uint32_t order_pos, uint32_t sim_tick) {
     else triggers_.reset();
 
     if (active_flags & RF_TIPS_TAG) {
-        triggers_.init_tips(seed_ ^ (round_serial_ * 0x9e3779b9u), count, config_.tips_fuse_sec, config_.roles);
+        triggers_.init_tips(seed_ ^ (round_serial_ * 0x9e3779b9u), count, config_.tips_fuse_sec, live_roles_);
     }
 
     if (active_flags & RF_CHAIN_TETHER) chains_.setup_pairs(count);
@@ -291,7 +325,7 @@ void Engine::begin_micro_round(uint32_t order_pos, uint32_t sim_tick) {
     }
 
     sync_live_physics();
-    build_round_packet(def_idx, sim_tick, round_duration_ticks_, active_flags, active_feats, combined);
+    build_round_packet(def_idx, sim_tick, round_duration_ticks_, active_flags, active_feats, traits);
     refresh_hud(sim_tick);
 
     // Fire transient HUD banner & native resident audio cues
@@ -325,7 +359,7 @@ bool Engine::apply_remote_round(const RoundPacket &pkt, uint32_t current_sim_tic
         mutator_hooks::slots[i].direction_sign = pkt.slot_direction[i] < 0 ? -1 : 1;
         mutator_hooks::slots[i].score = pkt.slot_scores[i];
         // Re-apply matching RoleOverride traits/feats if configured
-        for (const auto &ro : config_.roles) {
+        for (const auto &ro : live_roles_) {
             if (ro.role == pkt.slot_roles[i] && pkt.slot_roles[i] != RoleId::Default) {
                 mutator_hooks::slots[i].feat_bits = pkt.global_feats | ro.feat_bits;
                 mutator_hooks::slots[i].traits = ro.traits;
@@ -355,6 +389,8 @@ bool Engine::apply_remote_round(const RoundPacket &pkt, uint32_t current_sim_tic
         chains_.reset();
     }
 
+    if (config_.micro_rounds.empty() && (pkt.rule_flags & RF_FIESTA_ROULETTE)) apply_fiesta_reroll(fiesta_epoch_at(current_sim_tick));   // the defaults above took its roll away
+
     sync_live_physics();
     refresh_hud(current_sim_tick);
 
@@ -377,7 +413,8 @@ void Engine::advance_round(uint32_t sim_tick) {
     }
 }
 
-void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, int local_slot) {
+void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, int local_slot, uint32_t cars) {
+    announced_cars = std::min<uint32_t>(cars, kMaxSlots);
     if (!has_config_) {
         if (const char *env_path = std::getenv("EOD_GAMETYPE_JSON"); env_path && *env_path) {
             std::string err;
@@ -405,7 +442,8 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
     last_tick_ = 0;
     latest_round_ = RoundPacket{};
     match_active_ = true;
-    mutator_hooks::last_car_wins = (config_.base_rule_flags & RF_PUSH_OFF) != 0;
+    mutator_hooks::last_car_wins = (config_.base_rule_flags & (RF_PUSH_OFF | RF_TIPS_TAG)) != 0;
+    mutator_hooks::infection = {.on = !mutator_hooks::last_car_wins && (config_.base_rule_flags & RF_INFECTION_TAG) != 0};
     mutator_hooks::royale.reset();
     mutator_hooks::suppress_weapons = !config_uses_weapons(config_);
 
@@ -446,14 +484,14 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
         if (!config_.base_triggers.empty()) triggers_.spawn_from_defs(config_.base_triggers);
         else triggers_.reset();
         if (is_authority_ && (config_.base_rule_flags & RF_TIPS_TAG)) {
-            triggers_.init_tips(seed_, active_slot_count(), config_.tips_fuse_sec, config_.roles);
+            triggers_.init_tips(seed_, active_slot_count(), config_.tips_fuse_sec, live_roles_);
         }
         if (config_.base_rule_flags & RF_CHAIN_TETHER) chains_.setup_pairs(active_slot_count());
         else chains_.reset();
         if (config_.base_rule_flags & RF_FIESTA_ROULETTE) {
             apply_fiesta_reroll(0);
         }
-        sync_live_physics();
+        if (!announced_cars) sync_live_physics();   // else the cars are not there yet: the first tick does it
         if (is_authority_) {
             ++round_serial_;
             build_round_packet(0, 0, 0, config_.base_rule_flags, config_.base_feats, config_.base_traits);
@@ -467,6 +505,10 @@ void Engine::on_world_bound(uint32_t event_id, uint32_t seed, bool authority, in
         if (netplay_hooks::event_active && netplay_hooks::event_active()) return;
         engine().tick(ee_r32(0x003CDA8C));
     };
+}
+
+uint32_t Engine::fiesta_epoch_at(uint32_t sim_tick) const {
+    return sim_tick / std::max<uint32_t>(60u, static_cast<uint32_t>(std::lround(config_.fiesta_interval_sec * 60.0f)));
 }
 
 void Engine::apply_fiesta_reroll(uint32_t epoch) {
@@ -552,6 +594,10 @@ void Engine::tick(uint32_t sim_tick) {
         : (1.0f / 60.0f);
     last_tick_ = sim_tick;
 
+    if (is_authority_ && mutator_hooks::infection.on) {
+        if (mutator_hooks::infection.over) return;
+        if (judge_infection(sim_tick)) { refresh_hud(sim_tick); return; }
+    }
     if (is_authority_ && !config_.micro_rounds.empty() && round_duration_ticks_ > 0) {
         if (sim_tick >= round_start_tick_ + round_duration_ticks_) {
             begin_micro_round(current_round_ + 1u, sim_tick);
@@ -560,9 +606,7 @@ void Engine::tick(uint32_t sim_tick) {
     }
 
     if (config_.micro_rounds.empty() && (config_.base_rule_flags & RF_FIESTA_ROULETTE)) {
-        const uint32_t interval_ticks = std::max<uint32_t>(
-            60u, static_cast<uint32_t>(std::lround(config_.fiesta_interval_sec * 60.0f)));
-        const uint32_t epoch = sim_tick / interval_ticks;
+        const uint32_t epoch = fiesta_epoch_at(sim_tick);
         if (epoch != fiesta_epoch_) {
             apply_fiesta_reroll(epoch);
             refresh_hud(sim_tick);
@@ -576,7 +620,7 @@ void Engine::tick(uint32_t sim_tick) {
     if (is_authority_) {
         const uint32_t count = active_slot_count();
         const auto tr = triggers_.tick_host(dt, sim_tick, count, local_slot_,
-                                            mutator_hooks::active_rule_flags, config_.roles);
+                                            mutator_hooks::active_rule_flags, live_roles_);
         if (tr.round_dirty) {
             ++round_serial_;
             build_round_packet(latest_round_.round_def_index, round_start_tick_, round_duration_ticks_,
@@ -588,10 +632,62 @@ void Engine::tick(uint32_t sim_tick) {
         if (mutator_hooks::active_rule_flags & RF_TRAILER) {
             ChainSystem::snapshot_hitch_mask(count);
         }
+    } else {
+        triggers_.tick_guest(dt, local_slot_);
     }
+    hurt_leader();
 
     sync_live_physics();
     refresh_hud(sim_tick);
+}
+
+// Infection is over when nobody is healthy, or when the healthy ones held out. Healthy cars come first, then who infected most.
+bool Engine::judge_infection(uint32_t sim_tick) {
+    const uint32_t count = active_slot_count();
+    uint32_t healthy = 0, infected = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        healthy += mutator_hooks::slots[i].role == RoleId::Survivor;
+        infected += mutator_hooks::slots[i].role == RoleId::Infected;
+    }
+    const bool timed_out = round_duration_ticks_ > 0 && sim_tick >= round_start_tick_ + round_duration_ticks_;
+    if (!infected || (healthy && !timed_out)) return false;
+    auto &end = mutator_hooks::infection;
+    end.places.resize(count);
+    for (uint32_t i = 0; i < count; ++i) end.places[i] = i;
+    const auto rank = [](uint32_t slot) {
+        const auto &st = mutator_hooks::slots[slot];
+        return st.role == RoleId::Survivor ? 1 << 20 : st.score;
+    };
+    std::stable_sort(end.places.begin(), end.places.end(), [&](uint32_t a, uint32_t b) { return rank(a) > rank(b); });
+    end.over = true;
+    if (mutator_hooks::show_hud_banner) mutator_hooks::show_hud_banner(healthy ? "SURVIVORS WIN!" : "EVERYBODY IS INFECTED!", 3500);
+    std::fprintf(stderr, "[mutator] infection over: %u healthy of %u\n", healthy, count);
+    return true;
+}
+
+// "Leader loses health", in every event and with any number of people. The game's own version of it skips a
+// single player and never knew the score of a Battle. Every computer hurts the cars it drives itself.
+void Engine::hurt_leader() {
+    constexpr float kPerTick = 0.0004170838f;   // the game's own rate (1B5BD0), 40 seconds to a wreck
+    const uint32_t count = active_slot_count(), master = ee_r32(kEventMasterAddr);
+    int leader = -1;
+    if (valid_ram(master, battle_layout::kMasterSize) && ee_r32(master) == battle_layout::kMasterVtable) {
+        if (ee_r32(master + 4) != 1u) return;
+        int32_t most = 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint32_t record = master + battle_layout::kParticipants + i * battle_layout::kParticipantStride;
+            const int32_t points = static_cast<int32_t>(ee_r32(record + 0x0Cu) - ee_r32(record + 0x14u));
+            if (points > most) most = points, leader = static_cast<int>(i);
+        }
+    } else if (ee_r32(0x004850A0u)) {
+        leader = static_cast<int32_t>(ee_r32(0x00485280u));   // the running order, first place
+    }
+    if (leader < 0 || leader >= static_cast<int>(count) || !mutator_hooks::slot_has_feat(leader, FB_DEADLY_AMBITION) || mutator_hooks::slot_has_feat(leader, FB_INVINCIBLE)) return;
+    const uint32_t car = netplay_car::car_of_slot(static_cast<uint32_t>(leader));
+    if (!valid_ram(car, 0x1C34u) || ee_r32(car + 0x1BE8u) >= 10u || netplay_car::is_puppet(car)) return;
+    const float damage = std::min(1.0f, rf(car + 0x1BECu) + kPerTick);
+    wf(car + 0x1BECu, damage);
+    if (damage >= 1.0f) ee_w32(car + 0x1BE8u, 10u);
 }
 
 void Engine::apply_slot_role(uint32_t slot, const RoleOverride &role) {
@@ -648,7 +744,12 @@ void Engine::capture_baseline(uint32_t slot, uint32_t car, uint32_t body_idx) {
     for (int i = 0; i < 4; ++i) {
         b.inv_inertia[i] = rf(body_ptr + 0x80u + static_cast<uint32_t>(i) * 4u);
         b.grip[i] = rf(tuning_ptr + 0xA0u + static_cast<uint32_t>(i) * 4u);
+        b.air[i] = rf(tuning_ptr + 0x60u + static_cast<uint32_t>(i) * 4u);
     }
+    for (size_t row = 0; row < std::size(kSuspension); ++row)
+        for (uint32_t i = 0; i < 4; ++i) b.suspension[row][i] = rf(tuning_ptr + kSuspension[row] + i * 4u);
+    for (size_t i = 0; i < std::size(kEngineTorque); ++i) b.torque[i] = rf(car + kEngineTorque[i]);
+    for (size_t i = 0; i < std::size(kGearing); ++i) b.gearing[i] = rf(car + kGearing[i]);
     b.damage_mult = rf(car + 0x4B0u);
     b.valid = true;
 }
@@ -670,14 +771,39 @@ void Engine::sync_live_physics() {
 
         vehicle_dynamics_set_body_gravity(static_cast<unsigned>(body_idx), kBaseGravity * st.traits.gravity_scale);
 
-        const float inv_mass_mult = 1.0f / std::max(st.traits.mass_scale, 0.25f);
+        const float inv_mass_mult = 1.0f / std::max(st.traits.mass_scale, 0.4f);
         for (int i = 0; i < 4; ++i) {
             wf(b.body_ptr + 0x80u + static_cast<uint32_t>(i) * 4u, b.inv_inertia[i] * inv_mass_mult);
         }
 
-        for (int i = 0; i < 4; ++i) {
-            wf(b.tuning_ptr + 0xA0u + static_cast<uint32_t>(i) * 4u, b.grip[i] * st.traits.grip_scale);
-        }
+        // A car's springs, dampers, tyres and brakes are made for its weight. They go with it, or a heavy car lies on its
+        // belly without grip and a light one is thrown off the road (seen at a quarter: 269 m/s, 22 of 64 cars wrecked
+        // in 20 seconds). The engine stays as it is: heavy is slow to pull away, light is quick. Strong gravity presses
+        // the car down like weight does.
+        const float mass = std::max(st.traits.mass_scale, 0.4f), press = std::max(st.traits.gravity_scale, 1.0f);
+        const float grip = st.traits.grip_scale, load = mass * press, damping = mass * std::sqrt(press);
+        const auto put = [&](size_t row, float scale) {
+            for (uint32_t i = 0; i < 4; ++i) wf(b.tuning_ptr + kSuspension[row] + i * 4u, b.suspension[row][i] * scale);
+        };
+        put(0, 1.0f / mass);   // the wheels weigh as much more
+        put(1, 1.0f / mass);
+        put(2, load);          // road contact
+        put(3, damping);
+        put(4, load);          // spring
+        put(5, damping);
+        put(6, damping);
+        put(7, load);          // anti-roll bar
+        put(8, mass);          // brakes
+        const float tyre[4] = {grip, grip / load, grip * load, grip};   // grip and its loss under load, stiffness and its gain
+        for (uint32_t i = 0; i < 4; ++i) wf(b.tuning_ptr + 0xA0u + i * 4u, b.grip[i] * tyre[i]);
+
+        // Power is the engine's torque. Top speed is longer gears, with the torque to pull them and less air in the way:
+        // the car then finds its balance at exactly that many times its own top speed, and pulls away as before.
+        const float power = st.traits.torque_scale, speed = std::max(st.traits.top_speed_scale, 0.4f);
+        for (int i = 0; i < 4; ++i) wf(b.tuning_ptr + 0x60u + static_cast<uint32_t>(i) * 4u, b.air[i] / (speed * speed));
+        for (size_t i = 0; i < std::size(kEngineTorque); ++i) wf(car + kEngineTorque[i], b.torque[i] * power * speed);
+        wf(car + kGearing[0], b.gearing[0] / speed);
+        wf(car + kGearing[1], b.gearing[1] * speed);
 
         wf(car + 0x4B0u, b.damage_mult * st.traits.damage_taken_scale);
     }
