@@ -356,6 +356,8 @@ All 5,709 functions of the game's own code are readable C++ (5,698) or listed he
 
 `116558` (original in-race menu) is replaced by the new Pause, not ported.
 
+`eod_decomp_parity_test 200`: 5,614 functions, 957,632 comparisons, 0 differ.
+
 **Hardly tested (14).** Random worlds cannot finish these; reason and other proof:
 - Never end, by design: `100CE8` (bad disc picture), `100F40` (developers' paint screen).
 - Developers' picture and falling-body tests with loops over whole pictures, never called: `209178`, `2096C0`, `20A170`, `20AE08`, `1E4610`.
@@ -526,4 +528,9 @@ What happens past them: "stops" = the game ends with a message, "ignored" = the 
 | No Rules Race, Hastings, everybody a trailer | 32 | 120 fps |
 | Trailer Race, Eagan, trailers pulling trailers; Demolition Derby, Mankato, trailers | 24, 30 | run |
 | Capture the Flag, Gilroy | 24 | computers fetch the flag; 112 fps, low 64 |
-| Not yet: chain pairs, anything online, split-screen, pause, quit, results of every mode, Windows, two computers | | |
+| All ports below `0x234000` in use (`EOD_DIFF`, Shortcut Race, Eagan) | 12 | 120 fps; 1,098 functions compared 5,116 times, 0 mismatched |
+| Figure-8, Baxter; Hastings; Demolition Derby, Mankato | 48, 32, 30 | full speed; Baxter 120 fps |
+| Split-screen, 4 players, Gilroy | 24 | runs |
+| Career: Continue Career, Home base | - | opens, 120 fps, original menu and yard right; no Career race run |
+| Shortcut Race, Eagan, online, host and guest on this Mac, good line | 32 | whole race; the same result on both sides; see below |
+| Not yet: chain pairs, pause, quit, results of every mode, Windows, two computers | | |
