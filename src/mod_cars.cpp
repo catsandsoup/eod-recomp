@@ -19,15 +19,15 @@
 #include <memory>
 
 extern "C" {
-void f_0012A620_orig(void);
-void f_0012A680_orig(void);
+void port_0012A620(void);
+void port_0012A680(void);
 void port_0012A700(void);
-void f_0012C898_orig(void);
+void port_0012C898(void);
 void port_00164218(void);
-void f_00111F10_orig(void);
-void f_00112A70_orig(void);
-void f_00112948_orig(void);
-void f_00112A08_orig(void);
+void port_00111F10(void);
+void port_00112A70(void);
+void port_00112948(void);
+void port_00112A08(void);
 void f_002A7B10_orig(void);
 void port_00112298(void);
 void f_002B99C8_orig(void);
@@ -403,7 +403,7 @@ int disc_row(const std::string &disc_path) {
 // ---------------------------------------------------------------- guest hooks
 extern "C" void f_0012A680(void) {  // allocates and fills the vehicle and driver tables
     mod_cars::g_career = false;     // a forced restart leaves Career without returning from it
-    f_0012A680_orig();
+    port_0012A680();
     mod_cars::apply();
 }
 extern "C" void f_0012A620(void) {  // frees them
@@ -413,7 +413,7 @@ extern "C" void f_0012A620(void) {  // frees them
         ee_w32(kDriverTable, g_disc_drivers);
         g_disc_nv = g_disc_nd = 0;
     }
-    f_0012A620_orig();
+    port_0012A620();
 }
 extern "C" void f_0012A700(void) { mod_cars::with_disc_field(port_0012A700); }  // draws a roster for menus and Career
 void mod_cars_draw_roster(void (*native)(void)) { mod_cars::with_disc_field(native); }
@@ -437,25 +437,25 @@ extern "C" void f_0012C898(void) {  // stats of a chassis; stops the game on an 
             const uint32_t at = layout::kModCarStats + i * layout::kModCarStatsStride;
             if (ee_r32(at) && ieq(guest_text(at + 20, 12), chassis)) { g_ee.r[2].ud[0] = at; return; }
         }
-    f_0012C898_orig();
+    port_0012C898();
 }
 extern "C" void f_00164218(void) {  // class of a chassis
     if (mod_cars::car(mod_cars::guest_text(g_ee.r[4].uw[0], 32))) { g_ee.r[2].ud[0] = mod_cars::kClass; return; }
     port_00164218();
 }
 extern "C" void f_00111F10(void) {  // loads what every race shares
-    f_00111F10_orig();
+    port_00111F10();
     mod_cars::open_shared();
 }
 extern "C" void f_00112A70(void) {
-    f_00112A70_orig();
+    port_00112A70();
     mod_cars::open_shared();
 }
 extern "C" void f_00112948(void) {
     mod_cars::close_shared();
-    f_00112948_orig();
+    port_00112948();
 }
 extern "C" void f_00112A08(void) {
     mod_cars::close_shared();
-    f_00112A08_orig();
+    port_00112A08();
 }

@@ -307,8 +307,8 @@ extern "C" void f_001244A8_orig() {
     }
 }
 extern "C" void eod_battle_001244A8() { f_001244A8_orig(); }
-extern "C" void f_001252C0_orig() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
-extern "C" void f_0010AFA0_orig() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
+extern "C" void port_001252C0() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
+extern "C" void port_0010AFA0() { ++name_calls; g_ee.r[2].ud[0] = 0x3EC300; }
 extern "C" void port_001515B8() { ++external_calls; }
 extern "C" void f_00135BB0() {
     ++integer_calls;

@@ -16,7 +16,7 @@
 #include <cstring>
 
 extern "C" {
-void f_0016FE48_orig(void);
+void port_0016FE48(void);
 }
 
 namespace {
@@ -37,7 +37,7 @@ float rf(uint32_t a) { const uint32_t v = ee_r32(a); float f; std::memcpy(&f, &v
 
 // HomeDriver::Update(home)
 extern "C" void f_0016FE48(void) {
-    f_0016FE48_orig();
+    port_0016FE48();
     // Developer (EOD_CAREER_WARP_TRACE=1): the Home Driver's zone fields twice a second, warp or not.
     static const bool trace = std::getenv("EOD_CAREER_WARP_TRACE") != nullptr;
     static int tick = 0;

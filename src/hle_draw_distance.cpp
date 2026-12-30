@@ -27,7 +27,7 @@
 #include "netplay_names.h"
 #include "ee.h"
 
-extern "C" void f_00214678_orig();
+extern "C" void port_00214678(void);
 extern "C" void eod_world_003582B8();  // src/native_world.cpp
 
 namespace {
@@ -155,7 +155,7 @@ void eod_draw_distance_native_fog(float source) {
 
 extern "C" void f_00214678() {
     const uint32_t frame = g_ee.r[29].uw[0] - 0xd0;
-    f_00214678_orig();
+    port_00214678();
     const uint32_t graf = ee_r32(kGraf);
     if (!ram(graf, 12)) return;
     // f_00132638 writes the GRAF version and the fresh-resource flag to this

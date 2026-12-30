@@ -68,10 +68,10 @@ void f_00270C10_orig(void);
 extern uint64_t kernel_vblank_count();
 void arcade_mod_badges_run_menu(uint32_t caller, void (*run_menu)());
 extern "C" {
-void f_00120650_orig(void);
+void port_00120650(void);
 void f_00120FB8_orig(void);
-void f_0010BBA0_orig(void);
-void f_001039B0_orig(void);
+void port_0010BBA0(void);
+void port_001039B0(void);
 void f_001766F8(void);
 void f_002031F8(void);
 void f_002DE1F8(void);
@@ -2048,7 +2048,7 @@ extern "C" void f_00120650(void) {
             native(f_00120BE8, {count - 1});
         }
     }
-    f_00120650_orig();
+    port_00120650();
     if (override_car >= 0) {
         const uint32_t v = apply_human_vehicle_override((uint32_t)override_car);
         if (v && session && !(session & 3) && session <= EE_RAM_SIZE - battle_layout::setup_off(0x9A8)) {
@@ -2254,7 +2254,7 @@ static void record_finish() {
 
 extern "C" void f_001039B0(void) {
     const bool career = career_eve_contest();
-    if (!session_unified_match() && !career) { f_001039B0_orig(); return; }
+    if (!session_unified_match() && !career) { port_001039B0(); return; }
     if (ee_r32(0x00437BB8) == 0) return;
     if (!career && !P.net && !g_unwind_active && match_hooks::goes_on && match_hooks::goes_on()) return;
     const bool finished = !g_unwind_active && ee_r32(0x00437BAC) == 0;
@@ -2303,7 +2303,7 @@ bool session_split_results_ready() { return session_unified_match() && !P.net &&
 
 // Post-race screen 0x10BBA0 (RunRaceContest 0x114620, after the race loop): never for a session match.
 extern "C" void f_0010BBA0(void) {
-    if (!session_unified_match() && !career_eve_contest()) { f_0010BBA0_orig(); return; }
+    if (!session_unified_match() && !career_eve_contest()) { port_0010BBA0(); return; }
     if (!g_finished_results_ready || P.net) { log("post-race screen 0x10BBA0 skipped"); return; }
     // Our own results page, with the race still loaded behind it: that is what the replay needs.
     g_finished_results_ready = false;

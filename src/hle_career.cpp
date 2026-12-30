@@ -33,15 +33,15 @@ extern "C" {
 void f_002E0F10_orig(void);
 void f_002E5758_orig(void);
 void decomp_car_can_take_damage(void);  // 0x18AAD0 as readable C++ (src/decomp_vehicle_control.cpp)
-void f_001741C0_orig(void);
+void port_001741C0(void);
 void decomp_car_set_throttle(void);     // 0x18AA70 as readable C++ (src/decomp_vehicle_control.cpp)
 void decomp_car_set_brake(void);        // 0x18AA68 as readable C++ (src/decomp_vehicle_control.cpp)
 void f_003702F0_orig(void);
 void f_00370608_orig(void);
 void f_0036E9C0_orig(void);
 void f_003698E8_orig(void);
-void f_0016FF70_orig(void);
-void f_0012BEB8_orig(void);
+void port_0016FF70(void);
+void port_0012BEB8(void);
 }
 
 static float rf(uint32_t a);
@@ -436,7 +436,7 @@ extern "C" void f_002E2C20(void) {
 extern "C" void f_0016FF70(void) {
     const uint32_t home = g_ee.r[4].uw[0], out = g_ee.r[5].uw[0], idx = g_ee.r[6].uw[0], kind = g_ee.r[7].uw[0];
     if (kind == 0x50 || idx < s_lot_first_parked || idx >= s_lot_first_parked + s_lot_parked || !sane(home, 0xC04)) {
-        f_0016FF70_orig();
+        port_0016FF70();
         return;
     }
     ee_w32(out + 68, 2);
@@ -469,7 +469,7 @@ extern "C" void f_0012BEB8(void) {
     g_ee.r[4].ud[0] = saved_a0;
     g_ee.r[5].ud[0] = saved_a1;
     g_ee.r[31].ud[0] = saved_ra;
-    f_0012BEB8_orig();
+    port_0012BEB8();
 }
 
 // ---- Eves, gates, Troy's Place -----------------------------------------------------------
@@ -600,7 +600,7 @@ extern "C" void f_0018AAD0(void) {
 extern "C" void f_001741C0(void) {
     const uint32_t ra = g_ee.r[31].uw[0];
     const uint32_t car = g_ee.r[18].uw[0];
-    f_001741C0_orig();
+    port_001741C0();
     if (!g_config.career_killable || !g_ee.r[2].ud[0]) return;
     if ((ra == 0x0018D3F8 || ra == 0x0018D7EC) && sane(car, 0x1C00) && ee_r32(car + 0x1E0) != 0x50) {
         g_ee.r[2].ud[0] = 0;

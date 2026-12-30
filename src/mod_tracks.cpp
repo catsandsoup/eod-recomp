@@ -20,7 +20,7 @@
 #include <memory>
 
 extern "C" void f_001244A8(void);
-extern "C" void f_001B1358_orig(void);
+extern "C" void port_001B1358(void);
 
 namespace mod_tracks {
 namespace {
@@ -225,8 +225,8 @@ extern "C" void f_001B1358(void) {
     const auto *t = mod_tracks::selected();
     std::string id;
     for (uint32_t at = g_ee.r[4].uw[0]; at && at < EE_RAM_SIZE && id.size() < 32 && ee_r8(at); ++at) id.push_back(char(ee_r8(at)));
-    if (!t || id != t->stem) { f_001B1358_orig(); return; }
+    if (!t || id != t->stem) { port_001B1358(); return; }
     g_ee.r[4].ud[0] = ee_r32(0x004347F0);  // any disc track: the original allocates the handle
-    f_001B1358_orig();
+    port_001B1358();
     ee_w32(g_ee.r[2].uw[0], battle_layout::kModTrackRecords);
 }

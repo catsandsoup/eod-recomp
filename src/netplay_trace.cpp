@@ -384,14 +384,14 @@ extern "C" void f_00177718(void) {
 }
 
 // The original pause menu (Resume, Restart, Quit). Online the race goes on for everybody and START opens the new menu.
-extern "C" void f_00114330_orig(void);
+extern "C" void port_00114330(void);
 extern "C" void f_00114330(void) {
  if (netplay::session().event_active()) {
   std::fprintf(stderr, "[netplay] original pause menu refused, kind %u, asked at %08x\n", R[4].uw[0], R[31].uw[0]);
   return;
  }
  if (original_pause_refused()) return;
- f_00114330_orig();
+ port_00114330();
 }
 
 extern "C" void f_0038FF40_orig(void);
@@ -496,12 +496,12 @@ void trace_rng0(const char *kind,uint32_t stream,uint32_t caller) {
  std::fprintf(f,"{\"event\":\"rng0_call\",\"kind\":\"%s\",\"step\":%llu,\"native_frame\":%u,\"caller\":%u,\"float_bits\":%u,\"integer\":%u}\n",kind,(unsigned long long)step,ee_r32(0x3cda8c),caller,FPR[0].u,R[2].uw[0]);
 }
 }
-extern "C" void f_0012F3C8_orig(void);
-extern "C" void f_0012F3C8(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];f_0012F3C8_orig();trace_rng0("float",s,c);}
-extern "C" void f_0012F470_orig(void);
-extern "C" void f_0012F470(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];f_0012F470_orig();trace_rng0("range",s,c);}
-extern "C" void f_0012F4F0_orig(void);
-extern "C" void f_0012F4F0(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];f_0012F4F0_orig();trace_rng0("bound",s,c);}
+extern "C" void port_0012F3C8(void);
+extern "C" void f_0012F3C8(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];port_0012F3C8();trace_rng0("float",s,c);}
+extern "C" void port_0012F470(void);
+extern "C" void f_0012F470(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];port_0012F470();trace_rng0("range",s,c);}
+extern "C" void port_0012F4F0(void);
+extern "C" void f_0012F4F0(void) {const uint32_t s=R[4].uw[0],c=R[31].uw[0];port_0012F4F0();trace_rng0("bound",s,c);}
 
 // Driver wrapper (car+0x1C1C): a0 = wrapper, a1 = the driver that takes over (wrapper+8 or wrapper+12).
 // Diagnostic: with EOD_NETPLAY_DEBUG each switch is logged with its caller.

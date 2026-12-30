@@ -25,7 +25,7 @@ extern "C" void f_0034CEF0_orig(){
  check(!std::memcmp(&g_ee,&before,sizeof g_ee),"probe must preserve all native input registers");
  std::memset(&g_ee,0xa5,sizeof g_ee);after=g_ee;g_ram[0x200]=0x42;
 }
-extern "C" void f_00220788_orig(){
+extern "C" void port_00220788(){
  ++calls;check(!std::memcmp(&g_ee,&before,sizeof g_ee),"wheel draw trace preserves all input registers");
  std::memset(&g_ee,0xa5,sizeof g_ee);after=g_ee;g_ram[0x200]=0x42;
 }

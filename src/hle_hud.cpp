@@ -9,7 +9,7 @@
 #include <cstring>
 #include "battle_driver.h"
 #include "decomp_hud_audio_cam.h"
-extern "C" void f_0011DC30_orig();
+extern "C" void port_0011DC30(void);
 extern "C" void f_00381D40_orig();
 extern "C" void f_00382228_orig();
 int eod_presentation_aspect();
@@ -73,11 +73,11 @@ extern "C" void f_00119F40() {if (!battle_driver_is_free_cam()) edge_rows(true,e
 // the speed rows. It obtains the right edge at this call before placing both.
 extern "C" void f_0011DC30() {
     if (g_ee.r[31].uw[0] == 0x001281b8) {
-        edge_rows(true, f_0011DC30_orig);
+        edge_rows(true, port_0011DC30);
         if (battle_driver_is_free_cam()) g_ee.fpr[0].f += 10000.0f;
     }
     else
-        f_0011DC30_orig();
+        port_0011DC30();
 }
 
 // GFX-004: Rollover-safe minimap blip XZ projection (>60deg pitch/roll).

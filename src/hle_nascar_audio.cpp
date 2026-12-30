@@ -19,7 +19,7 @@
 #include "mod_cars.h"
 #include "vfs/custom_map.h"
 
-extern "C" void f_001DD760_orig(void);
+extern "C" void port_001DD760(void);
 #endif
 
 namespace eod::nascar_audio_hle {
@@ -781,12 +781,12 @@ extern "C" void f_001DD760(void) {
         if (!here.empty() && here != best) {
             const uint32_t grip = ee_r32(setup + kGrip);
             ee_w32_f(setup + kGrip, ee_r32_f(setup + kGrip) * 0.75f);
-            f_001DD760_orig();
+            port_001DD760();
             ee_w32(setup + kGrip, grip);  // the block is read again after a car is put back on the track
             return;
         }
     }
-    f_001DD760_orig();
+    port_001DD760();
 }
 
 // Hook 0x186DC8: Transmission & Auto-Shift Table Builder

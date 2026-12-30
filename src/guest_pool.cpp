@@ -20,9 +20,9 @@ extern "C" {
 void f_0012E9B0(void);  // MemAllocNamed(name, bytes) -> block
 void f_0012DB78(void);  // MemFree(block)
 void f_0012FBE0_orig(void);
-void f_0012FB58_orig(void);
-void f_0012F718_orig(void);
-void f_0012F690_orig(void);
+void port_0012FB58(void);
+void port_0012F718(void);
+void port_0012F690(void);
 }
 
 namespace {
@@ -81,7 +81,7 @@ extern "C" void f_0012FBE0(void) { diff_run(0x0012FBE0u, decomp_0012FBE0, f_0012
 // 0x12FB58 reset: native rebuild of the first block, then the extra blocks follow it.
 extern "C" void f_0012FB58(void) {
     const uint32_t pool = arg_u32(0);
-    f_0012FB58_orig();
+    port_0012FB58();
     auto it = g_extra.find(pool);
     if (it == g_extra.end()) return;
     const uint32_t size = ee_r32(pool + kElemSize), count = ee_r32(pool + kElemCount);
@@ -101,11 +101,11 @@ extern "C" void f_0012F718(void) {
         g_ee = saved;
         g_extra.erase(it);
     }
-    f_0012F718_orig();
+    port_0012F718();
 }
 
 // 0x12F690 init: a pool object constructed at a reused address starts with no extra blocks.
 extern "C" void f_0012F690(void) {
     g_extra.erase(arg_u32(0));
-    f_0012F690_orig();
+    port_0012F690();
 }

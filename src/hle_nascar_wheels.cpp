@@ -42,7 +42,7 @@ extern "C" void f_0034CEF0(){
         exists?"source":"fallback",exists?fast_mesh.c_str():slow,g_ee.r[2].uw[0]);
 }
 
-extern "C" void f_00220788_orig();
+extern "C" void port_00220788(void);
 extern "C" void f_00220788(){
     const uint32_t wheel=arg_u32(0),lod=arg_u32(1);
     if(trace() && wheel && wheel<EE_RAM_SIZE-0x44 && lod<5){
@@ -63,5 +63,5 @@ extern "C" void f_00220788(){
             }
         }
     }
-    native_garage::submit_wheel(wheel,f_00220788_orig);
+    native_garage::submit_wheel(wheel,port_00220788);
 }

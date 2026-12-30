@@ -64,16 +64,16 @@ void f_003670C8(void) {
 // That callback draws the actual gameplay viewport world/HUD via 101618/101C00.
 // Do not publish readiness until the later race-loop FrameWait has completed.
 static editor_test_startup::NativeFrameGate g_editor_native_frame;
-void f_00113FF8_orig(void);
+void port_00113FF8(void);
 void f_00113FF8(void) {
     const bool enabled = editor_test_startup::state().enabled();
     if (enabled) g_editor_native_frame.begin_draw(g_ee.r[31].uw[0] == 0x001140E0);
-    f_00113FF8_orig();
+    port_00113FF8();
     if (enabled) g_editor_native_frame.end_draw();
 }
 
 // The dial: its own units flag (+0x6C, 0 MPH) was only ever set by a debug menu, so Settings > Game answers here.
-void f_00127050_orig(void);
+void port_00127050(void);
 void f_00127050(void) {
     ee_w32(g_ee.r[4].uw[0] + 0x6C, g_config.kph);
     // Its names go from R (-1) to 8TH. The box of a car driven on another computer can hold anything else: read past them,
@@ -82,11 +82,11 @@ void f_00127050(void) {
     const uint32_t gear = drive && !(drive & 3) && drive < EE_RAM_SIZE - 128 ? drive + 72 : 0;
     const int32_t was = gear ? int32_t(ee_r32(gear)) : 0;
     if (was < -1 || was > 8) { ee_w32(gear, 3); }
-    f_00127050_orig();
+    port_00127050();
     if (was < -1 || was > 8) ee_w32(gear, uint32_t(was));
 }
 
-void f_00106338_orig(void);
+void port_00106338(void);
 void f_00106338(void) {
     const bool enabled = editor_test_startup::state().enabled();
     const bool prof = eod_profile::enabled();
@@ -101,7 +101,7 @@ void f_00106338(void) {
     const uint32_t fade_alpha = valid_world ? ee_r32(world + 0x1964) : 255;
     // Settings > Game: MPH or KPH. The options record (0x3D745C) + 0x78, written by 0x2A0B00 / 0x2A0B38 from the old menu.
     if (const uint32_t options = ee_r32(0x003D745C); options && !(options & 3) && options < EE_RAM_SIZE - 0x100) ee_w32(options + 0x78, g_config.kph);
-    f_00106338_orig();
+    port_00106338();
     if (prof && gameplay) {
         eod_profile::mark_first_gameplay_frame(fade_alpha == 0);
     }

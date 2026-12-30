@@ -17,13 +17,13 @@
 #include "native_garage.h"
 #include "visual_car_list.h"
 
-extern "C" void f_0021ABF8_orig();
+extern "C" void port_0021ABF8(void);
 extern "C" void f_0021C6E0_orig();
 // read by src/hle_camera.cpp (EOD_CAMERA_TRACE)
 struct LodViewCounts { unsigned long long frames, cars, low0, records; };
 LodViewCounts g_lod_view{};
 extern "C" void f_0034E308_orig();
-extern "C" void f_00212B58_orig();
+extern "C" void port_00212B58(void);
 float eod_draw_distance();
 void eod_draw_distance_native_fog(float source);
 namespace {
@@ -172,7 +172,7 @@ extern "C" void f_0021ABF8() {
             }
         }
     }
-    f_0021ABF8_orig();
+    port_0021ABF8();
     if (detention_flags_addr != 0u) {
         ee_w32(detention_flags_addr, detention_flags_orig);
     }
@@ -345,7 +345,7 @@ extern "C" void f_00212B58() {
     const bool farther=far>1 && valid && distance<=1150*2;
     const bool fog=farther && ee_r32(0x3d1b0c)==0; // the other branch sets no fog
     if (extend || farther) storef(0x495d58,farther ? source*far : source);
-    f_00212B58_orig();
+    port_00212B58();
     if (extend || farther) ee_w32(0x495d58,original);
     if (fog) eod_draw_distance_native_fog(source);
 }

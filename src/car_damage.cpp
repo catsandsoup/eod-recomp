@@ -115,6 +115,13 @@ inline void call(void (*fn)(void), uint32_t ra) {
     g_ee.r[31].ud[0] = ra;
     fn();
 }
+// CareerIsFreeRoamActive. Its hook in hle_career.cpp looks for the car in the register where the original kept it.
+inline void free_roam_running(uint32_t car, uint32_t ra) {
+    const uint64_t before = g_ee.r[18].ud[0];
+    g_ee.r[18].sd[0] = static_cast<int32_t>(car);
+    call(f_001741C0, ra);
+    g_ee.r[18].ud[0] = before;
+}
 inline void call_at(uint32_t fn, uint32_t ra) {
     g_ee.r[31].ud[0] = ra;
     ee_call(fn);
@@ -550,7 +557,7 @@ void apply_collision_damage() {
             now = lf(car + 0x1BEC);
             if (fcmp_lt(bf(kOne), now)) {
                 set(4, 4);
-                call(f_001741C0, 0x18D3F8);
+                free_roam_running(car, 0x18D3F8);
                 v0 = g_ee.r[2].sd[0];
                 if (v0 != 0) {
                     now = bf(kFreeRoamCap);
@@ -609,7 +616,7 @@ void apply_collision_damage() {
         v0 = 0;
         if ((cheats & 1) && (cheats & 0x100)) {
             set(4, 1);
-            call(f_001741C0, 0x18D7EC);
+            free_roam_running(car, 0x18D7EC);
             v0 = g_ee.r[2].sd[0];
             if (v0 == 0) {
                 sf(car + 0x1BEC, bf(kOne));

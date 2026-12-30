@@ -29,7 +29,7 @@ static void simulate_original() {
     std::memset(&g_ee,0xa5,sizeof g_ee); native_after=g_ee;
     MEM_SW(0x200,0x12345678);
 }
-extern "C" void f_0021ABF8_orig() { simulate_original(); }
+extern "C" void port_0021ABF8() { simulate_original(); }
 extern "C" void f_0021C6E0_orig() { simulate_original(); }
 // Exercise the wrapper's handling of the fixture's original EE result.
 void diff_run(uint32_t, void (*)(), void (*original)(), unsigned) { original(); }
@@ -44,12 +44,12 @@ extern "C" void port_0021C370_cars(VisualCarTraversal *) { std::abort(); }
 namespace native { bool enabled() { return false; } }
 bool diff_in_original_side() { return false; }
 extern "C" void f_0034E308_orig() { simulate_original(); }
-extern "C" void f_00212B58_orig() { uint32_t u=MEM_LW(0x495d58); std::memcpy(&distance_seen,&u,4); simulate_original(); }
+extern "C" void port_00212B58() { uint32_t u=MEM_LW(0x495d58); std::memcpy(&distance_seen,&u,4); simulate_original(); }
 extern "C" void f_00212B58();
 uint8_t g_scratchpad[0x4000];                     // hle_draw_distance.cpp (DrawDistance off here)
 static bool graf_needs_relocation = true;
 constexpr uint32_t guest_stack = 0x20000;
-extern "C" void f_00214678_orig() {
+extern "C" void port_00214678() {
     // Simulate the version and relocation outputs written by the native resource lookup.
     MEM_SW(g_ee.r[29].uw[0] - 0xd0 + 0x30, 18);
     MEM_SW(g_ee.r[29].uw[0] - 0xd0 + 0x3c, graf_needs_relocation);

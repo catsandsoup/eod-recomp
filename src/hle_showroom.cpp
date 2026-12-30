@@ -21,7 +21,7 @@
 #include "platform/platform.h"
 
 extern "C" {
-void f_001D2DC8_orig(void);
+void port_001D2DC8(void);
 }
 
 #ifndef M_PI
@@ -491,6 +491,6 @@ extern "C" void f_001D2DC8(void) {
     if (name_ptr && sane(name_ptr, 1)) {
         ee_read_string(name_ptr, track_name, sizeof(track_name));
     }
-    f_001D2DC8_orig();
+    port_001D2DC8();
     showroom_on_play_track(track_name, blend_flag);
 }

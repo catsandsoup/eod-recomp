@@ -45,7 +45,7 @@ extern "C" void f_002E1638() {}
 extern "C" void f_002E2420() {}
 extern "C" void f_00171110() {}
 extern "C" void f_001D94D8() {}
-extern "C" void f_0016FF70_orig() {}
+extern "C" void port_0016FF70() {}
 extern "C" void f_003698E8_orig() {}
 extern "C" void f_003711E8_orig() {}
 extern "C" void f_002E2C20(void);
@@ -80,7 +80,7 @@ extern "C" void f_0035C3F8() {}
 extern "C" void f_00372160() {}
 extern "C" void f_001C31A0_orig() {}
 extern "C" void eod_cam_001C31A0() { f_001C31A0_orig(); }
-extern "C" void f_001D2DC8_orig() {}
+extern "C" void port_001D2DC8() {}
 extern "C" void f_002E5200_orig() { s_orig_calls[0]++; g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002E6C78_orig() { s_orig_calls[1]++; g_ee.r[2].sd[0] = s_orig_result; }
 extern "C" void f_002E0F10_orig() { s_orig_calls[2]++; g_ee.r[2].sd[0] = MEM_LW(MEM_LW(0x3D9394)); }
@@ -94,7 +94,7 @@ extern "C" void f_002E35F0_orig() {
     MEM_SW(0x3D93D0, 5);
 }
 extern "C" void f_0018AAD0_orig() { s_orig_calls[6]++; g_ee.r[2].sd[0] = 1; }
-extern "C" void f_001741C0_orig() { g_ee.r[2].ud[0] = MEM_LW(0x3CDA24) != 6 ? 1 : 0; }
+extern "C" void port_001741C0() { g_ee.r[2].ud[0] = MEM_LW(0x3CDA24) != 6 ? 1 : 0; }
 extern "C" void f_0018AA70_orig() { MEM_SW(g_ee.r[4].uw[0] + 0x1B70, FPR[12].u); }
 extern "C" void f_0018AA68_orig() { MEM_SW(g_ee.r[4].uw[0] + 0x1B74, FPR[12].u); }
 extern "C" void decomp_car_can_take_damage(void) { f_0018AAD0_orig(); }
@@ -125,7 +125,7 @@ extern "C" void decomp_career_validate_part_purchase(void) { f_002DED18_orig(); 
 extern "C" void decomp_career_garage_get_count(void) { f_002E1BB0_orig(); }
 extern "C" void decomp_career_garage_add_car(void) { f_002E1BC0_orig(); }
 extern "C" void decomp_career_garage_get_tuning(void) { f_002E1380_orig(); }
-extern "C" void f_0012BEB8_orig() { g_ee.r[2].sd[0] = 0; }
+extern "C" void port_0012BEB8() { g_ee.r[2].sd[0] = 0; }
 extern "C" void f_0016F480() {}
 extern "C" void f_002DE250() { g_ee.r[2].sd[0] = 0; }
 extern "C" void f_002E2318() {}

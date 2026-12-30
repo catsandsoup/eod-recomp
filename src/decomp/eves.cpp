@@ -1766,7 +1766,9 @@ DECOMP_PORT(001220C8, 0)
 
 static void decomp_001225D8(void) {
     const int32_t self = arg(0);
-    return tail(f_001232C8, self);
+    const int32_t eve = arg(1);
+    const int32_t out = arg(2);
+    return tail(f_001232C8, self, eve, out, i32(self + eve * 4 + 0x1798));
 }
 DECOMP_PORT(001225D8, 0)
 

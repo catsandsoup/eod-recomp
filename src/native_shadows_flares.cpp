@@ -31,7 +31,7 @@ void f_0034C4B0_orig(void);
 void f_0035D298_orig(void);
 void f_0035D170_orig(void);
 void f_00304D50_orig(void);
-void f_0020F2D8_orig(void);
+void port_0020F2D8(void);
 
 // Guest callees (called through public symbols so wrappers/traces/nested diffs still apply)
 void f_0035DA30(void);  // GsShadowBegin(alpha) -> int opened
@@ -539,7 +539,7 @@ void viewport_render_finish_parity() {
     const int32_t views = lw(kViewCount);
     const bool lift = split_parity() && !diff_on() && views >= 2;
     if (!lift) {
-        f_0020F2D8_orig();
+        port_0020F2D8();
         if (g_config.remaster_engine) {
             remaster::ee_end_frame(native::environment_override());
         }

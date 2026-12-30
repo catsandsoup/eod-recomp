@@ -21,7 +21,7 @@
 #include "platform/platform.h"
 
 extern "C" {
-void f_0012C898_orig(void);
+void port_0012C898(void);
 void f_002E2708_orig(void);
 void f_002E1870_orig(void);
 void f_002E1960_orig(void);

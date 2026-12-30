@@ -41,7 +41,7 @@ void f_001B3180_orig(void);
 void f_001B3190_orig(void);
 void f_001E1E88_orig(void);
 void f_001E29C0_orig(void);
-void f_001E0DC8_orig(void);
+void port_001E0DC8(void);
 void f_001E1E88(void);  // the 'Panl' factory, through its diff_run wrapper below
 void f_00179A08(void);  // CarGetByParticipantIndex(index)
 void f_001B2D58(void);  // WheelPhobLaunch(phob, matrix, velocity, position, car+0x94)
@@ -385,7 +385,7 @@ extern "C" void f_001E29C0(void) {
 // 0x1B2868 (wheel Init, vtable 0x3FCE50) stays recompiled; wrapped to keep the create record the
 // scene's wheels were made from (0x1783E0 passes it; Init reads +0x18..+0x24), so a wheel made by
 // create_phob is the same wheel.
-extern "C" void f_001B2868_orig(void);
+extern "C" void port_001B2868(void);
 extern "C" void f_001B2868(void) {
     const uint32_t rec = reg(5);
     uint32_t size = rec ? lwu(rec + 4) : 0;
@@ -393,7 +393,7 @@ extern "C" void f_001B2868(void) {
         g_wheel_record.resize(size);
         for (uint32_t i = 0; i < size; i++) g_wheel_record[i] = (uint8_t)MEM_LB(rec + i);
     }
-    f_001B2868_orig();
+    port_001B2868();
 }
 
 // 0x1E0DC8 stays recompiled; counted here (HostUndo drops the count made on the original side of
@@ -428,5 +428,5 @@ extern "C" void f_001E0DC8(void) {
     HostUndo undo(g_panel_use);
     if (expanded() && panel_spawns() && window_full(g_panel_use)) make_room(g_panel_use, 0, false, 0x1E0DC8);
     if (panel_spawns() && lw(kPanelCount) > 0) note_use(g_panel_use, live_in(g_panel_use) + 1, window_full(g_panel_use));
-    f_001E0DC8_orig();
+    port_001E0DC8();
 }

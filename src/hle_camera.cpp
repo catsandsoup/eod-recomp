@@ -90,11 +90,11 @@ extern "C" void f_0033C168(void);
 // the game has (the rest were only on development keys): FarChase, RearChase, Overhead (top-down),
 // TV (cinematic). Aerial (10) and Blimp (11) draw an empty world in a race (replay cameras, measured
 // on Hastings): left out. EOD_CAMERA_RETAIL=1 keeps the retail five. Other keys: original.
-extern "C" void f_001151B0_orig(void);
+extern "C" void port_001151B0(void);
 extern "C" void f_001151B0(void) {
     static const bool retail = [] { const char *e = std::getenv("EOD_CAMERA_RETAIL"); return e && *e == '1'; }();
     const uint32_t port = g_ee.r[4].uw[0], key = g_ee.r[5].uw[0], view_ptr = g_ee.r[6].uw[0];
-    if (retail || !g_config.extra_cameras || key != 0 || port > 3 || !view_ptr) { f_001151B0_orig(); return; }
+    if (retail || !g_config.extra_cameras || key != 0 || port > 3 || !view_ptr) { port_001151B0(); return; }
     static const uint32_t kCycle[] = {1, 0, 4, 5, 2, 6, 7, 8, 9};
     constexpr size_t n = sizeof kCycle / sizeof kCycle[0];
     const uint32_t cur = ee_r32(view_ptr);

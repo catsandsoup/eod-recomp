@@ -54,9 +54,9 @@ void f_001BF3F8_orig(void);
 void f_001BEF40_orig(void);
 void f_001BFA30_orig(void);
 void f_00189E80_orig(void);
-void f_00227878_orig(void);
+void port_00227878(void);
 void f_00227950_orig(void);
-void f_00227A18_orig(void);
+void port_00227A18(void);
 void f_00227830_orig(void);
 void f_00217240_orig(void);
 void f_00217220_orig(void);
@@ -777,7 +777,7 @@ void f_00227878(void) {
         decomp_00227950();
         return;
     }
-    f_00227878_orig();
+    port_00227878();
 }
 void f_00227950(void) { diff_run(0x00227950u, decomp_00227950, f_00227950_orig); }
 void f_00227A18(void) {
@@ -796,7 +796,7 @@ void f_00227A18(void) {
         g_ee.fpr[0].u = 0u;
         return;
     }
-    f_00227A18_orig();
+    port_00227A18();
 }
 void f_00227830(void) { diff_run(0x00227830u, decomp_00227830, f_00227830_orig); }
 void f_00217240(void) { diff_run(0x00217240u, decomp_00217240, f_00217240_orig); }

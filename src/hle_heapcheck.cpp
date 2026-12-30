@@ -21,8 +21,8 @@
 #include <unordered_map>
 
 extern "C" {
-void f_0012DDB8_orig(void);
-void f_0012DB78_orig(void);
+void port_0012DDB8(void);
+void port_0012DB78(void);
 }
 
 namespace {
@@ -108,11 +108,11 @@ bool verify(const char *op, uint32_t arg, uint32_t pool) {
 
 // MemAlloc(pool, size, name)
 extern "C" void f_0012DDB8(void) {
-    if (!mode()) { f_0012DDB8_orig(); return; }
+    if (!mode()) { port_0012DDB8(); return; }
     const uint32_t pool = arg_u32(0), size = arg_u32(1), name = arg_u32(2), ra = g_ee.r[31].uw[0];
     ++g_ops;
     verify("MemAlloc", size, pool);
-    f_0012DDB8_orig();
+    port_0012DDB8();
     const uint32_t hdr = g_ee.r[2].uw[0] - kHeader;
     Site s{ra, ee_r32(g_ee.r[29].uw[0] + 0x30), {0}, size};
     if (in_ram(name, 0x20)) { for (int i = 0; i < 0x20; ++i) { uint8_t c = ee_r8(name + i); if (!c) break; s.name[i] = static_cast<char>(c); } }
@@ -128,13 +128,13 @@ extern "C" void f_0012DB78(void) {
                 ptr, ptr - kHeader, g_ee.r[31].uw[0], g_ee.r[29].uw[0]);
         fflush(stderr);
     }
-    if (!mode()) { f_0012DB78_orig(); return; }
+    if (!mode()) { port_0012DB78(); return; }
     ++g_ops;
     verify("MemFree", ptr, kPool);
     if (mode() >= 2) fprintf(stderr, "[HEAPCHECK] free  %08x ra=%08x\n", ptr, g_ee.r[31].uw[0]);
     if (ptr && !(in_ram(ptr - kHeader, kHeader) && ee_r32(ptr - kHeader) == kStak))
         report("MemFree", ptr, "freeing a pointer that is not a block (bad header cookie)", ptr - kHeader, 0, 0);
-    f_0012DB78_orig();
+    port_0012DB78();
     g_sites.erase(ptr - kHeader);
 }
 
@@ -142,11 +142,11 @@ extern "C" void f_0012DB78(void) {
 // 31 bones (inputs at +0x50 stride 0x28, outputs at +0x540 stride 0x10, bone count at +8); the
 // initialisation and every update loop bone_count + 1 times without a bound.
 extern "C" {
-void f_0020D220_orig(void);
+void port_0020D220(void);
 }
 extern "C" void f_0020D220(void) {
     const uint32_t name = arg_u32(0);
-    f_0020D220_orig();
+    port_0020D220();
     if (!mode()) return;
     const uint32_t obj = g_ee.r[2].uw[0];
     char text[0x21] = {};

@@ -366,9 +366,9 @@ void f_001ADDD0_orig(void) { g_ee.r[2].sd[0] = 0; }
 void f_001BF3F8_orig(void) {}
 void f_001BEF40_orig(void) { std::abort(); }
 void f_001BFA30_orig(void) { g_ee.r[2].sd[0] = static_cast<int32_t>(MEM_LW(0x004853E0u)); }
-void f_00227878_orig(void) { std::abort(); }
+void port_00227878(void) { std::abort(); }
 void f_00227950_orig(void) { std::abort(); }
-void f_00227A18_orig(void) { std::abort(); }
+void port_00227A18(void) { std::abort(); }
 void f_00227830_orig(void) { std::abort(); }
 void f_00217240_orig(void) { std::abort(); }
 void f_00217220_orig(void) { std::abort(); }

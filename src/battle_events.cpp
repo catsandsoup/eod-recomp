@@ -34,8 +34,8 @@
 #include <string>
 #include <vector>
 
-extern "C" void f_001252C0_orig(void);
-extern "C" void f_0010AFA0_orig(void);
+extern "C" void port_001252C0(void);
+extern "C" void port_0010AFA0(void);
 extern "C" void port_001515B8(void);
 extern "C" void f_00135BB0(void);
 
@@ -561,7 +561,7 @@ extern "C" void f_001252C0(void) {
         ret_s32(static_cast<int32_t>(variant_name(variant_ai[index])));
         return;
     }
-    f_001252C0_orig();
+    port_001252C0();
 }
 
 // Event-type display name (0x10AFA0). The Action/multiplayer event lists call it
@@ -584,7 +584,7 @@ extern "C" void f_0010AFA0(void) {
             break;
         }
     }
-    f_0010AFA0_orig();
+    port_0010AFA0();
 }
 
 // External layout table for the contest being started (0x20E404 -> 0x1515B8).

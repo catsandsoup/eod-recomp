@@ -38,7 +38,7 @@ int eod_presentation_aspect() { return 0; }
 bool battle_driver_is_free_cam() { return false; }
 extern "C" void eod_hud_00119888() {}
 extern "C" void eod_hud_00119F40() {}
-extern "C" void f_0011DC30_orig() {}
+extern "C" void port_0011DC30() {}
 extern "C" uint32_t ee_read32_slow(uint32_t) { return 0; }
 extern "C" void ee_write32_slow(uint32_t, uint32_t) {}
 

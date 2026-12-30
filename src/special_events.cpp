@@ -25,7 +25,7 @@
 extern "C" {
 void f_00123B98(void);       // reads one Eve section of an event list into an Eve record and its contest records
 void port_00205388(void);  // the eight feat tests; returns the newly passed ones
-void f_00205230_orig(void);  // marks a feat as done
+void port_00205230(void);  // marks a feat as done
 void f_002DE250(void);       // a Career is running
 void f_002040E0(void);       // *a0 = hits counted for Crowd Pleaser in this Eve
 void f_002E0C80(void);       // Career wrecks before this event ...
@@ -295,7 +295,7 @@ extern "C" void f_00205388(void) {
 }
 extern "C" void f_00205230(void) {
     if (arg_u32(0) == 7) feats::record(1u << 7);  // the Career is won
-    f_00205230_orig();
+    port_00205230();
 }
 
 // ---- events ---------------------------------------------------------------------------------------------------------
