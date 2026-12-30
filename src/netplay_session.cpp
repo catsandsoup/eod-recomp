@@ -3276,6 +3276,8 @@ void Session::submit(game_frontend::Command c) {
             1u + static_cast<uint32_t>(d.event_guest_mask.count()));
         if (d.mode_name() == "Chain Race" && d.event_ai_count >= 0)   // every player pulls a car
             d.event_ai_count = std::max(d.event_ai_count, 1 + static_cast<int>(d.event_guest_mask.count()));
+        if (d.mode_name() == "Soccer Match" && d.event_ai_count >= 0)   // two equal teams: the last of an odd number would be in none
+            d.event_ai_count += (1 + d.event_ai_count + static_cast<int>(d.event_guest_mask.count())) & 1;
         d.event_id = next_event_id; d.start_info = {d.mode_name(), d.track_name, d.event_id, (uint32_t)now_us() ^ 0x5bd1e995u, d.my_vehicle, true};
         {
             const std::string_view own = mutator::preset_match(d.gametype_preset);   // not one of the engine's: it stays out of it
