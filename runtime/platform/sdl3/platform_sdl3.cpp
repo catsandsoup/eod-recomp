@@ -258,7 +258,8 @@ keyboard_input::Context keyboard_context() {
     uint32_t title = word(0x003D7BB8), alternate = word(0x003D7BBC);
     uint32_t race = word(0x00437BB8), modal = word(0x004A1AD4);
     modal |= word(0x003CDA24) == 1;  // "Race to the track against ...?" on the highway: Enter or A answers, not the gas
-    if (original_menus_for_test()) modal |= word(0x00437BF8) | word(0x003CDAC4);  // the pause menu and the result panel
+    // The pause menu and the result panel ("You Finished ... In The Event"): the Career still shows the panel after every event.
+    if (original_menus_for_test() || word(0x003C4C04) == 0x130) modal |= word(0x00437BF8) | word(0x003CDAC4);
     auto ctx = keyboard_input::context(title, alternate, race, modal);
     static int last = -1;
     if (sdl_input::log_enabled() && int(ctx) != last) {

@@ -478,7 +478,8 @@ keyboard_input::Context win32_keyboard_context() {
     };
     const uint32_t title = word(0x003D7BB8), alternate = word(0x003D7BBC);
     const uint32_t race = word(0x00437BB8);
-    const uint32_t modal = word(0x004A1AD4) | (word(0x003CDA24) == 1);  // the second: "Race to the track against ...?" on the highway
+    uint32_t modal = word(0x004A1AD4) | (word(0x003CDA24) == 1);  // the second: "Race to the track against ...?" on the highway
+    if (word(0x003C4C04) == 0x130) modal |= word(0x00437BF8) | word(0x003CDAC4);  // Career: the result panel after every event
     return keyboard_input::context(title, alternate, race, modal);
 }
 
