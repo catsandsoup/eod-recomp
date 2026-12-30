@@ -239,10 +239,10 @@ DECOMP_PORT(00255D88, 0)
 static void decomp_00255FD8(void) {
     const int32_t self = arg(0);
     int32_t v16;
-    int32_t v7 = u8(self + 0x3D7250) ^ 1;
+    int32_t v7 = u8(self + 0xC6C00) ^ 1;
     if (v7 != 0) {
         int32_t v11 = announcer::race_type();
-        i8(self + 0x3D7250) = 1;
+        i8(self + 0xC6C00) = 1;
         int32_t v13 = 0;
         int32_t v14 = 0x3D22E0;
         for (;;) {
@@ -359,7 +359,7 @@ static void decomp_00256290(void) {
                 if (announcer::player_count() != 0) {
                     for (;;) {
                         v28 = announcer::player_count();
-                        if (u8(u8(i + 0x4A0CE8) + 0x3D7250) != 1) goto L256320;
+                        if (u8(u8(i + 0x4A0CE8) + 0xC6C00) != 1) goto L256320;
                         ++i;
                         if (i >= v28) {
                             v10 = 0;
@@ -1302,7 +1302,7 @@ DECOMP_PORT(00257F80, 0)
 // AnnouncerCarWasOut
 static void decomp_00258080(void) {
     const int32_t self = arg(0);
-    return ret(u8(self + 0x3D7250) == 1);
+    return ret(u8(self + 0xC6C00) == 1);
 }
 DECOMP_PORT(00258080, 0)
 

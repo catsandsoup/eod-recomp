@@ -711,7 +711,7 @@ DECOMP_PORT(00251428, 0)
 static void decomp_002515B0(void) {
     Frame frame(0xA0);
     int32_t v37;
-    int32_t driver = call(f_001BBEE8, 0x2515CC, u8(0x4A0CF9));
+    int32_t driver = call(f_001BBEE8, 0x2515CC, u8(0xC6C81));
     int32_t v13 = call_at(i32(i32(driver) + 0x1C), 0x2515E0, driver);
     int32_t v16 = i32(v13 + 0x248);
     call(f_003A5FD0, 0x2515F4, frame.sp + 0x20, 0, 0x20);

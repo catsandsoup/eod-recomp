@@ -2570,7 +2570,7 @@ static void decomp_002667A0(void) {
     int32_t v3 = 0;
     if (v2 != 0) {
         for (;;) {
-            int32_t v8 = u8(i + 0x3D7250);
+            int32_t v8 = u8(i + 0xC6C00);
             ++i;
             v3 = v8 == 1 ? v3 + 1 : v3;
             if (i >= v2) break;
