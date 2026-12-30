@@ -23,6 +23,7 @@ public:
     TickResult tick_host(float dt, uint32_t sim_tick, uint32_t slot_count, int local_slot,
                          uint32_t active_rule_flags, const std::vector<RoleOverride> &roles);
 
+    void tick_guest(float dt, int local_slot);
     void apply_remote(const TriggerSyncPacket &pkt, int local_slot, uint32_t slot_count);
 
     TriggerSyncPacket build_packet(uint32_t sim_tick, const std::vector<ChainPair> &chains,

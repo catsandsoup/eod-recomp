@@ -166,8 +166,11 @@ void host_offline_world_construct(uint32_t description) {
     match_control::start_event({});
     // Arena custom modes (Tips, Infection, DestructionWare, Fiesta)
     // require the Battle event template (0x18000224) for open-field respawns, AI, and weapons.
-    // Never apply them onto retail Races, Derbies, or Career events.
-    if (ee_r32(description + battle_layout::setup_off(0x9A4u)) != 0x18000224u) {
+    // Rules for everybody (gravity, grip, power, damage, turbo) without a mode of their own hold in any other event a
+    // Quick Race starts. Never in Career.
+    const bool battle = ee_r32(description + battle_layout::setup_off(0x9A4u)) == 0x18000224u;
+    const PendingOfflineMatch &quick = session_pending_offline();
+    if (!battle && !(quick.active && quick.has_custom_mutator && quick.gametype_preset == mutator::PRESET_STANDARD)) {
         mutator::engine().clear_config();
         return;
     }
@@ -206,7 +209,7 @@ void host_offline_world_construct(uint32_t description) {
         static uint32_t offline_event_seq = 1000u;
         ++offline_event_seq;
         const uint32_t seed = static_cast<uint32_t>(platform_time_us()) ^ (offline_event_seq * 0x9E3779B9u);
-        mutator::engine().on_world_bound(offline_event_seq, seed, true, local_slot);
+        mutator::engine().on_world_bound(offline_event_seq, seed, true, local_slot, count);
     } else {
         mutator::engine().clear_config();
     }

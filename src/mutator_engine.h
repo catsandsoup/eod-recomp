@@ -28,7 +28,8 @@ public:
 
     // Called once when a match/world binds (solo or netplay GO).
     // authority=true for solo & netplay Host; false for netplay Guest.
-    void on_world_bound(uint32_t event_id, uint32_t seed, bool authority = true, int local_slot = 0);
+    void on_world_bound(uint32_t event_id, uint32_t seed, bool authority = true, int local_slot = 0,
+                        uint32_t cars = 0);   // cars: when the event is still being built and the game cannot say yet
     // Called every 60 Hz world simulation step
     void tick(uint32_t sim_tick);
     // Called on match teardown / return to menu
@@ -80,12 +81,19 @@ private:
         uint32_t tuning_ptr = 0;
         float inv_inertia[4] = {};
         float grip[4] = {};
+        float suspension[9][4] = {};
+        float air[4] = {};
+        float torque[8] = {};
+        float gearing[2] = {};
         float damage_mult = 1.0f;
         bool valid = false;
     };
 
     void begin_micro_round(uint32_t order_pos, uint32_t sim_tick);
     void apply_fiesta_reroll(uint32_t epoch);
+    uint32_t fiesta_epoch_at(uint32_t sim_tick) const;
+    bool judge_infection(uint32_t sim_tick);
+    void hurt_leader();
     void apply_round_defaults(uint32_t active_flags, uint32_t active_feats, const PhysicsTraits &traits);
     void capture_baseline(uint32_t slot, uint32_t car, uint32_t body_idx);
     void build_round_packet(uint16_t def_index, uint32_t sim_tick, uint32_t duration_ticks,
@@ -108,6 +116,7 @@ private:
     uint32_t fiesta_epoch_ = 0;
     uint32_t last_tick_ = 0;
     std::vector<uint16_t> round_order_;
+    std::vector<RoleOverride> live_roles_;   // the config's roles with the rules for everybody added
     std::string active_round_title_;
     RoundPacket latest_round_{};
     std::array<BodyBaseline, kMaxSlots> baselines_{};

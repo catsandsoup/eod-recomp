@@ -794,7 +794,7 @@ void Menu::leave_home(Effects &fx) {
 }
 
 bool Menu::custom_rules_apply() const {
-    return (offline_preset_ > 0 || offline_event_ == "Battle") && !*mutator::preset_match(static_cast<uint8_t>(offline_preset_));
+    return !*mutator::preset_match(static_cast<uint8_t>(offline_preset_));
 }
 void Menu::push_mutator_draft() {
     mutator::GametypeConfig cfg;
@@ -1096,7 +1096,7 @@ std::vector<std::string> Menu::goals() {
     const auto group = mode_group();
     std::vector<std::string> out;
     if (match_rules::mode_uses_laps(group)) out.push_back("play_laps");
-    if (match_rules::mode_uses_kills(group, offline_preset_)) out.push_back("play_kills");
+    if (match_rules::mode_uses_kills(group, offline_preset_, mutator_draft_.rule_flags)) out.push_back("play_kills");
     if (match_rules::mode_uses_time_limit(group)) out.push_back("play_time");
     if (match_rules::mode_uses_flags(group)) out.push_back("play_flags");
     if (match_rules::mode_uses_targets(group)) out.push_back("play_targets");
@@ -1123,8 +1123,10 @@ std::vector<Menu::Rule> Menu::rules(int part) const {
     } else if (part == 1) {
         constexpr uint32_t kChickens = mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR | mutator::FB_RAIN_CHICKENS;
         flag("draft_turbo", mutator::FB_TURBO);
-        if (d.uses_weapons) flag("draft_chickens", mutator::FB_CHICKEN_STRAIGHT);
-        if (d.uses_weapons && (d.feat_bits & kChickens)) {
+        // Only a Battle gives every car a launcher; a lobby has a switch of its own for the other events.
+        const bool launchers = d.uses_weapons && (d.preset_id || offline_event_.rfind("Battle", 0) == 0);
+        if (launchers) flag("draft_chickens", mutator::FB_CHICKEN_STRAIGHT);
+        if (launchers && (d.feat_bits & kChickens)) {
             number("draft_chicken_reload", d.chicken_reload_sec, " S");
             number("draft_chicken_force", d.chicken_force_scale, "X");
         }
@@ -1250,7 +1252,7 @@ void Menu::step(const std::string &id, int dir, Effects &fx) {
     static constexpr struct { const char *id; float D::*value; float by, low, high; } kNumbers[] = {
         {"draft_fuse", &D::tips_fuse_sec, 5, 5, 120}, {"draft_storm_r", &D::storm_radius_m, 10, 20, 250}, {"draft_storm_s", &D::storm_shrink_mps, 0.25f, 0, 10},
         {"draft_storm_dps", &D::storm_dps, 0.02f, 0, 1}, {"draft_fiesta", &D::fiesta_interval_sec, 5, 5, 120}, {"draft_chicken_reload", &D::chicken_reload_sec, 0.25f, 0.25f, 10},
-        {"draft_chicken_force", &D::chicken_force_scale, 0.25f, 0.25f, 8}, {"draft_grav", &D::gravity_scale, 0.10f, 0.10f, 4}, {"draft_mass", &D::mass_scale, 0.15f, 0.25f, 5},
+        {"draft_chicken_force", &D::chicken_force_scale, 0.25f, 0.25f, 8}, {"draft_grav", &D::gravity_scale, 0.10f, 0.10f, 4}, {"draft_mass", &D::mass_scale, 0.15f, 0.40f, 5},
         {"draft_grip", &D::grip_scale, 0.10f, 0.20f, 3}, {"draft_torque", &D::torque_scale, 0.10f, 0.25f, 3}, {"draft_speed", &D::top_speed_scale, 0.10f, 0.40f, 3},
         {"draft_dmg", &D::damage_taken_scale, 0.10f, 0, 5}};
     for (const auto &n : kNumbers) if (id == n.id) {

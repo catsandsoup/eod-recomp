@@ -100,7 +100,7 @@ static void royale_update(uint32_t master, const netplay::SlotMask &eligible) {
     for (uint32_t slot = 0; slot < count; ++slot) {
         const uint32_t car = netplay_car::car_of_slot(slot);
         const bool dead = ee_r32(master + battle_layout::kParticipants + slot * battle_layout::kParticipantStride + 4) != 0;
-        netplay::slot_set(running, slot, car && !dead && ee_r32(car + 0x1BE8) < 10 && netplay::slot_in(eligible, slot));
+        netplay::slot_set(running, slot, car && !dead && !netplay::slot_in(mutator_hooks::hud.eliminated_mask, slot) && ee_r32(car + 0x1BE8) < 10 && netplay::slot_in(eligible, slot));
     }
     if (!mutator_hooks::royale.update(running)) return;
     const auto order = mutator_hooks::royale.places(count);
@@ -121,6 +121,10 @@ extern "C" void f_00167D58(void) {
     netplay::SlotMask eligible = netplay_hooks::eligible_battle_slots ? netplay_hooks::eligible_battle_slots() : netplay::SlotMask().set();
     if (match_hooks::over) {   // a match of our own judges: no number of kills wins it, its end is the end
         if (match_hooks::over() && ee_r32(master + 4) == 1) finish_battle(master, match_hooks::places());
+        eligible.reset();
+    }
+    if (mutator_hooks::infection.on) {   // the engine judges; a guest never gets there and waits for the host
+        if (mutator_hooks::infection.over && ee_r32(master + 4) == 1) finish_battle(master, mutator_hooks::infection.places);
         eligible.reset();
     }
     if (mutator_hooks::last_car_wins) { royale_update(master, eligible); eligible.reset(); }   // no number of kills wins it

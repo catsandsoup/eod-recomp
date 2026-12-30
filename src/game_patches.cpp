@@ -364,12 +364,8 @@ extern "C" void f_001B5840(void) {
     const uint32_t driver = index < count && count <= battle_layout::kMaxCars ? ee_r32(battle_layout::kDriverTable + index * 4) : 0;
     const uint32_t car = driver && !(driver & 3) && driver <= EE_RAM_SIZE - 8 ? ee_r32(driver + 4) : 0;
     uint32_t desired = flags;
-    if (const auto *slot_st = mutator_hooks::state_for_car(car)) {
-        if ((slot_st->feat_bits & mutator::FB_DEADLY_AMBITION) && !invincible_human(car)) {
-            desired |= 0x41u;
-        } else {
-            desired &= ~0x40u;
-        }
+    if (mutator_hooks::state_for_car(car)) {
+        desired &= ~0x40u;   // the engine hurts the leader itself (Engine::hurt_leader)
     } else if ((flags & 0x40u) && invincible_human(car)) {
         desired &= ~0x40u;
     }
@@ -398,12 +394,8 @@ extern "C" void f_0017DA58(void) {
     }
     const int attacker_slot = static_cast<int>(g_ee.r[5].uw[0]);
     const auto *slot_st = mutator_hooks::state_for_slot(attacker_slot);
-    const float radius_scale = slot_st
-        ? slot_st->traits.chicken_radius_scale
-        : netplay_hooks::tuned(netplay_hooks::ChickenSize, g_config.chicken_radius_scale);
-    const float force_scale = slot_st
-        ? slot_st->traits.chicken_force_scale
-        : netplay_hooks::tuned(netplay_hooks::ChickenForce, g_config.chicken_force_scale);
+    const float radius_scale = (slot_st ? slot_st->traits.chicken_radius_scale : 1.0f) * netplay_hooks::tuned(netplay_hooks::ChickenSize, g_config.chicken_radius_scale);
+    const float force_scale = (slot_st ? slot_st->traits.chicken_force_scale : 1.0f) * netplay_hooks::tuned(netplay_hooks::ChickenForce, g_config.chicken_force_scale);
     if (radius_scale > 0.0f && radius_scale != 1.0f) {
         g_ee.fpr[12].f *= radius_scale;
     }
@@ -461,7 +453,7 @@ extern "C" void f_0018F2A8(void) {
     if (pre_slot_st) {
         effective_cheats &= ~0x9Bu;
         const uint32_t fb = pre_slot_st->feat_bits;
-        if (fb & mutator::FB_TURBO) effective_cheats |= 0x03u;
+        if ((fb & mutator::FB_TURBO) || netplay_hooks::rule(netplay_hooks::Turbo, g_config.cheat_turbo)) effective_cheats |= 0x03u;
         if (fb & (mutator::FB_CHICKEN_STRAIGHT | mutator::FB_CHICKEN_MORTAR | mutator::FB_RAIN_CHICKENS)) {
             effective_cheats |= 0x09u;
             if ((fb & mutator::FB_CHICKEN_MORTAR) == mutator::FB_CHICKEN_MORTAR) effective_cheats |= 0x10u;
@@ -487,27 +479,7 @@ extern "C" void f_0018F2A8(void) {
     }
     if (car && match_hooks::driven) match_hooks::driven(car, false);
     const auto *slot_st = (car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) ? mutator_hooks::state_for_car(car) : nullptr;
-    const bool turbo_allowed = slot_st
-        ? ((slot_st->feat_bits & mutator::FB_TURBO) != 0)
-        : netplay_hooks::rule(netplay_hooks::Turbo, g_config.cheat_turbo);
-    if (slot_st && car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000 &&
-        (std::fabs(slot_st->traits.torque_scale - 1.0f) > 0.01f || std::fabs(slot_st->traits.top_speed_scale - 1.0f) > 0.01f)) {
-        const float gas = ee_rf(car + 0x1B70);
-        if (gas > 0.1f) {
-            const float fx = ee_rf(car + 0x7C), fy = ee_rf(car + 0x80), fz = ee_rf(car + 0x84);
-            const float vx = ee_rf(car + 0x104), vy = ee_rf(car + 0x108), vz = ee_rf(car + 0x10C);
-            const float fwd_spd = vx * fx + vy * fy + vz * fz;
-            const float cap = 44.444447f * slot_st->traits.top_speed_scale;
-            if (fwd_spd < cap) {
-                const float extra = (slot_st->traits.torque_scale - 1.0f) * 14.0f * gas * (1.0f / 60.0f);
-                if (extra != 0.0f) {
-                    ee_wf(car + 0x104, vx + fx * extra);
-                    ee_wf(car + 0x108, vy + fy * extra);
-                    ee_wf(car + 0x10C, vz + fz * extra);
-                }
-            }
-        }
-    }
+    const bool turbo_allowed = (slot_st && (slot_st->feat_bits & mutator::FB_TURBO)) || netplay_hooks::rule(netplay_hooks::Turbo, g_config.cheat_turbo);
     {
         static const bool trace = getenv("EOD_CHEAT_TRACE") != nullptr;
         static uint32_t held_by = 0;
@@ -519,9 +491,8 @@ extern "C" void f_0018F2A8(void) {
     }
     if (turbo_allowed && turbo_held && car && !(car & 3) && car <= EE_RAM_SIZE - 0x2000) {
         const uint32_t cheats = ee_r32(0x003C4190);
-        const float scale = slot_st
-            ? std::max(slot_st->traits.top_speed_scale, 1.25f)
-            : netplay_hooks::tuned(netplay_hooks::TurboStrength, g_config.turbo_scale);
+        const float strength = netplay_hooks::tuned(netplay_hooks::TurboStrength, g_config.turbo_scale);
+        const float scale = slot_st ? std::max(slot_st->traits.top_speed_scale * strength, 1.25f) : strength;
         // Turbo boost while the dedicated Turbo action is held (PHY-002: clamped speed cap + vertical forward projection):
         if ((slot_st || (cheats & 0x3) == 0x3) && scale > 1.0f) {
             float fwd[3] = { ee_rf(car + 0x7C), ee_rf(car + 0x80), ee_rf(car + 0x84) };
@@ -660,7 +631,7 @@ extern "C" void f_0017E4D8(void) {
     float reload = netplay_hooks::tuned(netplay_hooks::ChickenReload, g_config.chicken_reload);
     if (body <= EE_RAM_SIZE - 0x1EC) {
         if (const auto *slot_st = mutator_hooks::state_for_slot(static_cast<int>(ee_r32(body + 0x1E8)))) {
-            reload = slot_st->traits.chicken_reload_sec;
+            reload *= slot_st->traits.chicken_reload_sec / 3.0f;
         }
     }
     const uint32_t cheats = ee_r32(0x003C4190);

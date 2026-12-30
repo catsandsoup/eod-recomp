@@ -282,8 +282,7 @@ inline bool build_preset(uint8_t id, GametypeConfig &out) {
             std::string err;
             if (parse_gametype_json(ss.str(), out, err)) return true;
         }
-        out = make_destructionware_preset();
-        return true;
+        return false;   // no rules of one's own: never another mode under that name
     }
     default:
         return false;

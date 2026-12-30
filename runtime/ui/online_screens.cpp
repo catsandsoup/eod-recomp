@@ -6,7 +6,7 @@
 #include <cmath>
 
 #include "../../src/field_plan.h"
-#include "../../src/mutator_schema.h"
+#include "../../src/mutator_presets.h"
 #include "../../src/netplay_invariants.h"
 #include "../../src/netplay_online_wire.h"
 #include "../../src/join_link.h"
@@ -1072,6 +1072,7 @@ class Online final : public ScreenPage {
         tune(guns, "tune_size", "Blast size", "How wide the blast is.", netplay_hooks::ChickenSize);
         Item own = action("custom", "Custom rules", "Gravity, grip, zones, rounds and more. Everyone in the lobby gets them.", [this] { menu_->choose_for_lobby(Menu::SubScreen::RulesDrawer); });
         if (!s_.is_host) own = hosted(own);
+        if (*mutator::preset_match(s_.mutator_draft.preset_id) || s_.dare) own.why = "This mode keeps its own rules.";
         more.push_back(own);
         s.columns = {{{"Drivers", "", who}, {"Damage", "", hurt}}, {{"Weapons", "", guns}, {"More", "", more}}};
         if (!s_.is_host) s.status = "The host sets the rules";
