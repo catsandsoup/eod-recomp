@@ -402,6 +402,46 @@ What the parity test cannot see, and what found it:
 - `EOD_DIFF` never ends on a function that waits for a file or runs a menu; leave those out.
 - `EOD_ORIG` with one wide range also turns off older native drawing and is no fair comparison; list only the ports in question.
 
+## Original menus and Career, walked in the running game (from 2026-12-30)
+Switch `EOD_ORIGINAL_MENUS=1` (`runtime/core/original_menus.h`; tests only, off in every normal start) runs the original screens and prints `[MENU_RUN] opens caller=...` / `result=...`. "Seen" = opened, used and left with a controller, new code.
+
+| Screen | What it starts or saves | Seen |
+|---|---|---|
+| Title, main menu (Action, Career, Load, Options) | Load reads the profile | yes |
+| Options: sound, display, screen, pad, vibration, MPH/KPH | settings | yes |
+| Extras: unlocks, feats, videos, credits | plays a movie | lists yes, movies no |
+| Action: Race, Dare, Save | Save writes the profile | yes |
+| One or more players, car, track, loading | race setup | one player yes |
+| Eve board: Standings, Event, Exit (restart, replay) | next event | yes |
+| Race, pause (Resume, Restart, Quit + "are you sure") | | yes |
+| Result panel (points, reputation, Continue, View Replay) | reputation points | yes |
+| Replay (cameras, focus car, restart, pause, exit) | back to the result panel's Continue | yes, ends well |
+| Eve results (Exit, Restart Eve + "this will abandon the eve") | | yes |
+| Dares: chapters, page, race | | started, finish no |
+| Career home: Main Menu, Cars (switch, repairs), Stats (goal, rankings, last results) | | tabs yes |
+| Town: drive, radar, pause with Jump To (8 places) | | yes |
+| Out of Town: car choice, race to the track against a rival (Race / Give Up) | next Eve | yes |
+| TJ's Diner: challenger list, bet, "bet you can beat ... and 2 friends?", race | money | yes, 4 cars |
+
+- **Bet race at TJ's Diner with 0 cars: gone.** Starts with 4 cars from the original menus and from ours.
+- An added Battle event is scored twice when its replay is watched before Continue: everybody ends 1st with 100 points. The original code does the same, so it is our added event, not a port.
+- The view of bare wheels and axles is the original's camera "Chassis".
+
+## Cut content and leftovers in the original
+| What | Where | State |
+|---|---|---|
+| King of the Ring, Stuntman, Accuracy Jump, Jump for Dough, old derby | table "Referee events" | no Eve offers them; Stuntman restored |
+| Water | `31C2C0-327588` | whole system, never made |
+| Weather Sunny / Rainy / Snowy, time Morning / Noon / Night, race types Sprint ... GT, opponents "IROC", ghost types | names at `0x3EC7E0-0x3ECA00` | only names; no pointer to them. Probably an earlier game on this engine |
+| Particle tuning menu | `ParticleDebugMenu*`, `Debug*Line` in `particles.cpp` | built, never opened |
+| Demo race that drives itself | `AttractRaceSetup` | prints "Sorry this type of attract mode no longer functions" |
+| Movie `dd_video.pss` | named in the program | not on the disc |
+| Test Eve "Empty Track" | `eves.val` | hidden |
+| Award code names | `AT_*`, `TT_*` | Boring Bob, Mr. Ineffective, Evil Driver, Lame Duck, Ostrich, Tomato Can, Glass Jaw |
+| Messages to colleagues | program text | "Eve: Chris sucks", "Eve: Victor sucks", "please tell chris", "Rattner's magic place-changing bug HAS OCCURRED", "Soccer game is over, why are you drawing a dashboard? :'(" |
+
+Movies on the disc: `ATTRACT`, `LOGOS`, 12 full ones (BACKWARD BLINDFLD BOAT BUS CAMPER CHAIN COMPACT DERBBA DERBST EXTREME FLAG SOCCER) and 11 short previews `*SIZ` (EXTREME has none); `.M2V`: one per track, MAINMENU, S_AND_M, ROLLCALL.
+
 ## What was checked live (2026-12-30, this Mac, picture seen unless said)
 | Setup | Cars | Result |
 |---|---|---|
