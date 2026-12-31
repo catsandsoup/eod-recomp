@@ -17,6 +17,18 @@ const std::vector<Track> &list() { static const std::vector<Track> none; return 
 const Track *find(const std::string &) { return nullptr; }
 bool select(const std::string &) { return false; }
 }
+#include "vfs/custom_map.h"
+std::filesystem::path g_mounted_map;   // the last map the game asked for
+bool g_map_mounts = true;
+std::string overlay_platform_mods_root() { return "mods_root"; }
+namespace eod::vfs {
+bool mount_map(const std::filesystem::path &archive, Layer layer, std::string &error, const std::string &) {
+    if (layer != Layer::EphemeralPie) std::abort();
+    g_mounted_map = archive;
+    if (!g_map_mounts) error = "It is damaged.";
+    return g_map_mounts;
+}
+}
 #include "special_events.h"
 namespace special_events {  // no dares or restored events
 bool known(const std::string &) { return false; }
@@ -365,6 +377,40 @@ int main() {
         f_002A1298();
         CHECK(!session_pending_offline().active);
     }
+
+    // The player's own map is loaded before the race; one that can not be loaded, or lies elsewhere, starts nothing
+    for (const char *id : {"MY_TOWN.eodmap", "BROKEN.eodmap", "../MY_TOWN.eodmap"}) {
+        g_map_mounts = std::string(id) == "MY_TOWN.eodmap";
+        g_mounted_map.clear();
+        SessionTransition own;
+        own.target = TransitionTarget::Solo;
+        own.offline.active = true;
+        own.offline.track = "Anoka";
+        own.offline.event = "#0";
+        own.offline.custom_map_id = id;
+        own.offline.seat_vehicles[0] = 1;
+        static int refused;
+        refused = 0;
+        session_set_hub_arrival_handler([] {   // back at the menu the player picks an ordinary race
+            ++refused;
+            SessionTransition plain;
+            plain.target = TransitionTarget::Solo;
+            plain.offline.active = true;
+            plain.offline.track = "Anoka";
+            plain.offline.event = "#0";
+            plain.offline.seat_vehicles[0] = 1;
+            session_request_transition(plain);
+        });
+        session_request_transition(own);
+        g_ee.r[31].ud[0] = 0x002A16D8;
+        f_00270C10();
+        CHECK(g_ee.r[2].sw[0] == 16);
+        CHECK(refused == (g_map_mounts ? 0 : 1));
+        session_set_hub_arrival_handler(nullptr);
+        CHECK(g_mounted_map == (id[0] == '.' ? std::filesystem::path() : std::filesystem::path("mods_root") / "maps" / id));
+        f_002A1298();
+    }
+    g_map_mounts = true;
 
     // Offline Solo (humans=1): 0x002C0DC8 returns 1 (Single, never 0), then -1 on return
     {

@@ -251,7 +251,12 @@ void Menu::fit_event_to_track() {
         sync_draft_from_preset(mutator::PRESET_STANDARD);
         push_mutator_draft();
     }
-    if (!offline_custom_map_.empty() || retail_track_offers(offline_track_, offline_event_)) return;
+    if (!offline_custom_map_.empty()) {  // a map on the empty arena has no racing line: only a Battle can be played there
+        const auto tracks = net_ ? net_->snapshot().retail_tracks : std::vector<std::string>{};
+        if (std::find(tracks.begin(), tracks.end(), offline_track_) == tracks.end()) offline_event_ = "Battle";
+        return;
+    }
+    if (retail_track_offers(offline_track_, offline_event_)) return;
     if (offline_preset_ > 0) {  // the party modes are played on a Battle
         offline_preset_ = mutator::PRESET_STANDARD;
         sync_draft_from_preset(mutator::PRESET_STANDARD);
@@ -520,6 +525,7 @@ void Menu::activate_browser_item(int idx, Effects &fx) {
         if (it.is_custom_map) {
             offline_custom_map_ = it.id.substr(5);
             offline_track_ = it.track_art;
+            fit_event_to_track();
             if (net_ && session_kind_ == game_frontend::SessionKind::Online) {
                 net_->submit({game_frontend::Command::Kind::SelectCustomMap, offline_custom_map_});
             }

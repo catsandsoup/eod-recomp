@@ -38,6 +38,8 @@
 #include "eve_tracker.h"
 #include "decomp_session_eve.h"
 
+#include "core/host_file.h"
+#include "ui/overlay.h"  // overlay_platform_mods_root
 #include "core/config.h"
 #include "platform/pad_script.h"
 #include "core/cpu.h"
@@ -960,7 +962,8 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
         return;
     }
     const std::string event = session_event_name(P.req);
-    if (!split && blank_creator_eve(eve)) battle_events_begin_blank_map(static_cast<uint32_t>(eve));
+    const int creator_eve = split ? find_event_eve(P.req.track, P.req.event) : eve;
+    if (blank_creator_eve(creator_eve)) battle_events_begin_blank_map(static_cast<uint32_t>(creator_eve));
     const int contest = split ? -1 : find_contest(static_cast<uint32_t>(eve), event);
     if (!split && contest < 0) {
         std::fprintf(stderr, "[SESSION] offline launch: track '%s' has no event '%s'\n", P.req.track.c_str(), event.c_str());
@@ -1008,6 +1011,21 @@ void arm_offline_match_plan(const PendingOfflineMatch &m) {
     P.armed = true;
     begin_dare(m.dare_drivers);
 }
+// The player's own map picked for a single-player or split-screen race. It lies over its base arena until the game is
+// back at the main menu; online maps have their own layer (src/netplay_lobby_maps.h).
+bool mount_own_map(const std::string &id) {
+    if (id.empty()) return true;
+    std::string why = "The map's name is not valid.";
+    const auto file = host_path(id);
+    if (file.filename() == file && file.extension() == ".eodmap" &&
+        eod::vfs::mount_map(host_path(overlay_platform_mods_root()) / "maps" / file, eod::vfs::Layer::EphemeralPie, why)) {
+        std::fprintf(stderr, "[SESSION] own map %s is loaded\n", id.c_str());
+        return true;
+    }
+    std::fprintf(stderr, "[SESSION] own map '%s' could not be loaded: %s\n", id.c_str(), why.c_str());
+    g_launch_error = "Your map could not be loaded. " + why;
+    return false;
+}
 int consume_main_menu_transition() {
     if (g_pending_transition.target == TransitionTarget::None) return 0;
     const SessionTransition tr = g_pending_transition;
@@ -1045,7 +1063,8 @@ int consume_main_menu_transition() {
     case TransitionTarget::Solo:
     case TransitionTarget::SplitScreen:
         session_set_pending_offline(tr.offline);
-        arm_offline_match_plan(tr.offline);
+        P = Plan{};
+        if (mount_own_map(tr.offline.custom_map_id)) arm_offline_match_plan(tr.offline);
         if (P.armed) {
             log("transition -> ACTION (16), humans=%u", (uint32_t)P.req.humans);
             return 16;

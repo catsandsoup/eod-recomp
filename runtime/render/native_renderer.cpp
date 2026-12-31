@@ -31,8 +31,10 @@
 #include <cstring>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <mutex>
 #include <new>
@@ -240,6 +242,7 @@ struct Texture {
     std::unique_ptr<plume::RenderBuffer> staging;  // until the upload is recorded
     std::unique_ptr<plume::RenderDescriptorSet> sets[16];  // per sampler (8..15: the Modern look, stage R6)
     uint32_t w = 0, h = 0, levels = 1;
+    plume::RenderFormat format = plume::RenderFormat::R8G8B8A8_UNORM;
     // Levels the guest texture itself has (its TEX1 MXL + 1): the GS sampler (MXL) reads only these.
     // Game textures carry a full box-filtered chain past them for the hardware trilinear sampler.
     uint32_t guest_levels = 1;
@@ -1505,21 +1508,30 @@ uint32_t box_texel(const uint8_t *above, uint32_t row, uint32_t aw, uint32_t ah,
     return out;
 }
 
-uint8_t *prepare_upload(Texture &t, uint32_t w, uint32_t h, uint32_t mip_count) {
+uint8_t *prepare_upload(Texture &t, uint32_t w, uint32_t h, uint32_t mip_count,
+                        plume::RenderFormat fmt = plume::RenderFormat::R8G8B8A8_UNORM) {
     const uint32_t max_side = g_r.dev->physicalDeviceProperties.limits.maxImageDimension2D;
     if (w > max_side || h > max_side || mip_count > std::size(t.offset)) return nullptr;
+    const bool is_bc7 = (fmt == plume::RenderFormat::BC7_UNORM || fmt == plume::RenderFormat::BC7_UNORM_SRGB);
     t.w = w;
     t.h = h;
     t.levels = mip_count;
     t.guest_levels = mip_count;
+    t.format = fmt;
     t.bytes = 0;
     for (uint32_t l = 0; l < t.levels; l++) {
         const uint32_t lw = std::max(1u, w >> l), lh = std::max(1u, h >> l);
         t.offset[l] = t.bytes;
-        t.bytes += (uint64_t)((lw * 4 + 255) & ~255u) * lh;
+        if (is_bc7) {
+            const uint32_t bx = (lw + 3u) / 4u, by = (lh + 3u) / 4u;
+            const uint32_t row_bytes = (bx * 16u + 255u) & ~255u;
+            t.bytes += uint64_t(row_bytes) * by;
+        } else {
+            t.bytes += (uint64_t)((lw * 4 + 255) & ~255u) * lh;
+        }
         t.bytes = (t.bytes + 511) & ~511ull;
     }
-    t.tex = g_r.dev->createTexture(plume::RenderTextureDesc::Texture2D(w, h, mip_count, plume::RenderFormat::R8G8B8A8_UNORM));
+    t.tex = g_r.dev->createTexture(plume::RenderTextureDesc::Texture2D(w, h, mip_count, fmt));
     if (!t.tex || !static_cast<plume::VulkanTexture *>(t.tex.get())->imageView) return nullptr;
     t.staging = g_r.dev->createBuffer(plume::RenderBufferDesc::UploadBuffer(t.bytes));
     if (!t.staging || !static_cast<plume::VulkanBuffer *>(t.staging.get())->vk) return nullptr;
@@ -2264,10 +2276,12 @@ void record_uploads(plume::RenderCommandList *cl) {
                                                                                     p.w, p.h, 1, ((p.w * 4 + 255) & ~255u) / 4, p.offset),
                                   p.x, p.y);
         if (t->parts.empty()) for (uint32_t l = 0; l < t->levels; l++) {
-            const uint32_t lw = std::max(1u, t->w >> l), lh = std::max(1u, t->h >> l), row = (lw * 4 + 255) & ~255u;
+            const uint32_t lw = std::max(1u, t->w >> l), lh = std::max(1u, t->h >> l);
+            const bool is_bc7 = (t->format == plume::RenderFormat::BC7_UNORM || t->format == plume::RenderFormat::BC7_UNORM_SRGB);
+            const uint32_t row_w = is_bc7 ? ((((lw + 3u) / 4u) * 16u + 255u) & ~255u) / 4u : ((lw * 4u + 255u) & ~255u) / 4u;
             cl->copyTextureRegion(plume::RenderTextureCopyLocation::Subresource(t->tex.get(), l),
-                                  plume::RenderTextureCopyLocation::PlacedFootprint(t->staging.get(), plume::RenderFormat::R8G8B8A8_UNORM,
-                                                                                    lw, lh, 1, row / 4, t->offset[l]));
+                                  plume::RenderTextureCopyLocation::PlacedFootprint(t->staging.get(), t->format,
+                                                                                    lw, lh, 1, row_w, t->offset[l]));
         }
         cl->barriers(plume::RenderBarrierStage::GRAPHICS,
                      plume::RenderTextureBarrier(t->tex.get(), plume::RenderTextureLayout::SHADER_READ));
@@ -6611,15 +6625,7 @@ static void raster_custom_world(const Packet &p, const Mesh &mesh) {
 #endif
 
 #ifdef EOD_PLUME
-bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, const Interior *room) {
-    if (!world || !g_r.ok || !g_r.dev) return false;
-    auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
-    if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
-
-    EOD_TRACE_ZONE("cooked_track_gpu_upload");
-    const uint64_t t0 = platform_time_us();
-
-    // Retire previous track GPU buffers and textures safely after in-flight vblanks.
+void retire_cooked_track_gpu(Renderer::CookedTrackGpu &ct) {
     if (ct.vb) {
         Trash tr{g_r.vb};
         tr.buf = std::move(ct.vb);
@@ -6641,11 +6647,6 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
     ct.textures.clear();
     ct.tex_additive.clear();
     ct.draws.clear();
-    {
-        std::lock_guard<std::mutex> lk(g_r.pick_mtx);
-        g_r.pick_frame_cur.cooked.clear();
-        g_r.pick_frame_last.cooked.clear();
-    }
     ct.generation = 0;
     ct.world = nullptr;
     ct.vb_bytes = 0;
@@ -6654,6 +6655,21 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
     ct.total_objects_tested = 0;
     ct.total_objects_visible = 0;
     ct.total_draws = 0;
+}
+
+bool upload_cooked_track_into(Renderer::CookedTrackGpu &ct, const eod::core::TrackWorld *world, uint64_t gen, const Interior *room) {
+    if (!world || !g_r.ok || !g_r.dev) return false;
+    if (ct.generation == gen && ct.world == world && ct.vb && ct.ib) return true;
+
+    EOD_TRACE_ZONE("cooked_track_gpu_upload");
+    const uint64_t t0 = platform_time_us();
+
+    retire_cooked_track_gpu(ct);
+    if (!room && &ct == &g_r.cooked_track) {
+        std::lock_guard<std::mutex> lk(g_r.pick_mtx);
+        g_r.pick_frame_cur.cooked.clear();
+        g_r.pick_frame_last.cooked.clear();
+    }
 
     const auto verts = room ? std::span<const eod::assets::Vertex>(room->vertices) : world->file().get<eod::assets::Vertex>(eod::assets::Section::Vertices);
     const auto indices = room ? std::span<const uint32_t>(room->indices) : world->file().get<uint32_t>(eod::assets::Section::Indices);
@@ -6701,20 +6717,23 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
         if (!td.width || !td.height || !td.mip_levels || td.texel_offset + td.texel_bytes > texels.size())
             continue;
         const uint32_t mips = std::min<uint32_t>(td.mip_levels, 10u);
+        const bool is_bc7 = (td.format == eod::assets::TexFormat::BC7);
+        const plume::RenderFormat rfmt = is_bc7 ? plume::RenderFormat::BC7_UNORM : plume::RenderFormat::R8G8B8A8_UNORM;
         auto t = std::make_unique<Texture>();
-        uint8_t *dst = prepare_upload(*t, td.width, td.height, mips);
+        uint8_t *dst = prepare_upload(*t, td.width, td.height, mips, rfmt);
         if (!dst) continue;
         size_t src_off = td.texel_offset;
         for (uint32_t l = 0; l < t->levels; ++l) {
             const uint32_t lw = std::max(1u, td.width >> l);
             const uint32_t lh = std::max(1u, td.height >> l);
-            const uint32_t src_row = lw * 4u;
+            const uint32_t src_row = is_bc7 ? ((lw + 3u) / 4u) * 16u : lw * 4u;
+            const uint32_t rows = is_bc7 ? ((lh + 3u) / 4u) : lh;
             const uint32_t dst_row = (src_row + 255u) & ~255u;
-            const size_t mip_bytes = size_t(src_row) * lh;
+            const size_t mip_bytes = size_t(src_row) * rows;
             if (src_off + mip_bytes > texels.size()) break;
             const uint8_t *src = reinterpret_cast<const uint8_t *>(texels.data()) + src_off;
             uint8_t *out = dst + t->offset[l];
-            for (uint32_t y = 0; y < lh; ++y)
+            for (uint32_t y = 0; y < rows; ++y)
                 std::memcpy(out + size_t(y) * dst_row, src + size_t(y) * src_row, src_row);
             src_off = (src_off + mip_bytes + (eod::assets::kSectionAlign - 1u)) & ~(size_t(eod::assets::kSectionAlign) - 1u);
         }
@@ -6741,6 +6760,101 @@ bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, c
     return true;
 }
 
+bool ensure_cooked_track_gpu(const eod::core::TrackWorld *world, uint64_t gen, const Interior *room) {
+    auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
+    return upload_cooked_track_into(ct, world, gen, room);
+}
+
+// 250m x 250m spatial tile streamer for .eodcity packages (cooked_mods/<STEM>.eodcity/tiles.txt).
+// Keeps every playable tile at true max leaf LOD (depth 9-10 + full-res BC7) within load radius
+// and evicts distant tiles cleanly so unified memory stays bounded.
+struct StreamedCity {
+    struct Tile {
+        float min_x = 0, max_x = 0, min_z = 0, max_z = 0;
+        std::filesystem::path path;
+        std::unique_ptr<eod::core::TrackArena> arena;
+        std::unique_ptr<eod::core::TrackWorld> world;
+        Renderer::CookedTrackGpu gpu;
+        bool loaded = false;
+    };
+    uint64_t generation = 0;
+    std::vector<Tile> tiles;
+
+    void clear() {
+        for (auto &t : tiles) {
+            if (t.loaded) {
+                retire_cooked_track_gpu(t.gpu);
+                if (t.world) t.world->unload();
+                t.world.reset();
+                t.arena.reset();
+                t.loaded = false;
+            }
+        }
+        tiles.clear();
+        generation = 0;
+    }
+
+    void sync_index(const eod::core::TrackWorld *world, uint64_t gen) {
+        if (generation == gen) return;
+        clear();
+        generation = gen;
+        if (!world || world->name().empty()) return;
+        const auto dir = eod::engine::cooked_dir().parent_path() / "cooked_mods" / (std::string(world->name()) + ".eodcity");
+        const auto index_file = dir / "tiles.txt";
+        std::ifstream f(index_file);
+        if (!f) return;
+        std::string line;
+        while (std::getline(f, line)) {
+            if (line.empty() || line[0] == '#') continue;
+            std::istringstream iss(line);
+            Tile t;
+            std::string fname;
+            if (iss >> t.min_x >> t.max_x >> t.min_z >> t.max_z >> fname) {
+                t.path = dir / fname;
+                tiles.push_back(std::move(t));
+            }
+        }
+        if (!tiles.empty()) {
+            std::fprintf(stderr, "[city-stream] indexed %zu spatial tiles from %s\n", tiles.size(), index_file.string().c_str());
+        }
+    }
+
+    void update(float cam_x, float cam_z, uint64_t gen) {
+        if (tiles.empty()) return;
+        constexpr float kLoadDist = 480.0f;
+        constexpr float kEvictDist = 620.0f;
+        int loaded_this_frame = 0;
+        for (auto &t : tiles) {
+            const float dx = cam_x < t.min_x ? (t.min_x - cam_x) : (cam_x > t.max_x ? (cam_x - t.max_x) : 0.0f);
+            const float dz = cam_z < t.min_z ? (t.min_z - cam_z) : (cam_z > t.max_z ? (cam_z - t.max_z) : 0.0f);
+            const float dist = std::hypot(dx, dz);
+            if (!t.loaded && dist <= kLoadDist && loaded_this_frame < 1) {
+                t.arena = std::make_unique<eod::core::TrackArena>(16u << 20);
+                t.world = std::make_unique<eod::core::TrackWorld>();
+                std::string err;
+                if (t.world->load(t.path.string().c_str(), *t.arena, err) &&
+                    upload_cooked_track_into(t.gpu, t.world.get(), gen, nullptr)) {
+                    t.loaded = true;
+                    ++loaded_this_frame;
+                    std::fprintf(stderr, "[city-stream] mounted tile %s (dist=%.0fm)\n", t.path.filename().string().c_str(), dist);
+                } else {
+                    std::fprintf(stderr, "[city-stream] failed tile %s: %s\n", t.path.filename().string().c_str(), err.c_str());
+                    t.world.reset();
+                    t.arena.reset();
+                }
+            } else if (t.loaded && dist > kEvictDist) {
+                retire_cooked_track_gpu(t.gpu);
+                if (t.world) t.world->unload();
+                t.world.reset();
+                t.arena.reset();
+                t.loaded = false;
+                std::fprintf(stderr, "[city-stream] evicted tile %s (dist=%.0fm)\n", t.path.filename().string().c_str(), dist);
+            }
+        }
+    }
+};
+StreamedCity g_streamed_city;
+
 void draw_cooked_world(const WorldSubmission &cmd) {
     if (!enabled() || !plume_ready()) return;
     const uint64_t gen = eod::engine::active_generation();
@@ -6759,6 +6873,10 @@ void draw_cooked_world(const WorldSubmission &cmd) {
     const auto *room = cmd.interior.model;
     if (!ensure_cooked_track_gpu(world, gen, room)) return;
     auto &ct = room ? g_r.cooked_interior : g_r.cooked_track;
+    if (!room && cmd.packet.pass == 0) {
+        g_streamed_city.sync_index(world, gen);
+        g_streamed_city.update(cmd.packet.position[0], cmd.packet.position[2], gen);
+    }
 
     EOD_TRACE_ZONE("cooked_world_draw");
     const DrawSurface &surf = cmd.packet.world_surface;
@@ -7100,6 +7218,69 @@ void draw_cooked_world(const WorldSubmission &cmd) {
         EOD_PLOT("CookedWorldDraws", (int64_t)ct.draws.size());
     }
     if (!blend_pass) ++ct.frames_drawn;
+
+    // Draw all resident 250m x 250m streamed .eodcity tiles in the same Vulkan pass (hardware BC7 + frustum culling).
+    if (!room && !blend_pass && !g_streamed_city.tiles.empty()) {
+        cl->setGraphicsPipelineLayout(g_r.scene.layout());
+        const bool st_dyn_bias = g_r.scene.dynamic_depth_bias();
+        plume::RenderDescriptorSet *white_set = texture_set(&g_r.white, 8);
+        const float lw[3] = {0.25f, 0.94f, 0.25f};
+        const float amb[3] = {92.0f, 92.0f, 92.0f};
+        const float dif[3] = {36.0f, 36.0f, 36.0f};
+        auto *pl = g_r.scene.pipeline(pipe_opaque);
+        if (pl) {
+            cl->setPipeline(pl);
+            if (st_dyn_bias) cl->setDepthBias(0.0f, 0.0f, 0.0f);
+            for (auto &tile : g_streamed_city.tiles) {
+                if (!tile.loaded || !tile.world || !tile.gpu.vb || !tile.gpu.ib) continue;
+                const auto *tw = tile.world.get();
+                auto &tg = tile.gpu;
+                tg.draws.clear();
+                const size_t tn = tw->object_count();
+                for (size_t i = 0; i < tn; ++i) {
+                    const uint32_t mid = tw->model_ids[i];
+                    if (mid >= tw->models.size()) continue;
+                    const auto &mdl = tw->models[mid];
+                    if (frustum.valid && world_visibility::aabb_outside_frustum_simd(frustum, tw->world_aabbs[i].min, tw->world_aabbs[i].max)) continue;
+                    for (uint32_t pi = mdl.first_part; pi < mdl.first_blend_part && pi < tw->mesh_parts.size(); ++pi) {
+                        const auto &part = tw->mesh_parts[pi];
+                        if (!part.index_count) continue;
+                        uint32_t tex_idx = (part.material < tw->materials.size()) ? tw->materials[part.material].texture : UINT32_MAX;
+                        const uint32_t mode_x = (tex_idx < tg.textures.size() && tg.textures[tex_idx]) ? M_TME : 0u;
+                        tg.draws.push_back({uint64_t(tex_idx), uint32_t(i), pi, pipe_opaque, tex_idx, mode_x, 0u, 0u});
+                    }
+                }
+                if (tg.draws.empty()) continue;
+                const plume::RenderVertexBufferView vbv(tg.vb->at(0), tg.vb_bytes);
+                const plume::RenderInputSlot slot(0, sizeof(Vertex));
+                cl->setVertexBuffers(0, &vbv, 1, &slot);
+                const plume::RenderIndexBufferView ibv(tg.ib->at(0), tg.ib_bytes, plume::RenderFormat::R32_UINT);
+                cl->setIndexBuffer(&ibv);
+                plume::RenderDescriptorSet *bound_set = nullptr;
+                for (const auto &d : tg.draws) {
+                    Texture *tex = (d.tex_idx < tg.textures.size() && tg.textures[d.tex_idx]) ? tg.textures[d.tex_idx].get() : &g_r.white;
+                    plume::RenderDescriptorSet *ds = (tex == &g_r.white) ? white_set : texture_set(tex, 8);
+                    if (ds != bound_set) { cl->setGraphicsDescriptorSet(ds, 0); bound_set = ds; }
+                    const float *M = tw->world_matrices[d.obj_idx].m;
+                    PushConstants pc{};
+                    for (int c = 0; c < 4; ++c) {
+                        const float *col = M + c * 4;
+                        pc.cx[c] = float(vp_cx[0]*col[0] + vp_cx[1]*col[1] + vp_cx[2]*col[2] + vp_cx[3]*col[3]);
+                        pc.cy[c] = float(vp_cy[0]*col[0] + vp_cy[1]*col[1] + vp_cy[2]*col[2] + vp_cy[3]*col[3]);
+                        pc.cz[c] = float(vp_cz[0]*col[0] + vp_cz[1]*col[1] + vp_cz[2]*col[2] + vp_cz[3]*col[3]);
+                        pc.cw[c] = float(vp_cw[0]*col[0] + vp_cw[1]*col[1] + vp_cw[2]*col[2] + vp_cw[3]*col[3]);
+                    }
+                    pc.light[0] = lw[0]; pc.light[1] = lw[1]; pc.light[2] = lw[2];
+                    pc.diffuse[0] = dif[0]; pc.diffuse[1] = dif[1]; pc.diffuse[2] = dif[2];
+                    pc.ambient[0] = amb[0]; pc.ambient[1] = amb[1]; pc.ambient[2] = amb[2]; pc.ambient[3] = 128.0f;
+                    pc.mode[0] = d.mode_x; pc.mode[1] = 0u; pc.mode[2] = 0x80000000u; pc.mode[3] = 0u;
+                    cl->setGraphicsPushConstants(0, &pc, 0, sizeof pc);
+                    const auto &part = tw->mesh_parts[d.part_idx];
+                    cl->drawIndexedInstanced(part.index_count, 1, part.first_index, int32_t(part.base_vertex), 0);
+                }
+            }
+        }
+    }
 
     cl->setFramebuffer(nullptr);
     plume::RenderTextureBarrier out[2] = {
