@@ -1,0 +1,5 @@
+# AC-06 verbatim run 2027-01-02T06:19:02Z
+[flight_recorder_test] passed=13 failed=0 heap_allocs=0
+WINDOWS_CRASH_FLIGHT_FLUSH=wired at runtime/core/crash_handler.cpp:555-557 (write_windows_crash -> crash_flight_flush_bundle, zero heap allocs)
+WINDOWS_SEH_RUNTIME=UNVERIFIED_ENV (macOS Apple Silicon host)
+EXIT_CODE=0

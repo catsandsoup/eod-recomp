@@ -15,7 +15,7 @@ namespace {
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 
-bool sign(char c) { return std::isalnum((unsigned char)c) || (c && std::string_view(" .,'&+/()#!-").find(c) != std::string_view::npos); }
+bool sign(char c) { return std::isalnum((unsigned char)c) || (c && std::string_view(" .,'&+/()#!-_").find(c) != std::string_view::npos); }
 std::string random_id() {
     std::random_device rd;
     std::string s;

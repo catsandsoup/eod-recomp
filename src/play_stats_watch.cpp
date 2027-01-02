@@ -133,7 +133,7 @@ struct Seen {
     Net net = Net::Off;
     std::string error, still_on;
     double still = 0;       // seconds without any change in a menu
-    bool is_public = false, online_race = false, watching = false;
+    bool is_public = false, online_race = false, watching = false, first_race_recorded = false;
     int looks = 0;
 };
 void online(const game_frontend::Snapshot &s, Seen &was, int seconds) {
@@ -152,7 +152,10 @@ void online(const game_frontend::Snapshot &s, Seen &was, int seconds) {
     } else if (joining) {
         if (was.net == Net::Off) was.net = Net::Joining;  // from In: the lobby moves to its next host
     } else {
-        if (was.net == Net::Joining || (was.net == Net::Off && !s.error.empty() && s.error != was.error)) take("join:" + (s.error.empty() ? "stopped" : join_reason(s.error)), 1);
+        if (was.net == Net::Joining || (was.net == Net::Off && !s.error.empty() && s.error != was.error)) {
+            take("join:" + (s.error.empty() ? "stopped" : join_reason(s.error)), 1);
+            take("join:fail_stage", 1);
+        }
         was.net = Net::Off;
         was.online_race = false;
     }
@@ -189,6 +192,10 @@ void race_began(const game_frontend::Snapshot &s, Seen &was) {
         if (match.humans > 1) ++r.counts["seats:" + std::to_string(match.humans)];
     } else return;
     r.track_file = crash_context::track;
+    if (!was.first_race_recorded) {
+        was.first_race_recorded = true;
+        take("ui:first_race_start", 1);
+    }
     ++r.counts["race:" + r.kind];
     if (!track.empty()) ++r.counts["track:" + track];
     if (!mode.empty()) ++r.counts["mode:" + mode];

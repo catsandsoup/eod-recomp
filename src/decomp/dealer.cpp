@@ -10,7 +10,9 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "panic_guards_141.h"
 #include "layout/career_pages.h"
+#include <cstdio>
 #include "layout/page.h"
 
 extern "C" {
@@ -1492,8 +1494,13 @@ static void decomp_00370DD8(void) {
     int32_t i = 0;
     for (;;) {
         if (i >= call(f_00213260, 0x370E24)) {
+#ifdef DECOMP_PARITY_TEST
             call(f_00331DF0, 0x370E3C, 0x42BE30 /* "dealer: get_slot_for_car: couldn't find vehicle_id %d" */, self);
             v18 = 0;
+#else
+            std::fprintf(stderr, "[decomp] dealer: get_slot_for_car: vehicle_id %d not on lot, focusing bay 0\n", self);
+            v18 = decomp_guards::dealer_missing_car_fallback_bay(self);
+#endif
             break;
         }
         int32_t v21 = call(f_00213238, 0x370E00, i);

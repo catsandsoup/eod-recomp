@@ -3258,6 +3258,8 @@ bool overlay_pipeline() {
 ID3D11ShaderResourceView *overlay_srv(uint32_t id) {
     OverlayTexture t;
     if (!overlay_texture(id, t) || !t.rgba || t.w <= 0 || t.h <= 0) return nullptr;
+    const uint32_t max_dim = g_dev ? g_dev->maxImageDimension2D : 16384u;
+    if ((uint32_t)t.w > max_dim || (uint32_t)t.h > max_dim) return nullptr;
     if (id >= g_overlay_tex.size()) {
         g_overlay_tex.resize(id + 1, nullptr);
         g_overlay_gen.resize(id + 1, 0);
@@ -3278,8 +3280,10 @@ ID3D11ShaderResourceView *overlay_srv(uint32_t id) {
 
 ID3D11ShaderResourceView *build_overlay_backdrop_blur(int tw, int th) {
     if (!g_have_last || tw < 16 || th < 16) return nullptr;
+    const uint32_t max_dim = g_dev ? g_dev->maxImageDimension2D : 16384u;
     const int bw = std::max(64, tw / 4);
     const int bh = std::max(36, th / 4);
+    if ((uint32_t)bw > max_dim || (uint32_t)bh > max_dim) return nullptr;
     if (!g_ov_blur_tex[0] || !g_ov_blur_tex[1] || g_ov_blur_w != bw || g_ov_blur_h != bh) {
         release(g_ov_blur_tex[0]);
         release(g_ov_blur_tex[1]);
@@ -3359,6 +3363,8 @@ int g_ov_model_w, g_ov_model_h;
 ID3D11ShaderResourceView *overlay_model() {
     int w = 0, h = 0;
     if (!menu_model::size(w, h)) return nullptr;
+    const uint32_t max_dim = g_dev ? g_dev->maxImageDimension2D : 16384u;
+    if (w <= 0 || h <= 0 || (uint32_t)w > max_dim || (uint32_t)h > max_dim) return nullptr;
     if (!g_ov_model || g_ov_model_w != w || g_ov_model_h != h) {
         release(g_ov_model);
         g_ov_model_w = g_ov_model_h = 0;

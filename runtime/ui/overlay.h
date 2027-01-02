@@ -13,6 +13,7 @@
 // is released, the game gets neutral input.
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ struct OverlayTexture {
     int w = 0, h = 0;
     const uint32_t *rgba = nullptr;
     uint32_t generation = 0;  // changes when the pixels do
+    std::shared_ptr<const std::vector<uint32_t>> owner;  // keeps pixels alive across concurrent UI updates
 };
 
 // The renderer can draw the overlay (set by the hardware renderer at start).
@@ -75,8 +77,6 @@ bool overlay_changed();
 bool overlay_texture(uint32_t id, OverlayTexture &out);
 // Adds an RGBA texture (id 0) or replaces one; returns its id. UI thread.
 uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba);
-// The font atlas (RGBA), and a number that changes when it does (texture id 1).
-const uint32_t *overlay_font(int &w, int &h, uint32_t &generation);
 // Thread-safe semantic UI snapshot of interactive buttons/tabs/pills/controls on screen.
 struct OverlayUiWidget {
     std::string id;

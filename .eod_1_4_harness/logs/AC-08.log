@@ -1,0 +1,95 @@
+# AC-08 verbatim run 2027-01-02T06:19:35Z
+[play_stats_and_defaults_test] passed=19 failed=0
+{
+ "dir": "/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-main-1798870773711",
+ "executable": "/Users/monty/GitHub/eod-recomp/./build/eod",
+ "game": "main",
+ "now": {
+  "screen": "home_hub"
+ },
+ "pid": 30879,
+ "port": 55251,
+ "problems": []
+}
+{
+ "screen": "home_hub",
+ "widgets": [
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "home_card:0",
+   "label": "Continue Career",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 259,
+   "y": 380
+  },
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "home_card:5",
+   "label": "Dares and Feats",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 453,
+   "y": 380
+  },
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "home_card:2",
+   "label": "Quick Race",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 648,
+   "y": 380
+  },
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "home_card:1",
+   "label": "Multiplayer",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 843,
+   "y": 380
+  },
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "home_card:4",
+   "label": "Settings",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 1037,
+   "y": 380
+  },
+  {
+   "enabled": true,
+   "h": 65,
+   "id": "quit_game",
+   "label": "Quit to desktop",
+   "role": "card",
+   "selected": false,
+   "w": 179,
+   "x": 64,
+   "y": 580
+  },
+  {
+   "enabled": true,
+   "h": 183,
+   "id": "quick_play",
+   "label": "Quick Play",
+   "role": "card",
+   "selected": true,
+   "w": 179,
+   "x": 64,
+   "y": 380
+  }
+ ]
+}

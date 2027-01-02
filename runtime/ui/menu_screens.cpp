@@ -1,5 +1,6 @@
 // menu_screens.cpp - see menu_screens.h. The words and the order are docs/mockups/unified_ui/to-build/index.html.
 #include "menu_screens.h"
+#include "../core/vulkan_recovery.h"
 #include "quick_eve.h"
 
 #include <algorithm>
@@ -208,6 +209,19 @@ class Screens final : public screen_kit::ScreenPage {
                                          [this](int i) { cfg().fps_limit = kLimits[i]; fx_->vsync = true; saved(); }));
         b.push_back(on_off("frameskip", "Frame skip", "Shows fewer frames on a slow computer to keep full race speed.", c.frame_skip));
         b.push_back(on_off("fps", "Show frame rate", "Shows frames per second while you race.", c.show_fps));
+#ifdef _WIN32
+        if (vulkan_recovery::did_fallback_to_d3d11() || c.renderer == "d3d11") {
+            const std::string notice = vulkan_recovery::last_notice();
+            b.push_back(choice("renderer_backend", "Graphics backend",
+                               notice.empty() ? "Vulkan is faster; Direct3D 11 is the safe fallback. Takes effect on next launch." : notice,
+                               {"Vulkan", "Direct3D 11"}, c.renderer == "d3d11" ? 1 : 0,
+                               [this](int i) {
+                                   cfg().renderer = i == 0 ? "vulkan" : "d3d11";
+                                   if (i == 0) vulkan_recovery::request_reenable_vulkan();
+                                   saved();
+                               }));
+        }
+#endif
         s.columns = {{{"Screen", "", a}, {"Detail", "", {choice("detail", "Detail", "How much detail distant things have.", {"Original", "High", "Maximum"}, detail,
                                                                   [this](int i) { cfg().detail = kDetail[i]; saved(); })}}},
                      {{"Frame rate", "", b}}};

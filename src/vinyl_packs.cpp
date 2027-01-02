@@ -23,7 +23,8 @@ std::shared_ptr<Image> square_picture(const Item &item, uint32_t side) {
     if (item.art) source = rasterize(*item.art, {}, side);
     else read_picture(item.image, side * 2, source);
     auto out = std::make_shared<Image>(Image{side, side, std::vector<uint8_t>(size_t(side) * side * 4)});
-    if (!source.width || !source.height) return out;
+    if (!source.width || !source.height ||
+        source.rgba.size() < size_t(source.width) * size_t(source.height) * 4u) return out;
     const float scale = float(std::max(source.width, source.height)) / float(side);
     const float ox = (float(side) - float(source.width) / scale) * .5f, oy = (float(side) - float(source.height) / scale) * .5f;
     const int n = std::max(1, int(scale));

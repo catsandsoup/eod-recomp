@@ -3824,14 +3824,15 @@ std::atomic<bool> g_changed{false};
 uint64_t g_pub_hash;
 
 // textures: id 1 = font, 2.. = UI art
-struct Tex { int w, h; std::vector<uint32_t> px; uint32_t gen; };
+struct Tex { int w, h; std::shared_ptr<const std::vector<uint32_t>> px; uint32_t gen; };
 std::mutex g_tex_mtx;
 std::vector<Tex> g_tex;  // index = id - 1
 std::atomic<uint32_t> g_font_gen{0};
 
 uint32_t add_texture(int w, int h, const uint32_t *rgba) {
+    auto buf = std::make_shared<std::vector<uint32_t>>(rgba, rgba + (size_t)w * h);
     std::lock_guard<std::mutex> lk(g_tex_mtx);
-    Tex t{w, h, std::vector<uint32_t>(rgba, rgba + (size_t)w * h), 1};
+    Tex t{w, h, std::move(buf), 1};
     g_tex.push_back(std::move(t));
     return (uint32_t)g_tex.size();
 }
@@ -3864,7 +3865,7 @@ ui_preview::Pic ps_thumbnail(const std::string &path) {
     } else {
         auto it=existing!=cache.end()?existing:std::min_element(cache.begin(),cache.end(),[](const auto &a,const auto &b){return a.last<b.last;});
         pic.tex=it->pic.tex;
-        {std::lock_guard<std::mutex> lk(g_tex_mtx);auto &t=g_tex[pic.tex-1];t.w=w;t.h=h;t.px=std::move(pixels);++t.gen;}
+        overlay_set_texture(pic.tex, w, h, std::move(pixels));
         *it={path,pic,now,stamp,file_size};
     }
     return pic;
@@ -3875,7 +3876,7 @@ ui_preview::Pic ps_external_current(const Studio &studio) {
     uint32_t w=0,h=0;std::vector<uint8_t> rgba;
     if(!studio.external_current_preview(w,h,rgba))return {};
     std::vector<uint32_t> pixels(static_cast<size_t>(w)*h);std::memcpy(pixels.data(),rgba.data(),rgba.size());
-    if(!id)id=add_texture(w,h,pixels.data());else{std::lock_guard<std::mutex>lk(g_tex_mtx);auto&t=g_tex[id-1];t.w=w;t.h=h;t.px=std::move(pixels);++t.gen;}
+    if(!id)id=add_texture(w,h,pixels.data());else overlay_set_texture(id, w, h, std::move(pixels));
     pic.tex=id;pic.aspect=static_cast<float>(w)/h;updated=now;return pic;
 }
 
@@ -3942,7 +3943,7 @@ void ps_draw_uv_preview(int w,int h,float top,float bottom,ImDrawList *dl) {
     s.uv_min={12.f+(uv_w-fit_w)*.5f,top+26.f+(uv_h-fit_h)*.5f};s.uv_max={s.uv_min.x+fit_w,s.uv_min.y+fit_h};
     const int tw=std::min(768u,studio.width()),th=std::max(1,static_cast<int>(tw/aspect));
     const auto now=platform_time_us();
-    auto upload=[&](uint32_t &id,int width,int height,std::vector<uint32_t> pixels){if(!id)id=add_texture(width,height,pixels.data());else{std::lock_guard<std::mutex>lk(g_tex_mtx);auto &t=g_tex[id-1];t.w=width;t.h=height;t.px=std::move(pixels);++t.gen;}};
+    auto upload=[&](uint32_t &id,int width,int height,std::vector<uint32_t> pixels){if(!id)id=add_texture(width,height,pixels.data());else overlay_set_texture(id, width, height, std::move(pixels));};
     if(now>=next_update) {
         const auto &rgba=studio.canvas_rgba();
         if(rgba.size()==static_cast<size_t>(studio.width())*studio.height()*4){std::vector<uint32_t> pixels(static_cast<size_t>(tw)*th);for(int y=0;y<th;++y)for(int x=0;x<tw;++x){const auto idx=(static_cast<size_t>(y)*studio.height()/th*studio.width()+static_cast<size_t>(x)*studio.width()/tw)*4;pixels[static_cast<size_t>(y)*tw+x]=IM_COL32(rgba[idx],rgba[idx+1],rgba[idx+2],rgba[idx+3]);}upload(tex,tw,th,std::move(pixels));}
@@ -4111,8 +4112,9 @@ void ensure_context() {
     int fw, fh;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &fw, &fh);
     {
+        auto buf = std::make_shared<std::vector<uint32_t>>(reinterpret_cast<uint32_t *>(pixels), reinterpret_cast<uint32_t *>(pixels) + fw * fh);
         std::lock_guard<std::mutex> lk(g_tex_mtx);
-        Tex t{fw, fh, std::vector<uint32_t>(reinterpret_cast<uint32_t *>(pixels), reinterpret_cast<uint32_t *>(pixels) + fw * fh), 1};
+        Tex t{fw, fh, std::move(buf), 1};
         if (g_tex.empty()) g_tex.push_back(std::move(t));
         else g_tex[0] = std::move(t);
     }
@@ -5593,19 +5595,17 @@ bool overlay_latest(OverlayDraw &out) {
 bool overlay_changed() { return g_changed.exchange(false); }
 
 uint32_t overlay_set_texture(uint32_t id, int w, int h, std::vector<uint32_t> rgba) {
+    if (w <= 0 || h <= 0 || rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h)) return id;
+    auto buf = std::make_shared<const std::vector<uint32_t>>(std::move(rgba));
     std::lock_guard<std::mutex> lk(g_tex_mtx);
     if (id == 0 || id > g_tex.size()) {
-        g_tex.push_back({w, h, std::move(rgba), 1});
+        g_tex.push_back({w, h, std::move(buf), 1});
         return (uint32_t)g_tex.size();
     }
-    // The renderer may still be copying the old pixels: they are kept for the next few replacements.
-    static std::deque<std::vector<uint32_t>> retired;
     Tex &t = g_tex[id - 1];
-    retired.push_back(std::move(t.px));
-    if (retired.size() > 8) retired.pop_front();
     t.w = w;
     t.h = h;
-    t.px = std::move(rgba);
+    t.px = std::move(buf);
     ++t.gen;
     return id;
 }
@@ -5614,20 +5614,14 @@ bool overlay_texture(uint32_t id, OverlayTexture &out) {
     std::lock_guard<std::mutex> lk(g_tex_mtx);
     if (id == 0 || id > g_tex.size()) return false;
     const Tex &t = g_tex[id - 1];
+    if (t.w <= 0 || t.h <= 0 || !t.px || t.px->size() < static_cast<size_t>(t.w) * static_cast<size_t>(t.h))
+        return false;
     out.w = t.w;
     out.h = t.h;
-    out.rgba = t.px.data();  // stable: textures are never replaced after creation (font: generation)
+    out.owner = t.px;
+    out.rgba = out.owner->data();
     out.generation = id == 1 ? g_font_gen.load() : t.gen;
     return true;
-}
-
-const uint32_t *overlay_font(int &w, int &h, uint32_t &generation) {
-    OverlayTexture t;
-    if (!overlay_texture(1, t)) return nullptr;
-    w = t.w;
-    h = t.h;
-    generation = t.generation;
-    return t.rgba;
 }
 
 void overlay_mix_audio(int16_t *stereo, int frames) {

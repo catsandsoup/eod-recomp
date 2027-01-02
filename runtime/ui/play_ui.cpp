@@ -1,6 +1,7 @@
 // play_ui.cpp - see play_ui.h.
 #include "added_car_files.h"
 #include "play_ui.h"
+#include "../core/crash_handler.h"
 
 #include <algorithm>
 #include <array>
@@ -390,7 +391,14 @@ class Play final : public HubPage, page_kit::Kit {
         Menu &m = *menu_;
         if (view_ == View::Home) {
             const auto &career = snap_.career;
-            add("", {{.id = "home_card:0", .name = career_saves::current().fresh ? "Start Career" : "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career_saves::rank()) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
+            const bool has_public = std::any_of(snap_.public_lobbies.begin(), snap_.public_lobbies.end(),
+                                                [](const auto &l) { return l.joinable() && !l.password && !l.code.empty(); });
+            const std::string quick_note = has_public ? "Join an open lobby"
+                : (snap_.internet_invites && snap_.lobby_list != game_frontend::Snapshot::LobbyList::Unavailable)
+                    ? "Host a public lobby"
+                    : "Start a solo race";
+            add("", {{.id = "quick_play", .name = "Quick Play", .note = quick_note, .picture = "menu:multi", .card = 7},
+                     {.id = "home_card:0", .name = career_saves::current().fresh ? "Start Career" : "Continue Career", .note = career.loaded ? "Rank " + std::to_string(career_saves::rank()) : "Town, Eves, garage", .picture = "menu:Home", .card = 0},
                      {.id = "home_card:5", .name = "Dares and Feats", .note = std::to_string(dares::won_count()) + " of 26 dares won", .picture = dare_picture(), .card = 5},
                      {.id = "home_card:2", .name = "Quick Race", .note = "1 to 4 players", .picture = "menu:Eagan", .card = 2},
                      {.id = "home_card:1", .name = "Multiplayer", .note = "Join or host online", .picture = "menu:multi", .card = 1},
@@ -498,11 +506,15 @@ class Play final : public HubPage, page_kit::Kit {
         w.picture = c->picture;
         if (view_ == View::Home) {
             static constexpr const char *kAbout[] = {"Drive around town, race in Eves and upgrade your cars.", "Join a lobby, or host your own and invite friends.", "Any track, any car, any rules. Up to 128 cars.",
-                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place.", "Win dares on five circuits and complete eight feats to unlock prizes."};
-            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings", "Choose a dare"};
-            w.about = kAbout[c->card];
-            w.button = c->card == 0 && career_saves::current().fresh ? "Start" : kVerb[c->card];
-            if (const auto *next = c->card == 5 ? dares::next() : nullptr) w.meta = std::string("Next: ") + next->name + ", " + next->track;
+                                                     "Build a track, draw the racing line and drive it straight away.", "Picture, sound and controls, all in one place.", "Win dares on five circuits and complete eight feats to unlock prizes.",
+                                                     "Close Eve of Destruction and return to the desktop.",
+                                                     "Join an open lobby, host one if none are open, or start a solo race offline."};
+            static constexpr const char *kVerb[] = {"Continue", "Go online", "Set up a race", "Open the editor", "Open settings", "Choose a dare", "Quit", "Play"};
+            static_assert(std::size(kAbout) == std::size(kVerb));
+            const size_t card_idx = (c->card >= 0 && static_cast<size_t>(c->card) < std::size(kAbout)) ? static_cast<size_t>(c->card) : 0u;
+            w.about = kAbout[card_idx];
+            w.button = card_idx == 0 && career_saves::current().fresh ? "Start" : kVerb[card_idx];
+            if (const auto *next = card_idx == 5 ? dares::next() : nullptr) w.meta = std::string("Next: ") + next->name + ", " + next->track;
             return w;
         }
         if (view_ == View::Pick) {
@@ -671,8 +683,33 @@ class Play final : public HubPage, page_kit::Kit {
         sound_ = Sound::Select;
         press_t_ = now_;
         Menu &m = *menu_;
+        if (view_ == View::Home && c.id == "quick_play") {
+            crash_flight_record(FlightEventKind::ScreenId, 7, "quick_play");
+            const game_frontend::PublicLobby *best = nullptr;
+            for (const auto &l : snap_.public_lobbies) {
+                if (!l.joinable() || l.password || l.code.empty()) continue;
+                if (!best || l.players > best->players || (l.players == best->players && l.ping_ms < best->ping_ms))
+                    best = &l;
+            }
+            if (best) {
+                game_frontend::Command cmd;
+                cmd.kind = game_frontend::Command::Kind::JoinCode;
+                cmd.text = best->code;
+                m.submit_join(std::move(cmd));
+                m.activate_home_card(1, *fx_);
+            } else if (snap_.internet_invites && snap_.lobby_list != game_frontend::Snapshot::LobbyList::Unavailable) {
+                game_frontend::Command cmd;
+                cmd.kind = game_frontend::Command::Kind::Host;
+                m.submit_join(std::move(cmd));
+                m.activate_home_card(1, *fx_);
+            } else {
+                m.set_session_kind(SessionKind::Solo);
+                m.press("start_offline", *fx_);
+            }
+            return;
+        }
         if (view_ == View::Home && c.id == "quit_game") { ask_quit(); return; }
-        if (view_ == View::Home) { m.activate_home_card(c.card, *fx_); return; }
+        if (view_ == View::Home) { crash_flight_record(FlightEventKind::ScreenId, static_cast<uint32_t>(c.card), c.id.c_str()); m.activate_home_card(c.card, *fx_); return; }
         if (view_ == View::Pick) {
             const bool cars = sub_ == Sub::CarBrowser, tracks = sub_ == Sub::MapBrowser, save = items_[size_t(c.item)].is_save_new;
             const std::string track = track_name(), mode = mode_name();

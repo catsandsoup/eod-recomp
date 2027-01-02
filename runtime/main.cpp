@@ -54,6 +54,8 @@
 #endif
 #include "core/cpu.h"
 #include "core/crash_handler.h"
+#include "core/vulkan_recovery.h"
+#include "../src/play_stats.h"
 #include "core/log.h"
 #include "../../src/game_patches.h"
 #include "core/memory.h"
@@ -755,6 +757,10 @@ int main(int argc, char **argv) {
         ccfg.max_dumps = 10;
         ccfg.ee_state_callback = dump_ee_state_to_file;
         crash_handler_init(ccfg);
+        const auto vk_boot = vulkan_recovery::init_for_process(crash_dir, g_config.renderer);
+        if (vk_boot.fell_back_to_d3d11) {
+            g_config.renderer = vk_boot.effective_renderer;
+        }
     }
     log_write_startup_header(g_config, EOD_VERSION, argv[0], config_path.c_str(),
                              data_dir.c_str(), crash_dir.c_str());
@@ -794,7 +800,10 @@ int main(int argc, char **argv) {
                 if (problem.empty()) return 1;
             }
         }
-        if (!problem.empty()) return run_setup_screen(cfg, config_path, problem, disc_problem, argv, setup_test);
+        if (!problem.empty()) {
+            if (disc_problem) play_stats::count("boot:iso_missing");
+            return run_setup_screen(cfg, config_path, problem, disc_problem, argv, setup_test);
+        }
     }
 #endif
     platform_configure_display(cfg); // Replay also needs startup aspect, without SDL/device initialization.
@@ -819,6 +828,7 @@ int main(int argc, char **argv) {
     std::string disc_problem;
     if (!windows_prepare_disc(data_dir, dir_of(argv[0]), disc_headless, kDisc, &disc_problem)) {
         if (disc_problem.empty()) return 1;
+        play_stats::count("boot:iso_missing");
         return run_setup_screen(cfg, config_path, disc_problem, true, argv, getenv("EOD_SETUP_SCREEN_TEST"));
     }
     if (data_dir != g_config.data_dir) {
@@ -854,6 +864,8 @@ int main(int argc, char **argv) {
               "(crc %08x, expected %08x). Only the NTSC-U v1.00 release is supported.",
               crc, ee_elf_crc32);
     g_game_root = root;
+    play_stats::count("boot:ok");
+    crash_flight_record(FlightEventKind::General, 1, "boot:ok");
     // Online paint is checked against the car files in every lobby, not only once a Paint Shop has opened.
     paint_studio::Studio::instance().set_game_data_root(root);
     paint_studio::Studio::instance().set_parallel([](size_t count, const std::function<void(size_t)> &body) {

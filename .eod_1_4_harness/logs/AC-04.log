@@ -1,0 +1,3 @@
+# AC-04 verbatim run 2027-01-02T06:19:02Z
+[relay_promotion_test] trials=25 successes=25 rate=100.0% max_promote_ms=1203.0 ac05_not_found=1 ac05_ms=25.0 reasons=(not found,no answer)
+EXIT_CODE=0

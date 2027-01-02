@@ -1,0 +1,15 @@
+# AC-05 verbatim run 2027-01-02T06:19:33Z
+[relay_promotion_test] trials=25 successes=25 rate=100.0% max_promote_ms=1202.8 ac05_not_found=1 ac05_ms=26.7 reasons=(not found,no answer)
+[play_stats_and_defaults_test] passed=19 failed=0
+
+# Live Tab::Play unreachable/dead-host Cancel flow via build/eod --mcp
+game_launch: {"dir": "/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-main-1798870773711", "executable": "/Users/monty/GitHub/eod-recomp/./build/eod", "game": "main", "now": {"screen": "home_hub"}, "pid": 30879, "port": 55251, "problems": []}
+click home_card:1 (Multiplayer / Tab::Play): {"now": {"screen": "multiplayer_hub"}, "timing": {"frames": 9, "max_ms": 20.768207550048828, "mean_ms": 18.732745276557075, "p50_ms": 18.703332901000977, "p95_ms": 20.768207550048828, "paint": {"max_ms": 0.0, "repaints": 0, "total_ms": 0.0, "uploaded_texels": 0}, "slow_frames": 0}}
+ui_mp: {"screen": "multiplayer_hub", "widgets": [{"enabled": true, "h": 40, "id": "code", "label": "Code", "role": "button", "selected": false, "w": 198, "x": 270, "y": 100}, {"enabled": true, "h": 40, "id": "addr", "label": "Address", "role": "button", "selected": false, "w": 198, "x": 476, "y": 100}, {"enabled": true, "h": 65, "id": "none", "label": "Can't load the list", "role": "button", "selected": false, "w": 611, "x": 64, "y": 183}, {"enabled": true, "h": 40, "id": "host", "label": "Host", "role": "button", "selected": true, "w": 198, "x": 64, "y": 100}]}
+submit_unreachable_code ZZZZ99: {"now": {"screen": "multiplayer_hub"}, "timing": {"frames": 8, "max_ms": 22.100250244140625, "mean_ms": 17.515307307243347, "p50_ms": 16.800960540771484, "p95_ms": 22.100250244140625, "paint": {"max_ms": 0.0, "repaints": 0, "total_ms": 0.0, "uploaded_texels": 0}, "slow_frames": 0}}
+ui_during_or_after_unreachable_join: {"screen": "multiplayer_hub", "widgets": []}
+key_escape_cancel: {"now": {"screen": "multiplayer_hub"}, "timing": {"frames": 8, "max_ms": 18.691831588745117, "mean_ms": 17.580156326293945, "p50_ms": 17.842666625976562, "p95_ms": 18.691831588745117, "paint": {"max_ms": 0.0, "repaints": 0, "total_ms": 0.0, "uploaded_texels": 0}, "slow_frames": 0}}
+ui_after_cancel: {"screen": "multiplayer_hub", "widgets": [{"enabled": true, "h": 40, "id": "host", "label": "Host", "role": "button", "selected": false, "w": 198, "x": 64, "y": 100}, {"enabled": true, "h": 40, "id": "addr", "label": "Address", "role": "button", "selected": false, "w": 198, "x": 476, "y": 100}, {"enabled": true, "h": 65, "id": "none", "label": "Can't load the list", "role": "button", "selected": false, "w": 611, "x": 64, "y": 183}, {"enabled": true, "h": 40, "id": "code", "label": "Code", "role": "button", "selected": true, "w": 198, "x": 270, "y": 100}]}
+game_state_after_cancel: {"screen": "play_hub", "ok": true, "fps": 113.17337799072266, "problems": []}
+game_stop: {"game": "main", "problems": [], "was_running": true}
+AC05_LIVE_CANCEL_PASSED=1

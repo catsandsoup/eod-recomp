@@ -1,6 +1,7 @@
 // Race AI: centre and racing lines of a track, and the distances between cars along them.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "panic_guards_141.h"
 
 extern "C" {
 void f_00101458(void), f_00101470(void), f_001120D8(void), f_00118CF8(void), f_00119290(void), f_0011E668(void), f_00125388(void);
@@ -5207,8 +5208,20 @@ static void decomp_0013DCE0(void) {
     int32_t v57;
     int32_t v60;
     int32_t v62;
+#ifndef DECOMP_PARITY_TEST
+    if (self == 0) return ret(0);
+    v8 = i32(self);
+    if (v8 == 0) return ret(0);
+    v9 = i32(v8);
+    if (decomp_guards::iline_destroy_should_noop(self, v8, v9)) {
+        // Already destroyed or zero-initialized ILine; clear pointer safely instead of panicking.
+        i32(self) = 0;
+        return ret(0);
+    }
+#else
     v8 = i32(self);
     v9 = i32(v8);
+#endif
     if (v9 == 0x104F128A) {
         v16 = call(f_00132548, 0x13DD4C, v8);
         i32(self) = 0;

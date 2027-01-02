@@ -7,7 +7,9 @@
 // Called by: career_results, career_choice.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#include "panic_guards_141.h"
 #include "layout/page.h"
+#include <cstdio>
 #include "layout/view.h"
 
 extern "C" {
@@ -1360,7 +1362,15 @@ L376240:
                     v38 = 1;
                 }
                 v22 = call(f_00375638, 0x3762F0, v38, self);
+#ifndef DECOMP_PARITY_TEST
+                if (decomp_guards::classify_choose_car_selection(v22) == decomp_guards::ChooseCarAction::Cancel) {
+                    // Cancel / empty / aborted car selection (e.g. -1) returns cleanly instead of panicking.
+                    v26 = 0;
+                    break;
+                }
+#endif
             }
+#ifdef DECOMP_PARITY_TEST
 L376314:
             for (;;) {
                 if ((uint32_t)v22 >= (uint32_t)0xD) break;
@@ -1369,6 +1379,13 @@ L376314:
 L376304:
             call(f_00331DF0, 0x376314, 0x42D108 /* "tusingle: choose_car(): unhandled selection %d" */, v22);
             goto L376314;
+#else
+            if (decomp_guards::classify_choose_car_selection(v22) == decomp_guards::ChooseCarAction::ContinueLoop) goto L376240;
+L376304:
+            std::fprintf(stderr, "[decomp] tusingle: choose_car(): unhandled selection %d, cancelling\n", v22);
+            v26 = 0;
+            break;
+#endif
         }
         call(f_0012C828, 0x376324);
         v21 = v26;

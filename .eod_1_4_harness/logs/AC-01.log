@@ -1,0 +1,48 @@
+# AC-01 verbatim run 2027-01-02T06:22:20Z
+[vulkan_recovery_test] passed=21 failed=0
+[paint_overlay_stride_test] copies=1339 bad_reads=0 stride=0xc00
+WINDOWS_D3D11_LIVE_FALLBACK=UNVERIFIED_ENV (macOS Apple Silicon host; state machine verified by vulkan_recovery_test)
+WINDOWS_V13_PDB_LOOKUP=UNVERIFIED_ENV (macOS Apple Silicon host)
+
+# Part 1: 100 Cold Boots of build/eod -> home_hub -> clean exit
+[2027-01-02T06:22:21Z] cold_boot 1/100: pid=31339 screen=home_hub ok=True elapsed_s=1.5 problems=[]
+[2027-01-02T06:22:23Z] cold_boot 2/100: pid=31362 screen=home_hub ok=True elapsed_s=3.0 problems=[]
+[2027-01-02T06:22:24Z] cold_boot 3/100: pid=31427 screen=home_hub ok=True elapsed_s=4.5 problems=[]
+[2027-01-02T06:22:26Z] cold_boot 4/100: pid=31463 screen=home_hub ok=True elapsed_s=6.0 problems=[]
+[2027-01-02T06:22:27Z] cold_boot 5/100: pid=31577 screen=home_hub ok=True elapsed_s=7.5 problems=[]
+[2027-01-02T06:22:35Z] cold_boot 10/100: pid=32597 screen=home_hub ok=True elapsed_s=15.0 problems=[]
+[2027-01-02T06:22:50Z] cold_boot 20/100: pid=32623 screen=home_hub ok=True elapsed_s=30.0 problems=[]
+[2027-01-02T06:23:05Z] cold_boot 30/100: pid=32650 screen=home_hub ok=True elapsed_s=45.0 problems=[]
+[2027-01-02T06:23:19Z] cold_boot 40/100: pid=32705 screen=home_hub ok=True elapsed_s=59.7 problems=[]
+[2027-01-02T06:23:34Z] cold_boot 50/100: pid=32724 screen=home_hub ok=True elapsed_s=74.2 problems=[]
+[2027-01-02T06:23:48Z] cold_boot 60/100: pid=32744 screen=home_hub ok=True elapsed_s=88.9 problems=[]
+[2027-01-02T06:24:03Z] cold_boot 70/100: pid=32782 screen=home_hub ok=True elapsed_s=103.9 problems=[]
+[2027-01-02T06:24:18Z] cold_boot 80/100: pid=32801 screen=home_hub ok=True elapsed_s=118.2 problems=[]
+[2027-01-02T06:24:33Z] cold_boot 90/100: pid=32819 screen=home_hub ok=True elapsed_s=133.1 problems=[]
+[2027-01-02T06:24:48Z] cold_boot 100/100: pid=32838 screen=home_hub quit_card6_confirmed=True problems=[]
+COLD_BOOTS_PASSED=100/100 elapsed_s=148.9
+
+# Part 2: 50 home_hub / unified_menu / paint_studio cycles + paint_check (mouse & controller)
+[2027-01-02T06:24:50Z] cycle_session_launch: pid=32841 screen=home_hub
+[2027-01-02T06:24:51Z] cycle 1/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:24:51Z] cycle 2/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:24:52Z] cycle 3/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:24:53Z] cycle 4/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:24:53Z] cycle 5/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:24:57Z] cycle 10/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:25:00Z] cycle 15/50 (home_hub<->settings(unified_menu)): ok=True
+[2027-01-02T06:25:04Z] cycle 20/50 (home_hub<->quick_race): ok=True
+[2027-01-02T06:25:07Z] cycle 25/50 (home_hub<->quick_race): ok=True
+[2027-01-02T06:25:11Z] cycle 30/50 (home_hub<->quick_race): ok=True
+[2027-01-02T06:25:14Z] cycle 35/50 (home_hub<->multiplayer): ok=True
+[2027-01-02T06:25:18Z] cycle 40/50 (home_hub<->multiplayer): ok=True
+[2027-01-02T06:25:21Z] cycle 45/50 (home_hub<->quit_game(card=6)_cancel): ok=True
+[2027-01-02T06:25:24Z] cycle 50/50 (home_hub<->paint_studio(direct)): ok=True
+MENU_HUB_PAINT_CYCLES_PASSED=50/50
+[2027-01-02T06:25:54Z] paint_check(mouse): ok=None worst_p95_ms=None problems=None
+[2027-01-02T06:26:24Z] paint_check(controller): ok=None worst_p95_ms=None problems=None
+[2027-01-02T06:26:25Z] cycle_session_stop: {"game": "main", "problems": [], "was_running": true}
+
+# Part 3: Verified paint_check inside open Paint Studio
+[2027-01-02T06:32:37Z] paint_check(mouse): ok=True worst_p95_ms=29.444334030151367 problems=[]
+[2027-01-02T06:32:37Z] paint_check(controller): ok=True worst_p95_ms=29.447460174560547 problems=[]

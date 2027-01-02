@@ -1,0 +1,36 @@
+[2027-01-02T06:37:18Z] === Milestone 1.4.1 Genuine 30-Minute Wall-Clock Live macOS / MoltenVK Soak ===
+[2027-01-02T06:37:18Z] target_seconds=1815.0 sample_interval=60.0s
+[2027-01-02T06:37:19Z] [LAUNCH] live_pid=36581 port=62330 screen=home_hub problems=[]
+[2027-01-02T06:37:19Z] [SOAK_SAMPLE #01] elapsed_s=0.0 pid=36581 alive=True screen=play_hub map= fps=165.70 frame_time_ms=17.81 rss_kb=577344 (563.8 MB) swaps=0 career_rounds=0 paint_checks=0 online_cancels=0 menu_cycles=0 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:37:19Z] --- SOAK ROUND 1 (elapsed=0.0s / 1815s) ---
+[2027-01-02T06:37:30Z] [ROUND_MENU] completed 3 hub/menu/quit_cancel transitions (total menu_cycles=3)
+[2027-01-02T06:37:57Z] [ROUND_ONLINE_CANCEL] unreachable join ZZZZ99 cancelled cleanly -> Tab::Play (total=0)
+[2027-01-02T06:38:19Z] [SOAK_SAMPLE #02] elapsed_s=60.1 pid=36581 alive=True screen=play_hub map= fps=119.90 frame_time_ms=18.65 rss_kb=773216 (755.1 MB) swaps=0 career_rounds=0 paint_checks=0 online_cancels=0 menu_cycles=3 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:38:24Z] [ROUND_SWAP #1] map= screen=play_hub fps=119.80217742919922 ft_ms=17.113000869750977
+[2027-01-02T06:39:00Z] [ROUND_SWAP #2] map= screen=play_hub fps=117.37889099121094 ft_ms=16.921001434326172
+[2027-01-02T06:39:52Z] [ROUND_PAINT] car=TAXI paint_check(controller) ok=True worst_p95_ms=32.262874603271484 problems=[]
+[2027-01-02T06:39:52Z] [SOAK_SAMPLE #03] elapsed_s=153.4 pid=36581 alive=True screen=play_hub map= fps=118.75 frame_time_ms=18.63 rss_kb=1235920 (1207.0 MB) swaps=2 career_rounds=0 paint_checks=1 online_cancels=0 menu_cycles=3 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:40:27Z] [ROUND_IDLE] holding steady for 15s on home_hub...
+[2027-01-02T06:40:42Z] --- SOAK ROUND 2 (elapsed=202.9s / 1815s) ---
+[2027-01-02T06:40:52Z] [SOAK_SAMPLE #04] elapsed_s=213.4 pid=36581 alive=True screen=play_hub map= fps=118.56 frame_time_ms=18.00 rss_kb=903520 (882.3 MB) swaps=2 career_rounds=0 paint_checks=1 online_cancels=0 menu_cycles=6 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:41:01Z] [ROUND_MENU] completed 3 hub/menu/quit_cancel transitions (total menu_cycles=6)
+[2027-01-02T06:41:27Z] [ROUND_ONLINE_CANCEL] unreachable join ZZZZ99 cancelled cleanly -> Tab::Play (total=0)
+[2027-01-02T06:41:53Z] [SOAK_SAMPLE #05] elapsed_s=273.7 pid=36581 alive=True screen=play_hub map= fps=121.00 frame_time_ms=18.55 rss_kb=450768 (440.2 MB) swaps=2 career_rounds=0 paint_checks=1 online_cancels=0 menu_cycles=6 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:41:56Z] [ROUND_SWAP #3] map= screen=play_hub fps=119.2198257446289 ft_ms=18.363000869750977
+[2027-01-02T06:42:33Z] [ROUND_SWAP #4] map= screen=play_hub fps=118.35160064697266 ft_ms=18.368000030517578
+[2027-01-02T06:43:18Z] [ROUND_PAINT] car=VENOM paint_check(mouse) ok=True worst_p95_ms=27.39641571044922 problems=[]
+[2027-01-02T06:43:18Z] [SOAK_SAMPLE #06] elapsed_s=359.4 pid=36581 alive=True screen=play_hub map= fps=138.67 frame_time_ms=18.27 rss_kb=609152 (594.9 MB) swaps=4 career_rounds=0 paint_checks=2 online_cancels=0 menu_cycles=6 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:43:53Z] [ROUND_IDLE] holding steady for 15s on home_hub...
+[2027-01-02T06:44:08Z] --- SOAK ROUND 3 (elapsed=409.2s / 1815s) ---
+[2027-01-02T06:44:19Z] [SOAK_SAMPLE #07] elapsed_s=419.8 pid=36581 alive=True screen=play_hub map= fps=121.33 frame_time_ms=18.44 rss_kb=609248 (595.0 MB) swaps=4 career_rounds=0 paint_checks=2 online_cancels=0 menu_cycles=9 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:44:27Z] [ROUND_MENU] completed 3 hub/menu/quit_cancel transitions (total menu_cycles=9)
+[2027-01-02T06:44:54Z] [ROUND_ONLINE_CANCEL] unreachable join ZZZZ99 cancelled cleanly -> Tab::Play (total=0)
+[2027-01-02T06:45:19Z] [SOAK_SAMPLE #08] elapsed_s=480.0 pid=36581 alive=True screen=play_hub map= fps=170.65 frame_time_ms=18.95 rss_kb=609264 (595.0 MB) swaps=4 career_rounds=0 paint_checks=2 online_cancels=0 menu_cycles=9 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:45:22Z] [ROUND_SWAP #5] map= screen=play_hub fps=172.828369140625 ft_ms=19.579999923706055
+[2027-01-02T06:45:59Z] [ROUND_SWAP #6] map= screen=play_hub fps=176.10043334960938 ft_ms=18.410999298095703
+[2027-01-02T06:46:50Z] [ROUND_PAINT] car=BUS paint_check(controller) ok=False worst_p95_ms=19.2913761138916 problems=['the vinyl did not come along to the next side of the car', 'L3 did not flip the vinyl', 'R3 did not mirror the vinyl', 'one D-pad press on Rotation should turn it 1 degree, turned 0.000000', 'place: expected mode browse, got placement', 'placing did not add one layer', 'undo: expected mode browse, got placement', 'redo: expected mode browse, got placement', 'undo again: expected mode browse, got placement']
+[2027-01-02T06:46:50Z] [SOAK_SAMPLE #09] elapsed_s=571.1 pid=36581 alive=True screen=play_hub map= fps=121.03 frame_time_ms=18.28 rss_kb=684704 (668.7 MB) swaps=6 career_rounds=0 paint_checks=2 online_cancels=0 menu_cycles=9 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:47:25Z] [ROUND_IDLE] holding steady for 15s on home_hub...
+[2027-01-02T06:47:40Z] --- SOAK ROUND 4 (elapsed=621.1s / 1815s) ---
+[2027-01-02T06:47:51Z] [SOAK_SAMPLE #10] elapsed_s=631.6 pid=36581 alive=True screen=play_hub map= fps=121.74 frame_time_ms=17.99 rss_kb=315040 (307.7 MB) swaps=6 career_rounds=0 paint_checks=2 online_cancels=0 menu_cycles=12 crashes=0 moltenvk_aborts=0 errors=0
+[2027-01-02T06:47:57Z] [ROUND_MENU] completed 3 hub/menu/quit_cancel transitions (total menu_cycles=12)

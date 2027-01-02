@@ -1,0 +1,23 @@
+# AC-03 verbatim run 2027-01-02T06:30:04Z
+[vk_texture_validation_test] passed=19 failed=0
+[2027-01-02T06:30:08Z] swap 1/20: track=Anoka event=Demolition Derby car=Venom pid=34735 map=ANOKA screen=race_live fps=119.8849105834961 problems=[]
+[2027-01-02T06:30:12Z] swap 2/20: track=Gilroy event=Demolition Derby car=Bus pid=34740 map=GILROY screen=race_live fps=119.90886688232422 problems=[]
+[2027-01-02T06:30:16Z] swap 3/20: track=Mankato event=Demolition Derby car=Hearse pid=34745 map=MANKATO screen=race_live fps=119.90167999267578 problems=[]
+[2027-01-02T06:30:19Z] swap 4/20: track=Eagan event=Demolition Derby car=Postal pid=34750 map=EAGAN screen=race_live fps=119.86144256591797 problems=[]
+[2027-01-02T06:30:23Z] swap 5/20: track=Woodly event=Demolition Derby car=Ambulance pid=34754 map=AFTON screen=race_live fps=119.8810806274414 problems=[]
+[2027-01-02T06:30:27Z] swap 6/20: track=Dennison event=Demolition Derby car=Taxi pid=34757 map=DENNISON screen=race_live fps=119.90167999267578 problems=[]
+[2027-01-02T06:30:31Z] swap 7/20: track=Hastings event=Demolition Derby car=Rocket pid=34760 map=HASTINGS screen=race_live fps=119.90359497070312 problems=[]
+[2027-01-02T06:30:35Z] swap 8/20: track=Kenyon event=Demolition Derby car=Hearse pid=34770 map=KENYON screen=race_live fps=119.87053680419922 problems=[]
+[2027-01-02T06:30:39Z] swap 9/20: track=Hampton event=Demolition Derby car=Venom pid=34776 map=BEMIDJI screen=race_live fps=119.89497375488281 problems=[]
+[2027-01-02T06:30:43Z] swap 10/20: track=Baxter event=Demolition Derby car=Bus pid=34779 map=BAXTER screen=race_live fps=119.88251495361328 problems=[]
+[2027-01-02T06:30:47Z] swap 11/20: track=Anoka event=Demolition Derby car=Venom pid=34782 map=ANOKA screen=race_live fps=119.86910247802734 problems=[]
+[2027-01-02T06:30:50Z] swap 12/20: track=Gilroy event=Demolition Derby car=Bus pid=34784 map=GILROY screen=race_live fps=119.90216064453125 problems=[]
+[2027-01-02T06:30:54Z] swap 13/20: track=Mankato event=Demolition Derby car=Hearse pid=34790 map=MANKATO screen=race_live fps=119.88970184326172 problems=[]
+[2027-01-02T06:30:58Z] swap 14/20: track=Eagan event=Demolition Derby car=Postal pid=34798 map=EAGAN screen=race_live fps=119.86048126220703 problems=[]
+[2027-01-02T06:31:02Z] swap 15/20: track=Woodly event=Demolition Derby car=Ambulance pid=34801 map=AFTON screen=race_live fps=119.88347625732422 problems=[]
+[2027-01-02T06:31:06Z] swap 16/20: track=Dennison event=Demolition Derby car=Taxi pid=34804 map=DENNISON screen=race_live fps=119.8849105834961 problems=[]
+[2027-01-02T06:31:10Z] swap 17/20: track=Hastings event=Demolition Derby car=Rocket pid=34807 map=HASTINGS screen=race_live fps=119.87915802001953 problems=[]
+[2027-01-02T06:31:14Z] swap 18/20: track=Kenyon event=Demolition Derby car=Hearse pid=34810 map=KENYON screen=race_live fps=119.8988037109375 problems=[]
+[2027-01-02T06:31:18Z] swap 19/20: track=Hampton event=Demolition Derby car=Venom pid=34819 map=BEMIDJI screen=race_live fps=119.87149810791016 problems=[]
+[2027-01-02T06:31:22Z] swap 20/20: track=Baxter event=Demolition Derby car=Bus pid=34826 map=BAXTER screen=race_live fps=119.88394927978516 problems=[]
+MOLTENVK_SWAPS_PASSED=20/20

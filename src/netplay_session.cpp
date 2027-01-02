@@ -6,7 +6,9 @@
 #endif
 #include "watch_camera.h"
 #include "../runtime/core/crash_context.h"
+#include "../runtime/core/crash_handler.h"
 #include "../runtime/core/host_file.h"
+#include "play_stats.h"
 #include "netplay_session.h"
 uint64_t kernel_vblank_count();
 #include "join_link.h"
@@ -5212,12 +5214,14 @@ void Session::poll() {
             else if (d.guest_mods.failed()) { d.guest_ready = false; d.status = d.last_error = d.guest_mods.last_error(); d.last_hb = 0; }
         }
         if (!d.lobby_received && d.relay.ready() && !d.targets.empty() && !GarageRelay::relayed(d.targets.front()) &&
-            d.handshake_started && t - d.handshake_started >= 2500000) {
+            d.handshake_started && t - d.handshake_started >= 1500000) {
             d.targets.assign(1, d.relay.peer(1));
             d.host_addr = {};
             d.welcomed = false;
             d.handshake_started = t;
             d.last_join = 0;
+            play_stats::count("join:relay_fallback");
+            crash_flight_record(FlightEventKind::OnlineState, 1, "relay_fallback:direct_timeout_1.5s");
         }
         if (!d.lobby_received && d.welcomed) {
             const uint64_t deadline = d.joining_online
@@ -5236,7 +5240,14 @@ void Session::poll() {
             return;
         }
         if (!d.welcomed && d.joining_online && d.relay.active()) {
-            if (d.targets.empty() && d.relay.choose_relay(t)) d.targets.push_back(d.relay.peer(1));
+            if (d.relay.choose_relay(t)) {
+                if (d.targets.empty() || !GarageRelay::relayed(d.targets.front())) {
+                    d.targets.assign(1, d.relay.peer(1));
+                    d.host_addr = {};
+                    play_stats::count("join:relay_fallback");
+                    crash_flight_record(FlightEventKind::OnlineState, 2, "relay_fallback:choose_relay");
+                }
+            }
             if (!d.targets.empty()) {
                 if (!d.handshake_started) d.handshake_started = t;
                 d.join_note = "Room found. Joining the lobby...";

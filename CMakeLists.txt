@@ -74,6 +74,8 @@ list(APPEND GEN_SOURCES ${GEN_DIR}/table.c)
 # --------------------------------------------------------------------- runtime
 file(GLOB_RECURSE RUNTIME_SOURCES CONFIGURE_DEPENDS
   ${CMAKE_SOURCE_DIR}/runtime/core/*.c ${CMAKE_SOURCE_DIR}/runtime/core/*.cpp
+  ${CMAKE_SOURCE_DIR}/third_party/monocypher/monocypher.c
+  ${CMAKE_SOURCE_DIR}/third_party/monocypher/monocypher-ed25519.c
   ${CMAKE_SOURCE_DIR}/runtime/kernel/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/hw/*.cpp
   ${CMAKE_SOURCE_DIR}/runtime/gs/*.cpp
@@ -535,6 +537,7 @@ if(BUILD_TESTING)
   add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  runtime/ui/menu_screens.cpp runtime/ui/race_screens.cpp runtime/ui/online_screens.cpp runtime/ui/play_ui.cpp runtime/ui/quick_eve.cpp
                  runtime/ui/board.cpp runtime/ui/page_kit.cpp runtime/ui/crisp.cpp runtime/ui/menu_pictures.cpp
+                 runtime/core/crash_handler.cpp
                  third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/join_link.cpp src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
@@ -556,6 +559,37 @@ if(BUILD_TESTING)
     target_link_options(observability_test PRIVATE -static -static-libgcc -static-libstdc++)
   endif()
   add_test(NAME observability COMMAND observability_test)
+  # Milestone 1.4.1: Stability, Relay Promotion, Flight Recorder & First-Run Defaults
+  add_executable(vk_texture_validation_test tests/vk_texture_validation_test.cpp)
+  target_include_directories(vk_texture_validation_test PRIVATE runtime runtime/include)
+  add_test(NAME vk_texture_validation COMMAND vk_texture_validation_test)
+  add_executable(decomp_panics_141_test tests/decomp_panics_141_test.cpp)
+  target_include_directories(decomp_panics_141_test PRIVATE src runtime runtime/include)
+  add_test(NAME decomp_panics_141 COMMAND decomp_panics_141_test)
+  add_executable(vulkan_recovery_test tests/vulkan_recovery_test.cpp runtime/core/vulkan_recovery.cpp)
+  target_include_directories(vulkan_recovery_test PRIVATE runtime runtime/include)
+  add_test(NAME vulkan_recovery COMMAND vulkan_recovery_test)
+  add_executable(paint_overlay_stride_test tests/paint_overlay_stride_test.cpp)
+  target_include_directories(paint_overlay_stride_test PRIVATE runtime runtime/include)
+  if(NOT WIN32)
+    target_link_libraries(paint_overlay_stride_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME paint_overlay_stride COMMAND paint_overlay_stride_test)
+  add_executable(flight_recorder_test tests/flight_recorder_test.cpp runtime/core/crash_handler.cpp)
+  target_include_directories(flight_recorder_test PRIVATE runtime runtime/include)
+  if(NOT WIN32)
+    target_link_libraries(flight_recorder_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME flight_recorder COMMAND flight_recorder_test)
+  add_executable(play_stats_and_defaults_test tests/play_stats_and_defaults_test.cpp runtime/core/config.cpp src/play_stats.cpp)
+  target_include_directories(play_stats_and_defaults_test PRIVATE runtime runtime/include src)
+  add_test(NAME play_stats_and_defaults COMMAND play_stats_and_defaults_test)
+  if(NOT WIN32)
+    add_executable(relay_promotion_test tests/relay_promotion_test.cpp src/netplay_relay.cpp src/play_stats.cpp)
+    target_include_directories(relay_promotion_test PRIVATE runtime runtime/include src)
+    target_link_libraries(relay_promotion_test PRIVATE Threads::Threads)
+    add_test(NAME relay_promotion COMMAND relay_promotion_test)
+  endif()
   add_executable(moved_tables_test tests/moved_tables_test.cpp)
   add_test(NAME moved_tables COMMAND moved_tables_test ${CMAKE_SOURCE_DIR}/src/decomp)
   set_tests_properties(observability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")

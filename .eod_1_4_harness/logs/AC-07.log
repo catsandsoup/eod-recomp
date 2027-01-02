@@ -1,0 +1,10 @@
+# AC-07 verbatim run 2027-01-02T06:19:02Z
+[play_stats_and_defaults_test] passed=19 failed=0
+Test project /Users/monty/GitHub/eod-recomp/build
+    Start 36: observability
+1/1 Test #36: observability ....................   Passed    0.03 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.04 sec
+EXIT_CODES=0,0

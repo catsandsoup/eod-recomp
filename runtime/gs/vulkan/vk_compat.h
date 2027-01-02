@@ -7,6 +7,8 @@
 #include "core/trace.h"
 #include "core/prof.h"
 #include "core/crash_context.h"
+#include "core/vulkan_recovery.h"
+#include "vk_texture_guard.h"
 #ifndef _WIN32
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_metal.h>
@@ -249,6 +251,7 @@ struct Context {
     VkPhysicalDevice physical{};
     VkDevice device{};
     VkQueue queue{};
+    uint32_t maxImageDimension2D = 16384;
     // The device is plume's (runtime/render/plume_device.h): `queue` is shared with plume, and
     // every host access to it holds `queueMutex`. Null when the GS created its own device.
     std::mutex *queueMutex = nullptr;
@@ -918,6 +921,15 @@ struct Context {
                (uint64_t)(d->Format & 0xFFFF) << 36 | (uint64_t)(usage & 0xFF) << 52 | 1ull << 63;
     }
     int CreateTexture2D(const D3D11_TEXTURE2D_DESC *d, const D3D11_SUBRESOURCE_DATA *initial, Texture **out) {
+        if (!d || !out) return -1;
+        *out = nullptr;
+        const bool staging = d->Usage == D3D11_USAGE_STAGING;
+        if (!validate_texture2d_params(d->Width, d->Height, d->MipLevels, maxImageDimension2D,
+                                       staging || d->Format != VK_FORMAT_UNDEFINED, staging)) {
+            fprintf(stderr, "[vulkan] CreateTexture2D rejected invalid desc: %ux%u mips=%u fmt=%d maxDim=%u\n",
+                    d->Width, d->Height, d->MipLevels, (int)d->Format, maxImageDimension2D);
+            return -1;
+        }
         auto *t = new Texture;
         t->desc = *d;
         if (d->Usage == D3D11_USAGE_STAGING) {
@@ -1655,6 +1667,8 @@ inline bool Context::init(bool withWindow) {
     physical = devices[std::min<size_t>(std::max(0, g_config.adapter), n - 1)];
     VkPhysicalDeviceProperties prop;
     vkGetPhysicalDeviceProperties(physical, &prop);
+    if (prop.limits.maxImageDimension2D > 0)
+        maxImageDimension2D = prop.limits.maxImageDimension2D;
 #ifdef EOD_R7_RELEASE
     if (prop.deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU &&
         prop.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
@@ -2121,6 +2135,9 @@ inline bool Context::present() {
         } else {
             swapStatus = VK_ERROR_OUT_OF_DATE_KHR;
         }
+    }
+    if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR) {
+        vulkan_recovery::notify_first_frame();
     }
     return r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR;
 }
