@@ -971,6 +971,7 @@ class Play final : public HubPage, page_kit::Kit {
 };
 
 void Play::draw_header() {
+    header_band(72, 48, W_ - 72, 118);
     const bool main = view_ == View::Home || view_ == View::Race, tight = narrow();
     std::string title = "EVE OF DESTRUCTION";
     if (view_ == View::Rules) title = upper(mode_name()) + " RULES";
@@ -1033,12 +1034,12 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
     const auto sy = [&](float v) { return Y(cy + (v - cy) * s); };
     const ImVec2 t0(sx(x), sy(y)), t1(sx(x + w), sy(y + tile_h_)), p1(t1.x, sy(y + pic_h_));
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    const float r = 8 * u_ * s;
+    const float r = 4 * u_ * s;
     const int v = int(219 + 36 * focus);
     face(t0, t1, r, focus, a);
     std::string value = c.value;
     if (c.car || !c.model.empty()) {  // the game's own portrait, cropped to fill
-        crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
+        crisp::box(dl_, t0, p1, r, ink(rgb(0x2c323b)), ink(rgb(0x1d2128)), ImDrawFlags_RoundCornersTop);
         const auto pic = car_portrait({c.model, c.car, native_garage::design_slot(car_origin(), menu_->car_browser_seat())});
         if (pic.ok()) {
             const float want = (p1.x - t0.x) / (p1.y - t0.y), have = pic.aspect;
@@ -1049,8 +1050,8 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
     } else if (!c.picture.empty()) {
         const uint32_t tex = crisp::picture(c.card >= 0 ? c.picture : crisp::small_picture(c.picture), int(w * u_ * 1.03f + 0.5f), int(pic_h_ * u_ * 1.03f + 0.5f));
         if (tex) quad_picture(tex, t0, p1, 1, ink(IM_COL32(v, v, v, 255)), r, ImDrawFlags_RoundCornersTop);
-        else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
-    } else crisp::box(dl_, t0, p1, r, ink(rgb(0x1a2028)), ink(rgb(0x141920)), ImDrawFlags_RoundCornersTop);
+        else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c323b)), ink(rgb(0x1d2128)), ImDrawFlags_RoundCornersTop);
+    } else crisp::box(dl_, t0, p1, r, ink(rgb(0x1d2026)), ink(rgb(0x14171c)), ImDrawFlags_RoundCornersTop);
     if (!value.empty()) {
         const bool arrows = steps(c);
         const float space = w - (arrows ? 116 : 32), my = y + pic_h_ * 0.5f;
@@ -1067,25 +1068,25 @@ void Play::draw_tile(const Cell &c, float x, float y, float w, float focus, floa
     }
     const float tx = in_units(sx(x + 14) - ox_), ty = in_units(sy(y + pic_h_ + 11) - oy_), zoom = focus <= 0 || focus >= 1 ? 1 : focus > 0.5f ? s / 1.03f : s;
     const Style &name = focus > 0.5f ? kNameOn : kName, &note = focus > 0.5f ? kStateOn : kState;
-    put(name, tx, ty, ink(this->ink(focus, kText)), crisp::ellipsis(kName, c.name, (w - 28) * u_), {}, zoom);
-    put(note, tx, ty + tall(name) * zoom, ink(this->ink(focus, rgb(0xbcc4cf))), crisp::ellipsis(kState, c.note, (w - 28) * u_), {}, zoom);
+    put(name, tx, ty, ink(this->ink(focus, crisp::mix(kText, kAccent, focus))), crisp::ellipsis(kName, c.name, (w - 28) * u_), {}, zoom);
+    put(note, tx, ty + tall(name) * zoom, ink(this->ink(focus, rgb(0xb8bec6))), crisp::ellipsis(kState, c.note, (w - 28) * u_), {}, zoom);
     edge(t0, t1, r, focus, a);
     if (c.number) {
         const ImVec2 m(sx(x + 30), sy(y + 30));
-        dl_->AddCircleFilled(m, 18 * u_, ink(crisp::mix(rgb(0x0f1217, 225), kAccent, focus)), 32);
+        dl_->AddCircleFilled(m, 18 * u_, ink(crisp::mix(rgb(0x111316, 225), kAccent, focus)), 32);
         const std::string n = std::to_string(c.number);
         put(kTabSmall, in_units(m.x - ox_) - wide(kTabSmall, n) * 0.5f, in_units(m.y - oy_) - tall(kTabSmall) * 0.5f, ink(crisp::mix(kText, kSeatInk, focus)), n);
     }
     if (c.seat >= 0) {
         const std::string tag = "P" + std::to_string(c.seat + 1);
         const float bw = wide(kTabSmall, tag) + 28;
-        dl_->AddRectFilled(ImVec2(sx(x + 12), sy(y + 12)), ImVec2(sx(x + 12 + bw), sy(y + 52)), ink(kSeatCol[c.seat]), 6 * u_);
+        dl_->AddRectFilled(ImVec2(sx(x + 12), sy(y + 12)), ImVec2(sx(x + 12 + bw), sy(y + 52)), ink(kSeatCol[c.seat]), 4 * u_);
         put(kTabSmall, x + 26 - (w * 0.5f) * (s - 1), y + 16 - tile_h_ * 0.5f * (s - 1), ink(kSeatInk), tag);
     }
     if (c.now) {
         const ImVec2 m(sx(x + w - 35), sy(y + 35));
-        dl_->AddCircleFilled(m, 23 * u_, ink(rgb(0x173521)), 40);
-        dl_->AddCircle(m, 22 * u_, ink(rgb(0x6fd07b)), 40, 2 * u_);
+        dl_->AddCircleFilled(m, 23 * u_, ink(rgb(0x18301e)), 40);
+        dl_->AddCircle(m, 22 * u_, ink(kGood), 40, 2 * u_);
         const ImVec2 k[3] = {{m.x - 9 * u_, m.y + 0.5f * u_}, {m.x - 2.5f * u_, m.y + 7 * u_}, {m.x + 10 * u_, m.y - 7 * u_}};
         dl_->AddPolyline(k, 3, ink(kGood), 0, 4 * u_);
     }
@@ -1108,7 +1109,7 @@ void Play::meter(const std::string &id, float x, float y, float w, float to, ImU
 
 // One step of setting up a race: what it is on top, what it is set to in large type, a word about it below.
 void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, float a) {
-    const float s = 1 + 0.03f * focus, cx = x + w * 0.5f, cy = y + tile_h_ * 0.5f, r = 8 * u_ * s;
+    const float s = 1 + 0.03f * focus, cx = x + w * 0.5f, cy = y + tile_h_ * 0.5f, r = 4 * u_ * s;
     const auto sx = [&](float v) { return X(cx + (v - cx) * s); };
     const auto sy = [&](float v) { return Y(cy + (v - cy) * s); };
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
@@ -1128,9 +1129,9 @@ void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, flo
     }
     if (art && c.car && c.span > 1) art = false;  // the words have their own room
     if (art) {  // words stay readable over any picture
-        const ImU32 deep = crisp::mix(rgb(0x0b0d11, 235), rgb(0x2a1c0c, 240), focus);
+        const ImU32 deep = crisp::mix(rgb(0x111316, 232), rgb(0x27251b, 238), focus);
         crisp::box(dl_, ImVec2(t0.x, sy(y + tile_h_ * 0.30f)), t1, r, ink(crisp::alpha(deep, 0)), ink(deep), ImDrawFlags_RoundCornersBottom);
-        crisp::box(dl_, t0, ImVec2(t1.x, sy(y + tile_h_ * 0.42f)), r, ink(rgb(0x0b0d11, 190)), ink(rgb(0x0b0d11, 0)), ImDrawFlags_RoundCornersTop);
+        crisp::box(dl_, t0, ImVec2(t1.x, sy(y + tile_h_ * 0.42f)), r, ink(rgb(0x111316, 190)), ink(rgb(0x111316, 0)), ImDrawFlags_RoundCornersTop);
     }
     const crisp::Shadow soft = contrast_ ? crisp::Shadow{} : crisp::Shadow{1, 6, rgb(0, int(200 * a))};
     const float pad = 18, lx = in_units(sx(x + pad) - ox_);
@@ -1155,7 +1156,7 @@ void Play::draw_setup(const Cell &c, float x, float y, float w, float focus, flo
     if (arrows) for (const int side : {-1, 1}) {
         const ImVec2 m(sx(x + w - (side < 0 ? 78 : 32)), sy(foot - tall(big) * 0.5f));
         const float push = step_dir_ == side ? 5 * (1 - in) * u_ * float(side) : 0, d = 10 * u_ * float(side);
-        dl_->AddCircleFilled(m, 20 * u_, ink(crisp::mix(rgb(0xffffff, 22), rgb(0xffab47, 52), focus)), 40);
+        dl_->AddCircleFilled(m, 20 * u_, ink(crisp::mix(rgb(0xffffff, 22), crisp::alpha(kAccent, 0.22f), focus)), 40);
         dl_->AddTriangleFilled(ImVec2(m.x + push - d * 0.6f, m.y - 11 * u_), ImVec2(m.x + push - d * 0.6f, m.y + 11 * u_), ImVec2(m.x + push + d * 0.9f, m.y), ink(this->ink(focus, crisp::mix(rgb(0x9aa3af), kAccent, focus))));
         areas_.push_back({m.x - 23 * u_, m.y - 34 * u_, m.x + 23 * u_, m.y + 34 * u_, AreaLess, side, 0});
     }
@@ -1251,9 +1252,9 @@ void Play::draw_lines() {
         auto &g = focus_[l.id];
         if (!ring_ready_) g.jump(on ? 1.0f : 0.0f); else g.go(on ? 1.0f : 0.0f, now_, 0.14f);
         const float f = g.at(now_);
-        face(a, b, 8 * u_, f, in);
-        edge(a, b, 8 * u_, f, in);
-        put(kRow, x + 20, ty, ink(this->ink(f, kText)), l.name);
+        face(a, b, 4 * u_, f, in);
+        edge(a, b, 4 * u_, f, in);
+        put(kRow, x + 20, ty, ink(this->ink(f, crisp::mix(kText, kAccent, f))), l.name);
         if (b.y > Y(top - 6) && a.y < Y(bottom + 6)) {
             areas_.push_back({a.x, a.y, b.x, b.y, AreaRow, k, 0});
             spots_.push_back({l.id, l.value.empty() ? l.name : l.name + ": " + l.value, l.action ? "button" : "choice", a.x, a.y, b.x - a.x, b.y - a.y, on});
@@ -1296,9 +1297,9 @@ void Play::draw_seats() {
         const auto &s = join.seats()[size_t(i)];
         const float x = 96 + float(i) * (w + gap), cx = x + w * 0.5f, yy = y + 18 * (1 - in);
         const auto ink = [&](ImU32 col) { return crisp::alpha(col, in); };
-        crisp::box(dl_, P(x, yy), P(x + w, yy + h), 10 * u_, ink(rgb(0x242b36, 232)), ink(rgb(0x1a202a, 232)));
+        crisp::box(dl_, P(x, yy), P(x + w, yy + h), 4 * u_, ink(kGlass), ink(kGlassDeep));
         const auto centred = [&](const Style &st, float ty, ImU32 col, const std::string &t) { const std::string cut = crisp::ellipsis(st, t, (w - 40) * u_); put(st, cx - wide(st, cut) * 0.5f, ty, ink(col), cut); };
-        dl_->AddRectFilled(P(x, yy + h - 104), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : rgb(0x2a313d)), 10 * u_, ImDrawFlags_RoundCornersBottom);
+        dl_->AddRectFilled(P(x, yy + h - 104), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : rgb(0x2a2e35)), 4 * u_, ImDrawFlags_RoundCornersBottom);
         centred(kAll, yy + h - 104 + 32, s.joined ? kSeatInk : rgb(0xaeb6c2), upper(menu_->player_name(i)));
         if (s.joined) {
             const auto &host = menu_->host();
@@ -1321,7 +1322,8 @@ void Play::draw_seats() {
             put(kRow, tx, yy + 180, ink(kText), b);
             if (frame_.glyphs != Glyphs::Keyboard) centred(kBody, yy + 224, kGrey, "or Enter on the keyboard");
         }
-        dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(s.joined ? kSeatCol[i] : kEdge), 10 * u_, 0, (s.joined ? 3 : 1) * std::max(1.0f, u_));
+        if (s.joined) dl_->AddRect(P(x, yy), P(x + w, yy + h), ink(kSeatCol[i]), 4 * u_, 0, 3 * std::max(1.0f, u_));
+        else eod_frame(P(x, yy), P(x + w, yy + h), in, 16.0f, true);
         spots_.push_back({"seat:" + std::to_string(i), s.joined ? "Player " + std::to_string(i + 1) + " is in" : "Empty", "row", X(x), Y(yy), w * u_, h * u_, s.joined});
     }
 }
@@ -1381,7 +1383,7 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
     const bool setup = view_ == View::Race;  // less room under the car
     show_car({next_.model, next_.car, native_garage::design_slot(origin, next_.seat)}, setup ? 0.21f : 0.10f, setup ? 0.94f : 1.0f);
     backdrop(car_shown_ ? kLiveCar : next_.picture, view_ == View::Join || view_ == View::Rules, film());
-    if (view_ == View::Rules) dl_->AddRectFilled(P(-ox_ / u_, 0), P(W_ + ox_ / u_, 1080), rgb(0x0d0f12, 150));
+    if (view_ == View::Rules) dl_->AddRectFilled(P(-ox_ / u_, 0), P(W_ + ox_ / u_, 1080), crisp::alpha(kInk, 0.58f));
     draw_header();
     if (view_ == View::Join) draw_seats();
     else {
@@ -1403,15 +1405,16 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
 
             if (usnap.show_update_banner) {
                 const float h = 92.0f;
-                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x141820, 232), 10 * u_);
-                dl_->AddRect(P(x, y), P(x + card_w, y + h), kAccent, 10 * u_, 0, std::max(1.5f, u_));
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), kGlass, 4 * u_);
+                metal_strip(P(x, y), P(x + card_w, y + 40.0f), 1.0f, false);
+                eod_frame(P(x, y), P(x + card_w, y + h), 1.0f, 14.0f, true);
                 const std::string hdr = usnap.state == eod::updater::UpdateState::Downloading
                                             ? ("Downloading " + usnap.available_version + " (" +
                                                std::to_string(int(usnap.download_progress * 100.0f)) + "%)")
                                             : ("Update " + usnap.available_version);
-                put(kStrong, x + 16, y + 12, kText, crisp::ellipsis(kStrong, hdr, (card_w - 32) * u_));
+                put(kStrong, x + 16, y + 12, kAccent, crisp::ellipsis(kStrong, hdr, (card_w - 32) * u_));
                 if (usnap.state == eod::updater::UpdateState::UpdateAvailable) {
-                    put(kState, x + 16, y + 48, rgb(0xc6ccd6), "Update  |  Later");
+                    put(kState, x + 16, y + 48, rgb(0xd0d4da), "Update  |  Later");
                     const float ux0 = X(x + 16), uy0 = Y(y + 44), ux1 = ux0 + 100 * u_, uy1 = uy0 + 32 * u_;
                     const float lx0 = X(x + 128), ly0 = Y(y + 44), lx1 = lx0 + 90 * u_, ly1 = ly0 + 32 * u_;
                     areas_.push_back({ux0, uy0, ux1, uy1, AreaUpdaterUpdate, 0, 0});
@@ -1421,8 +1424,8 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
                     spots_.push_back({"updater:later", "Later", "button", lx0, ly0, lx1 - lx0, ly1 - ly0, false});
                 } else if (usnap.state == eod::updater::UpdateState::Downloading) {
                     const float bar_w = card_w - 32;
-                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w, y + 68), rgb(0xffffff, 36), 4 * u_);
-                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w * usnap.download_progress, y + 68), kAccent, 4 * u_);
+                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w, y + 68), rgb(0xffffff, 36), 3 * u_);
+                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w * usnap.download_progress, y + 68), kAccent, 3 * u_);
                 }
                 y += h + 12.0f;
             }
@@ -1432,8 +1435,9 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
                 active_motd_id_ = m.id;
                 active_motd_ = m;
                 const float h = 112.0f;
-                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x141820, 224), 10 * u_);
-                dl_->AddRect(P(x, y), P(x + card_w, y + h), rgb(0x4a5567), 10 * u_, 0, std::max(1.0f, u_));
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), kGlass, 4 * u_);
+                metal_strip(P(x, y), P(x + card_w, y + 32.0f), 1.0f, false);
+                eod_frame(P(x, y), P(x + card_w, y + h), 1.0f, 14.0f, true);
                 put(kTabSmall, x + 16, y + 10, kAccent, m.kind == "update_required" ? "Update Required" : "Notice");
                 put(kStrong, x + 16, y + 32, kText, crisp::ellipsis(kStrong, m.title, (card_w - 32) * u_));
                 std::string body_line = m.body;
@@ -1445,7 +1449,7 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
                     const int tz_off = eod::dev_notice::local_utc_offset_seconds(ev_epoch > 0 ? ev_epoch : now_utc);
                     body_line = eod::dev_notice::format_event_countdown_local(m, now_utc, tz_off, is_live_event, join_uri);
                 }
-                put(kState, x + 16, y + 64, rgb(0xc6ccd6), crisp::ellipsis(kState, body_line, (card_w - 32) * u_));
+                put(kState, x + 16, y + 64, rgb(0xc8ccd2), crisp::ellipsis(kState, body_line, (card_w - 32) * u_));
                 const float mx0 = X(x), my0 = Y(y), mx1 = mx0 + card_w * u_, my1 = my0 + h * u_;
                 const bool has_cta = (m.kind == "update_recommended" || m.kind == "update_required" ||
                                       (m.kind == "event_countdown" && is_live_event) ||
@@ -1467,7 +1471,8 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
 
             if (!usnap.status_notice.empty()) {
                 const float h = 44.0f;
-                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x2a1c0c, 232), 8 * u_);
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), kGlassDeep, 4 * u_);
+                dl_->AddRect(P(x, y), P(x + card_w, y + h), kEdge, 4 * u_, 0, std::max(1.0f, u_));
                 put(kState, x + 16, y + 12, kText, crisp::ellipsis(kState, usnap.status_notice, (card_w - 32) * u_));
             }
         }

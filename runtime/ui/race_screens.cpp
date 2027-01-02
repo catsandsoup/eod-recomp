@@ -1026,8 +1026,8 @@ class LabelKit final : page_kit::Kit {
         if (button.empty()) return {};
         const ImVec2 a = P(72 + tw, 34), b = P(72 + tw + aw, 22 + bh);
         const Area at{a.x, a.y, b.x, b.y};
-        dl_->AddRectFilled(a, b, at.contains(mx, my) ? rgb(0xffc48a) : kAccent, 8 * u_);
-        put(kStrong, 92 + tw, 41, rgb(0x0d0f12), button);
+        dl_->AddRectFilled(a, b, at.contains(mx, my) ? kAccentHi : kAccent, 4 * u_);
+        put(kStrong, 92 + tw, 41, kDark, button);
         return at;
     }
     void draw(const Label &l) {

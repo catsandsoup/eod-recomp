@@ -552,9 +552,10 @@ void Workshop::draw_hero() {
         }
         dl_->AddRect(ImVec2(b0.x + u_, b0.y + u_), ImVec2(b1.x - u_, b1.y - u_), ink(kAccentLow), r - u_, 0, 2 * u_);
     } else {
-        crisp::shadow(dl_, ImVec2(b0.x, b0.y + 8 * u_), ImVec2(b1.x, b1.y + 8 * u_), 28 * u_, ink(rgb(0, 136)), false);
-        crisp::box(dl_, b0, b1, r, ink(rgb(0xffb861)), ink(kAccentLow));
-        dl_->AddRectFilled(ImVec2(b0.x + r * 0.6f, b0.y), ImVec2(b1.x - r * 0.6f, b0.y + std::max(1.0f, u_)), ink(IM_COL32(255, 255, 255, 102)));
+        crisp::shadow(dl_, ImVec2(b0.x, b0.y + 6 * u_), ImVec2(b1.x, b1.y + 6 * u_), 20 * u_, ink(rgb(0, 140)), false);
+        crisp::box(dl_, b0, b1, std::min(r, 4 * u_), ink(kAccentHi), ink(kAccentLow));
+        dl_->AddRectFilled(ImVec2(b0.x + r * 0.5f, b0.y), ImVec2(b1.x - r * 0.5f, b0.y + std::max(1.0f, u_)), ink(IM_COL32(255, 252, 235, 110)));
+        dl_->AddRect(b0, b1, ink(kSteelOutline), std::min(r, 4 * u_), 0, std::max(1.5f, 1.5f * u_));
     }
     float tx = x + 22;
     if (!press.empty()) tx += glyph(Key::A, tx, y + h * 0.5f, a) + 14; else tx += 6;
@@ -596,7 +597,7 @@ void Workshop::draw_tile(const Cell &c, float x, float y, float w, float focus, 
     } else crisp::box(dl_, t0, p1, r, ink(rgb(0x2c3441)), ink(rgb(0x1d232d)), ImDrawFlags_RoundCornersTop);
     if (st.state == State::Downloading && st.progress > 0) {
         const float bx = t0.x + (t1.x - t0.x) * st.progress;
-        crisp::shadow(dl_, ImVec2(t0.x, p1.y - 8 * u_), ImVec2(bx, p1.y), 14 * u_, ink(rgb(0xffab47, 150)));
+        crisp::shadow(dl_, ImVec2(t0.x, p1.y - 8 * u_), ImVec2(bx, p1.y), 10 * u_, ink(crisp::alpha(kAccent, 0.45f)));
         dl_->AddRectFilled(ImVec2(t0.x, p1.y - 8 * u_), ImVec2(bx, p1.y), ink(kAccent));
     }
     // the checkered flag crosses the picture once when a download is in

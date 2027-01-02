@@ -22,8 +22,13 @@ using frontend::Input;
 using frontend::Sound;
 
 constexpr ImU32 rgb(uint32_t c, int a = 255) { return IM_COL32(c >> 16 & 255, c >> 8 & 255, c & 255, a); }
-constexpr ImU32 kInk = rgb(0x0d0f12), kText = rgb(0xf5f7fa), kGrey = rgb(0xa9b1bd), kAccent = rgb(0xffab47), kAccentLow = rgb(0xf28f24);
-constexpr ImU32 kGood = rgb(0x8fe39a), kBad = rgb(0xff9c8e), kDark = rgb(0x17120a), kEdge = rgb(0x38414f), kYellow = rgb(0xffd21f);
+constexpr ImU32 kInk = rgb(0x111316), kText = rgb(0xf3f4f6), kGrey = rgb(0xb0b4ba);
+constexpr ImU32 kAccent = rgb(0xe0c95a), kAccentHi = rgb(0xebda7c), kAccentLow = rgb(0xbca038);
+constexpr ImU32 kGood = rgb(0x63be6f), kBad = rgb(0xd96b5e), kDark = rgb(0x16140c), kEdge = rgb(0x4b515a), kYellow = rgb(0xffd21f);
+constexpr ImU32 kGlass = rgb(0x1a1d22, 220), kGlassDeep = rgb(0x14171c, 236);
+constexpr ImU32 kRowTop = rgb(0x3a424e, 226), kRowBot = rgb(0x282e36, 234);
+constexpr ImU32 kRowFocusTop = rgb(0x4c4835, 240), kRowFocusBot = rgb(0x353224, 244);
+constexpr ImU32 kSteelTop = rgb(0x63605a, 236), kSteelBot = rgb(0x3f3d38, 242), kSteelOutline = rgb(0x14161a, 245);
 
 // Styles of 74 and up hold capitals and digits only (crisp.cpp).
 inline const Style kTitle{Face::Condensed, 60, 52, 1}, kTab{Face::Condensed, 38, 34, 0.3f}, kTabTight{Face::Condensed, 36, 34, 0.3f}, kTabSmall{Face::Condensed, 32, 34, 0.3f}, kTitleSmall{Face::Condensed, 46, 52, 1};
@@ -115,6 +120,11 @@ class Kit {
     void face(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
     void edge(ImVec2 a, ImVec2 b, float r, float focus, float in = 1);
     void plate(ImVec2 a, ImVec2 b, float r, float focus, float in = 1) { face(a, b, r, focus, in); edge(a, b, r, focus, in); }
+    // Authentic 2004 EOD weathered galvanized sheet-metal header strip, top header band, and 4-screw bolted steel frame.
+    // Uses ui_art sprites (tab_box.art / metal_back.art) when UIACTION.RES is loaded, with a subtle procedural fallback.
+    void metal_strip(ImVec2 a, ImVec2 b, float in = 1.0f, bool screws = true);
+    void header_band(float x0, float y0, float x1, float y1, float in = 1.0f);
+    void eod_frame(ImVec2 a, ImVec2 b, float in = 1.0f, float corner = 18.0f, bool corners = true);
     ImU32 ink(float focus, ImU32 usual) const { return contrast_ ? (focus > 0.5f ? IM_COL32(0, 0, 0, 255) : kText) : usual; }
     void ring(float x, float y, float w, float h, float opacity);  // travels to the focused thing
     void main_button(Key key, const std::string &label, float x, float y, float a, float &w, float &h);

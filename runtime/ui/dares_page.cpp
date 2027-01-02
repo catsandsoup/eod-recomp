@@ -686,8 +686,8 @@ void DaresPage::draw_result() {
     if (!gift.empty()) {
         const auto lines = crisp::wrap(kLead, inside, (w - 52) * u_, 3);
         const float h = 40 + tall(kDialog) + tall(kLead) * float(lines.size());
-        crisp::box(dl_, P(96, y), P(96 + w, y + h), 10 * u_, rgb(0x5a4022, 238), rgb(0x46321c, 238));
-        dl_->AddRect(P(96, y), P(96 + w, y + h), kAccent, 10 * u_, 0, 2 * u_);
+        crisp::box(dl_, P(96, y), P(96 + w, y + h), 4 * u_, kRowFocusTop, kRowFocusBot);
+        eod_frame(P(96, y), P(96 + w, y + h), 1.0f, 16.0f, true);
         put(kDialog, 122, y + 18, kAccent, gift);
         float ly = y + 20 + tall(kDialog);
         for (const auto &l : lines) { put(kLead, 122, ly, kText, l); ly += tall(kLead); }

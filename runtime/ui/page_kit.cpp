@@ -8,11 +8,20 @@
 
 #include "../../src/workshop_service.h"
 #include "overlay.h"
+#include "ui_art.h"
 
 namespace page_kit {
 namespace {
 const std::vector<Style> kStyles{kTitle, kTitleSmall, kTab, kTabTight, kTabSmall, kShelf, kHero, kHeroLong, kName, kNameOn, kAll, kDialog, kRace, kValue, kNumber, kBody, kState, kStateOn, kLead, kRaceLine, kStrong, kButton, kRow, kKey};
 const char *const kKeys[] = {"Enter", "Esc", "Space", "R", "Q", "E", "PgUp", "PgDn", "S", "Drag"};
+
+void draw_screw(ImDrawList *dl, ImVec2 c, float r, float a) {
+    if (r < 2.0f || a <= 0.01f) return;
+    dl->AddCircleFilled(c, r, crisp::alpha(rgb(0x88847c), a), 16);
+    dl->AddCircle(c, r, crisp::alpha(rgb(0x1b1d20), a), 16, std::max(1.0f, r * 0.25f));
+    const float d = r * 0.58f;
+    dl->AddLine(ImVec2(c.x - d, c.y + d), ImVec2(c.x + d, c.y - d), crisp::alpha(rgb(0x232528), a), std::max(1.0f, r * 0.28f));
+}
 }  // namespace
 
 std::string upper(std::string t) { for (char &c : t) c = char(toupper((unsigned char)c)); return t; }
@@ -227,21 +236,142 @@ void Kit::backdrop(const std::string &path, bool full, uint32_t film) {
     dl_->PopClipRect();
     if (layers_.size() > 1 && now_ - layers_.back().t > 0.25f) layers_.erase(layers_.begin(), layers_.end() - 1);
     // the three shades that keep words readable over any picture
-    const ImU32 none = rgb(0x0d0f12, 0);
-    fade(x0 - 1, 0, W_ * 0.36f, 1080, kInk, rgb(0x0d0f12, 224), true);
-    fade(W_ * 0.36f, 0, W_ * 0.66f, 1080, rgb(0x0d0f12, 224), none, true);
+    const ImU32 none = crisp::alpha(kInk, 0.0f);
+    fade(x0 - 1, 0, W_ * 0.36f, 1080, kInk, crisp::alpha(kInk, 0.88f), true);
+    fade(W_ * 0.36f, 0, W_ * 0.66f, 1080, crisp::alpha(kInk, 0.88f), none, true);
     fade(0, 1080 * 0.42f, W_, 1080 * 0.69f, none, kInk, false);
     dl_->AddRectFilled(P(0, 1080 * 0.69f), P(W_, 1080), kInk);
-    fade(0, 0, W_, 1080 * 0.18f, rgb(0x0d0f12, 204), none, false);
+    fade(0, 0, W_, 1080 * 0.18f, crisp::alpha(kInk, 0.82f), none, false);
+}
+
+void Kit::metal_strip(ImVec2 a, ImVec2 b, float in, bool screws) {
+    if (in <= 0.01f) return;
+    if (contrast_) {
+        dl_->AddRectFilled(a, b, crisp::alpha(IM_COL32(0, 0, 0, 255), in));
+        dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), 0, 0, 2 * u_);
+        return;
+    }
+    crisp::box(dl_, a, b, 2 * u_, crisp::alpha(kSteelTop, in), crisp::alpha(kSteelBot, in));
+    if (const auto sp = ui_art::sprite(ui_art::Spr::Metal); sp.ok()) {
+        const float bw = std::max(1.0f, b.x - a.x), bh = std::max(1.0f, b.y - a.y);
+        const float sp_aspect = sp.w / std::max(1.0f, sp.h), box_aspect = bw / bh;
+        float u0 = sp.u0, u1 = sp.u1, v0 = sp.v0, v1 = sp.v1;
+        if (box_aspect > sp_aspect) {
+            const float dv = (v1 - v0) * (1.0f - sp_aspect / box_aspect) * 0.5f;
+            v0 += dv; v1 -= dv;
+        } else {
+            const float du = (u1 - u0) * (1.0f - box_aspect / sp_aspect) * 0.5f;
+            u0 += du; u1 -= du;
+        }
+        dl_->AddImage(ImTextureID(sp.tex), a, b, ImVec2(u0, v0), ImVec2(u1, v1), IM_COL32(205, 200, 192, int(115 * in)));
+    }
+    const float h1 = std::max(1.0f, u_);
+    dl_->AddLine(ImVec2(a.x + h1, a.y + h1), ImVec2(b.x - h1, a.y + h1), crisp::alpha(IM_COL32(255, 252, 245, 48), in), h1);
+    dl_->AddLine(ImVec2(a.x + h1, b.y - h1), ImVec2(b.x - h1, b.y - h1), crisp::alpha(IM_COL32(0, 0, 0, 130), in), h1);
+    dl_->AddRect(a, b, crisp::alpha(kSteelOutline, in), 2 * u_, 0, std::max(1.5f, 1.5f * u_));
+    if (screws && (b.x - a.x) > 96 * u_ && (b.y - a.y) >= 24 * u_) {
+        const float r = std::clamp((b.y - a.y) * 0.16f, 3.0f * u_, 5.0f * u_);
+        const float cy = (a.y + b.y) * 0.5f, inset = std::max(11.0f * u_, r * 2.4f);
+        draw_screw(dl_, ImVec2(a.x + inset, cy), r, in * 0.9f);
+        draw_screw(dl_, ImVec2(b.x - inset, cy), r, in * 0.9f);
+    }
+}
+
+void Kit::header_band(float x0, float y0, float x1, float y1, float in) {
+    if (in <= 0.01f) return;
+    const ImVec2 a = P(x0, y0), b = P(x1, y1);
+    if (contrast_) {
+        dl_->AddRectFilled(a, b, crisp::alpha(IM_COL32(0, 0, 0, 255), in));
+        dl_->AddLine(ImVec2(a.x, b.y), b, crisp::alpha(IM_COL32_WHITE, in), 2 * u_);
+        return;
+    }
+    crisp::box(dl_, a, b, 2 * u_, crisp::alpha(rgb(0x303338, 214), in), crisp::alpha(rgb(0x1c1f24, 228), in));
+    if (const auto sp = ui_art::sprite(ui_art::Spr::Metal); sp.ok()) {
+        dl_->AddImage(ImTextureID(sp.tex), a, b, ImVec2(sp.u0, sp.v0 + (sp.v1 - sp.v0) * 0.25f),
+                      ImVec2(sp.u1, sp.v0 + (sp.v1 - sp.v0) * 0.75f), IM_COL32(190, 185, 178, int(52 * in)));
+    }
+    const float h1 = std::max(1.0f, u_);
+    dl_->AddLine(ImVec2(a.x, a.y), ImVec2(b.x, a.y), crisp::alpha(rgb(0x6b6861, 180), in), std::max(1.0f, 1.5f * u_));
+    dl_->AddLine(ImVec2(a.x, b.y - h1), ImVec2(b.x, b.y - h1), crisp::alpha(rgb(0x7c7870, 210), in), std::max(1.5f, 2.0f * u_));
+    dl_->AddLine(ImVec2(a.x, b.y + h1), ImVec2(b.x, b.y + h1), crisp::alpha(kSteelOutline, in), std::max(1.0f, 1.5f * u_));
+    if ((b.x - a.x) > 120 * u_) {
+        const float r = 4.0f * u_, cy = (a.y + b.y) * 0.5f;
+        draw_screw(dl_, ImVec2(a.x + 11 * u_, cy), r, in * 0.78f);
+        draw_screw(dl_, ImVec2(b.x - 11 * u_, cy), r, in * 0.78f);
+    }
+}
+
+void Kit::eod_frame(ImVec2 a, ImVec2 b, float in, float corner, bool corners) {
+    if (in <= 0.01f) return;
+    if (contrast_) {
+        dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), 2 * u_, 0, 2 * u_);
+        return;
+    }
+    const float w = b.x - a.x, h = b.y - a.y;
+    const float bar = std::max(3.0f, 4.5f * u_);
+    const ImU32 tint = IM_COL32(214, 210, 202, int(235 * in));
+    const auto bh = ui_art::sprite(ui_art::Spr::BarH), bv = ui_art::sprite(ui_art::Spr::BarV);
+    const auto ctl = ui_art::sprite(ui_art::Spr::CornerTL), ctr = ui_art::sprite(ui_art::Spr::CornerTR);
+    const auto cbl = ui_art::sprite(ui_art::Spr::CornerBL), cbr = ui_art::sprite(ui_art::Spr::CornerBR);
+    if (bh.ok() && bv.ok()) {
+        dl_->AddImage(ImTextureID(bh.tex), ImVec2(a.x, a.y), ImVec2(b.x, a.y + bar), ImVec2(bh.u0, bh.v0), ImVec2(bh.u1, bh.v1), tint);
+        dl_->AddImage(ImTextureID(bh.tex), ImVec2(a.x, b.y - bar), ImVec2(b.x, b.y), ImVec2(bh.u0, bh.v0), ImVec2(bh.u1, bh.v1), tint);
+        dl_->AddImage(ImTextureID(bv.tex), ImVec2(a.x, a.y), ImVec2(a.x + bar, b.y), ImVec2(bv.u0, bv.v0), ImVec2(bv.u1, bv.v1), tint);
+        dl_->AddImage(ImTextureID(bv.tex), ImVec2(b.x - bar, a.y), ImVec2(b.x, b.y), ImVec2(bv.u0, bv.v0), ImVec2(bv.u1, bv.v1), tint);
+    } else {
+        const float t = std::max(1.5f, 2.0f * u_);
+        dl_->AddRect(a, b, crisp::alpha(rgb(0x6d6a63), in), 2 * u_, 0, t);
+        dl_->AddLine(ImVec2(a.x + t, a.y + t), ImVec2(b.x - t, a.y + t), crisp::alpha(rgb(0x8a867e, 140), in), std::max(1.0f, u_));
+        dl_->AddLine(ImVec2(a.x + t, b.y - t), ImVec2(b.x - t, b.y - t), crisp::alpha(rgb(0x282624, 190), in), std::max(1.0f, u_));
+    }
+    dl_->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), crisp::alpha(kSteelOutline, in), 2 * u_, 0, std::max(1.5f, 1.5f * u_));
+    if (!corners) return;
+    const float cs = std::min({corner * u_, w * 0.22f, h * 0.22f});
+    if (cs < 8.0f) return;
+    if (ctl.ok() && ctr.ok() && cbl.ok() && cbr.ok()) {
+        const float pad = 2.0f * u_;
+        const ImU32 ctint = IM_COL32(222, 218, 210, int(245 * in));
+        dl_->AddImage(ImTextureID(ctl.tex), ImVec2(a.x - pad, a.y - pad), ImVec2(a.x - pad + cs, a.y - pad + cs), ImVec2(ctl.u0, ctl.v0), ImVec2(ctl.u1, ctl.v1), ctint);
+        dl_->AddImage(ImTextureID(ctr.tex), ImVec2(b.x + pad - cs, a.y - pad), ImVec2(b.x + pad, a.y - pad + cs), ImVec2(ctr.u0, ctr.v0), ImVec2(ctr.u1, ctr.v1), ctint);
+        dl_->AddImage(ImTextureID(cbl.tex), ImVec2(a.x - pad, b.y + pad - cs), ImVec2(a.x - pad + cs, b.y + pad), ImVec2(cbl.u0, cbl.v0), ImVec2(cbl.u1, cbl.v1), ctint);
+        dl_->AddImage(ImTextureID(cbr.tex), ImVec2(b.x + pad - cs, b.y + pad - cs), ImVec2(b.x + pad, b.y + pad), ImVec2(cbr.u0, cbr.v0), ImVec2(cbr.u1, cbr.v1), ctint);
+    } else {
+        const float arm = cs * 0.85f, thick = std::max(4.0f, 5.5f * u_);
+        const ImU32 fill = crisp::alpha(rgb(0x6d6a62), in), out = crisp::alpha(kSteelOutline, in);
+        const auto bracket = [&](ImVec2 p, float sx, float sy) {
+            const ImVec2 h0(sx > 0 ? p.x : p.x - arm, sy > 0 ? p.y : p.y - thick);
+            const ImVec2 h1(sx > 0 ? p.x + arm : p.x, sy > 0 ? p.y + thick : p.y);
+            const ImVec2 v0(sx > 0 ? p.x : p.x - thick, sy > 0 ? p.y : p.y - arm);
+            const ImVec2 v1(sx > 0 ? p.x + thick : p.x, sy > 0 ? p.y + arm : p.y);
+            dl_->AddRectFilled(h0, h1, fill);
+            dl_->AddRectFilled(v0, v1, fill);
+            dl_->AddRect(h0, h1, out, 0, 0, 1.0f);
+            dl_->AddRect(v0, v1, out, 0, 0, 1.0f);
+            draw_screw(dl_, ImVec2(p.x + sx * (thick * 0.55f), p.y + sy * (thick * 0.55f)), std::max(2.2f, thick * 0.36f), in);
+        };
+        bracket(ImVec2(a.x - 1, a.y - 1), 1, 1);
+        bracket(ImVec2(b.x + 1, a.y - 1), -1, 1);
+        bracket(ImVec2(a.x - 1, b.y + 1), 1, -1);
+        bracket(ImVec2(b.x + 1, b.y + 1), -1, -1);
+    }
 }
 
 void Kit::face(ImVec2 a, ImVec2 b, float r, float f, float in) {
-    if (contrast_) dl_->AddRectFilled(a, b, crisp::alpha(f > 0.5f ? kYellow : IM_COL32(0, 0, 0, 255), in), r);
-    else crisp::box(dl_, a, b, r, crisp::alpha(crisp::mix(rgb(0x252c37, 240), rgb(0x5a4022), f), in), crisp::alpha(crisp::mix(rgb(0x1d232d, 240), rgb(0x46321c), f), in));
+    const float cr = std::min(r, 4.0f * u_);
+    if (contrast_) dl_->AddRectFilled(a, b, crisp::alpha(f > 0.5f ? kYellow : IM_COL32(0, 0, 0, 255), in), cr);
+    else {
+        crisp::box(dl_, a, b, cr, crisp::alpha(crisp::mix(kRowTop, kRowFocusTop, f), in), crisp::alpha(crisp::mix(kRowBot, kRowFocusBot, f), in));
+        dl_->AddLine(ImVec2(a.x + cr, a.y + std::max(1.0f, u_)), ImVec2(b.x - cr, a.y + std::max(1.0f, u_)),
+                     crisp::alpha(crisp::mix(IM_COL32(255, 255, 255, 22), crisp::alpha(kAccent, 0.25f), f), in), std::max(1.0f, u_));
+    }
 }
 void Kit::edge(ImVec2 a, ImVec2 b, float r, float f, float in) {
-    if (contrast_) dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), r, 0, 2 * u_);
-    else dl_->AddRect(a, b, crisp::alpha(crisp::mix(kEdge, rgb(0x6b5130), f), in), r, 0, std::max(1.0f, u_));
+    const float cr = std::min(r, 4.0f * u_);
+    if (contrast_) dl_->AddRect(a, b, crisp::alpha(IM_COL32_WHITE, in), cr, 0, 2 * u_);
+    else {
+        dl_->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), crisp::alpha(kSteelOutline, in * 0.75f), cr, 0, std::max(1.0f, u_));
+        dl_->AddRect(a, b, crisp::alpha(crisp::mix(kEdge, kAccent, f), in), cr, 0, std::max(1.0f, (1.0f + 0.6f * f) * u_));
+    }
 }
 
 float Kit::tabs(const std::vector<std::string> &names, int on, float x, const Style &style, float pad) {
@@ -252,7 +382,7 @@ float Kit::tabs(const std::vector<std::string> &names, int on, float x, const St
     x += glyph(Key::LB, x, 84);
     for (int i = 0; i < int(names.size()); ++i) {
         const float w = wide(style, names[size_t(i)]) * z + pad * 2;
-        put(style, x + pad, 68 + down, i == on ? kAccent : contrast_ ? kText : rgb(0xc6ccd6), names[size_t(i)], {}, z);
+        put(style, x + pad, 68 + down, i == on ? kAccent : contrast_ ? kText : rgb(0xbec3ca), names[size_t(i)], {}, z);
         areas_.push_back({X(x), Y(54), X(x + w), Y(114), AreaTab, i, 0});
         if (i == on) {
             if (!line_ready_) { line_x_.jump(x); line_w_.jump(w); line_ready_ = true; }
@@ -262,7 +392,7 @@ float Kit::tabs(const std::vector<std::string> &names, int on, float x, const St
         x += w;
     }
     const float lx = line_x_.at(now_), lw = line_w_.at(now_);
-    crisp::shadow(dl_, P(lx, 110), P(lx + lw, 114), 18 * u_, rgb(0xffab47, 136));
+    crisp::shadow(dl_, P(lx, 110), P(lx + lw, 114), 10 * u_, crisp::alpha(kAccent, 0.35f));
     dl_->AddRectFilled(P(lx, 110), P(lx + lw, 114), kAccent);
     x += glyph(Key::RB, x, 84);
     return x;
@@ -276,23 +406,24 @@ void Kit::ring(float rx, float ry, float w, float h, float in) {
     ring_h_.go(h, now_, 0.1f);
     const float k = std::clamp((now_ - bump_t_) / 0.14f, 0.0f, 1.0f), nudge = still_ ? 0 : 9 * std::sin(k * 3.14159f);
     const float x = ring_x_.at(now_) + bump_.x * nudge, yy = ring_y_.at(now_) + bump_.y * nudge, rw = ring_w_.at(now_), rh = ring_h_.at(now_);
-    if (contrast_) { dl_->AddRect(P(x, yy), P(x + rw, yy + rh), crisp::alpha(kYellow, in), 12 * u_, 0, 6 * u_); return; }
-    crisp::shadow(dl_, P(x, yy), P(x + rw, yy + rh), 26 * u_, crisp::alpha(rgb(0xffab47, 102), in), true, 4 * u_);
-    dl_->AddRect(P(x - 1, yy - 1), P(x + rw + 1, yy + rh + 1), crisp::alpha(rgb(0x1a1207, 119), in), 13 * u_, 0, 2 * u_);
-    dl_->AddRect(P(x + 2, yy + 2), P(x + rw - 2, yy + rh - 2), crisp::alpha(kAccent, in), 10 * u_, 0, 4 * u_);
+    if (contrast_) { dl_->AddRect(P(x, yy), P(x + rw, yy + rh), crisp::alpha(kYellow, in), 4 * u_, 0, 6 * u_); return; }
+    crisp::shadow(dl_, P(x, yy), P(x + rw, yy + rh), 14 * u_, crisp::alpha(kAccent, 0.28f * in), true, 2 * u_);
+    dl_->AddRect(P(x - 1, yy - 1), P(x + rw + 1, yy + rh + 1), crisp::alpha(kSteelOutline, 0.85f * in), 5 * u_, 0, 2 * u_);
+    dl_->AddRect(P(x + 2, yy + 2), P(x + rw - 2, yy + rh - 2), crisp::alpha(kAccent, in), 4 * u_, 0, 3 * u_);
 }
 
-// The orange button: the one thing this page wants pressed.
+// The primary EOD motorsport-gold plate button: the one thing this page wants pressed.
 void Kit::main_button(Key key, const std::string &label, float x, float y, float a, float &w, float &h) {
     h = 36 + 34 * std::max(1.0f, text_);
     w = 22 + 34 + wide(kButton, label) + glyph_width(key) + 14;
     const float dip = now_ - press_t_ < 0.16f ? 1 - 0.035f * std::sin(std::clamp((now_ - press_t_) / 0.16f, 0.0f, 1.0f) * 3.14159f) : 1;
-    const float gx = w * (1 - dip) * 0.5f, gy = h * (1 - dip) * 0.5f, r = 7 * u_;
+    const float gx = w * (1 - dip) * 0.5f, gy = h * (1 - dip) * 0.5f, r = 4 * u_;
     const ImVec2 b0 = P(x + gx, y + gy), b1 = P(x + w - gx, y + h - gy);
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    crisp::shadow(dl_, ImVec2(b0.x, b0.y + 8 * u_), ImVec2(b1.x, b1.y + 8 * u_), 28 * u_, ink(rgb(0, 136)), false);
-    crisp::box(dl_, b0, b1, r, ink(rgb(0xffb861)), ink(kAccentLow));
-    dl_->AddRectFilled(ImVec2(b0.x + r * 0.6f, b0.y), ImVec2(b1.x - r * 0.6f, b0.y + std::max(1.0f, u_)), ink(IM_COL32(255, 255, 255, 102)));
+    crisp::shadow(dl_, ImVec2(b0.x, b0.y + 6 * u_), ImVec2(b1.x, b1.y + 6 * u_), 20 * u_, ink(rgb(0, 140)), false);
+    crisp::box(dl_, b0, b1, r, ink(kAccentHi), ink(kAccentLow));
+    dl_->AddRectFilled(ImVec2(b0.x + r * 0.5f, b0.y), ImVec2(b1.x - r * 0.5f, b0.y + std::max(1.0f, u_)), ink(IM_COL32(255, 252, 235, 110)));
+    dl_->AddRect(b0, b1, ink(kSteelOutline), r, 0, std::max(1.5f, 1.5f * u_));
     const float tx = x + 22 + glyph(key, x + 22, y + h * 0.5f, a) + 14;
     put(kButton, tx, y + (h - tall(kButton)) * 0.5f, ink(kDark), label);
     areas_.push_back({b0.x, b0.y, b1.x, b1.y, AreaButton, 0, 0});
@@ -333,9 +464,9 @@ void Kit::draw_toast() {
     if (toast_.empty() || a <= 0) return;
     const float w = wide(kStrong, toast_) + 48 + 6, h = tall(kStrong) + 32, x = W_ - 96 - w + 24 * (1 - a), y = 1034 - h;
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    dl_->AddRectFilled(P(x, y), P(x + w, y + h), ink(rgb(0x6fd07b)), 7 * u_);
-    dl_->AddRectFilled(P(x + 6, y), P(x + w, y + h), ink(rgb(0x173521)), 7 * u_, ImDrawFlags_RoundCornersRight);
-    dl_->AddRect(P(x, y), P(x + w, y + h), ink(rgb(0x57b568)), 7 * u_, 0, std::max(1.0f, u_));
+    dl_->AddRectFilled(P(x, y), P(x + w, y + h), ink(kGlassDeep), 4 * u_);
+    dl_->AddRectFilled(P(x, y), P(x + 6, y + h), ink(kGood), 4 * u_, ImDrawFlags_RoundCornersLeft);
+    dl_->AddRect(P(x, y), P(x + w, y + h), ink(kEdge), 4 * u_, 0, std::max(1.5f, 1.5f * u_));
     put(kStrong, x + 30, y + 16, ink(kText), toast_);
 }
 
@@ -344,7 +475,7 @@ void Kit::draw_dialog() {
     if (a <= 0 || dialog_.options.empty()) return;
     areas_.clear();
     const auto ink = [&](ImU32 col) { return crisp::alpha(col, a); };
-    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), ink(rgb(0x05070a, 184)));
+    dl_->AddRectFilled(ImVec2(0, 0), ImVec2(frame_.w, frame_.h), ink(rgb(0x090b0e, 192)));
     const float row = 38 + 34 * text_, step = row + 12, head = 34 + tall(kDialog) + 8;
     const auto words = crisp::wrap(kBody, dialog_.text, 920 * u_, 3);
     const float words_h = tall(kBody) * float(words.size()) + (dialog_.number ? 170.0f : 0.0f);
@@ -354,9 +485,10 @@ void Kit::draw_dialog() {
     const float s = 0.98f + 0.02f * (dialog_open_ ? crisp::ease(t) : a), cx = W_ * 0.5f, cy = y + h * 0.5f;
     const auto at = [&](float px, float py) { return ImVec2(cx + (px - cx) * s, cy + (py - cy) * s); };
     const auto Q = [&](float px, float py) { const ImVec2 v = at(px, py); return P(v.x, v.y); };
-    crisp::shadow(dl_, Q(x, y + 30), Q(x + w, y + h + 30), 90 * u_, ink(rgb(0)), false);
-    crisp::box(dl_, Q(x, y), Q(x + w, y + h), 12 * u_, ink(contrast_ ? rgb(0) : rgb(0x1f2631)), ink(contrast_ ? rgb(0) : rgb(0x171c24)));
-    dl_->AddRect(Q(x, y), Q(x + w, y + h), ink(contrast_ ? kText : rgb(0x4a5567)), 12 * u_, 0, (contrast_ ? 2 : 1) * std::max(1.0f, u_));
+    crisp::shadow(dl_, Q(x, y + 26), Q(x + w, y + h + 26), 72 * u_, ink(rgb(0)), false);
+    crisp::box(dl_, Q(x, y), Q(x + w, y + h), 4 * u_, ink(contrast_ ? rgb(0) : kGlass), ink(contrast_ ? rgb(0) : kGlassDeep));
+    metal_strip(Q(x, y), Q(x + w, y + head - 2), a, true);
+    eod_frame(Q(x, y), Q(x + w, y + h), a, 20.0f, true);
     const auto say_at = [&](const Style &st, float px, float py, ImU32 col, const std::string &str) { const ImVec2 v = at(px, py); return put(st, v.x, v.y, ink(col), str); };
     say_at(kDialog, x + 40, y + 34, kText, crisp::ellipsis(kDialog, dialog_.title, 920 * u_));
     float ty = y + head;
@@ -381,13 +513,13 @@ void Kit::draw_dialog() {
         const float oy = ty + 12;
         const ImVec2 o0 = Q(x + 40, oy), o1 = Q(x + w - 40, oy + row);
         if (k == dialog_.focus) {
-            crisp::box(dl_, o0, o1, 8 * u_, ink(contrast_ ? kYellow : rgb(0x5a4022)), ink(contrast_ ? kYellow : rgb(0x46321c)));
-            dl_->AddRect(ImVec2(o0.x - 3 * u_, o0.y - 3 * u_), ImVec2(o1.x + 3 * u_, o1.y + 3 * u_), ink(kAccent), 11 * u_, 0, 4 * u_);
+            crisp::box(dl_, o0, o1, 4 * u_, ink(contrast_ ? kYellow : kRowFocusTop), ink(contrast_ ? kYellow : kRowFocusBot));
+            dl_->AddRect(ImVec2(o0.x - 2 * u_, o0.y - 2 * u_), ImVec2(o1.x + 2 * u_, o1.y + 2 * u_), ink(kAccent), 5 * u_, 0, 3 * u_);
         } else {
-            dl_->AddRectFilled(o0, o1, ink(contrast_ ? rgb(0) : rgb(0x252c37)), 8 * u_);
-            dl_->AddRect(o0, o1, ink(contrast_ ? kText : kEdge), 8 * u_, 0, std::max(1.0f, u_));
+            crisp::box(dl_, o0, o1, 4 * u_, ink(contrast_ ? rgb(0) : kRowTop), ink(contrast_ ? rgb(0) : kRowBot));
+            dl_->AddRect(o0, o1, ink(contrast_ ? kText : kEdge), 4 * u_, 0, std::max(1.0f, u_));
         }
-        const float lw = say_at(kRow, x + 64, oy + (row - tall(kRow)) * 0.5f, contrast_ && k == dialog_.focus ? rgb(0) : o.danger ? kBad : kText, o.label);
+        const float lw = say_at(kRow, x + 64, oy + (row - tall(kRow)) * 0.5f, contrast_ && k == dialog_.focus ? rgb(0) : o.danger ? kBad : k == dialog_.focus ? kAccent : kText, o.label);
         const std::string note = crisp::ellipsis(kBody, o.note, (872 - lw - 30) * u_);
         if (!o.note.empty()) say_at(kBody, x + w - 64 - wide(kBody, note), oy + (row - tall(kBody)) * 0.5f, contrast_ ? k == dialog_.focus ? rgb(0) : kText : kGrey, note);
         if (dialog_open_) areas_.push_back({o0.x, o0.y, o1.x, o1.y, AreaOption, k, 0});

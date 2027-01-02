@@ -67,7 +67,7 @@ const std::vector<Control> &View::draw(ImDrawList *dl, const Frame &f, const Sta
         const float bx = 96 + float(s.tiles.size()) * (w + gap), room = W_ - 96 - bx;
         const ImVec2 a = P(bx, y), b = P(bx + room, y + h);
         crisp::shadow(dl_, a, b, 28 * u_, rgb(0, 136), false);
-        crisp::box(dl_, a, b, 10 * u_, crisp::alpha(rgb(0xffb861), s.ready ? 1.0f : 0.45f), crisp::alpha(kAccentLow, s.ready ? 1.0f : 0.45f));
+        crisp::box(dl_, a, b, 4 * u_, crisp::alpha(kAccentHi, s.ready ? 1.0f : 0.45f), crisp::alpha(kAccentLow, s.ready ? 1.0f : 0.45f));
         const float bw = glyph_width(Key::A) + 14 + wide(kButton, go);
         const float bh = y + h * 0.5f, gx = bx + (room - bw) * 0.5f;
         put(kButton, gx + glyph(Key::A, gx, bh) + 14, bh - tall(kButton) * 0.5f, kDark, go);
@@ -146,7 +146,7 @@ const std::vector<Control> &View::frame(ImDrawList *dl, const Frame &f, const Pa
         const ImVec2 from = P(x, 884), to = P(x + w, 948);
         const bool focused = p.focus == b.id, lit = b.enabled && (focused || inside(from, to));
         const float a = b.enabled ? 1.0f : 0.45f;
-        if (b.main) crisp::box(dl_, from, to, 10 * u_, crisp::alpha(rgb(lit ? 0xffcb8a : 0xffb861), a), crisp::alpha(lit ? kAccent : kAccentLow, a));
+        if (b.main) crisp::box(dl_, from, to, 4 * u_, crisp::alpha(lit ? kAccentHi : kAccent, a), crisp::alpha(lit ? kAccent : kAccentLow, a));
         else {
             dl_->AddRectFilled(from, to, crisp::alpha(rgb(lit ? 0x2b333f : 0x1b2129, 236), a), 10 * u_);
             dl_->AddRect(from, to, crisp::alpha(lit ? kAccent : kEdge, a), 10 * u_, 0, std::max(1.0f, 1.5f * u_));

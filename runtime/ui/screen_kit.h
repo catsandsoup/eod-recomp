@@ -250,7 +250,7 @@ class ScreenPage : public frontend::HubPage, protected Board {
             const auto lines = crisp::wrap(kBody, it->text, std::max(120.0f, b.w - 48 - name) * u_, 3);
             y -= tall(kBody) * float(std::max<size_t>(1, lines.size()));
             if (y < b.y - 1) break;
-            if (!nobody) put(kStrong, b.x + 24, y, it->slot == mine ? kAccent : contrast_ ? kText : rgb(0xffc48a), it->name);
+            if (!nobody) put(kStrong, b.x + 24, y, it->slot == mine ? kAccent : contrast_ ? kText : rgb(0xd4c99e), it->name);
             float ly = y;
             for (const auto &l : lines) { put(kBody, b.x + 24 + name, ly, nobody && !contrast_ ? kGrey : kText, l); ly += tall(kBody); }
         }
