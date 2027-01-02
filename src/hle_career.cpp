@@ -25,6 +25,7 @@
 #include "decomp_career_garage.h"
 #include "funcs.h"
 #include "hle_career.h"
+#include "career_trace.h"
 #include "hle_showroom.h"
 #include "mutator_hooks.h"
 #include "native_save.h"
@@ -937,6 +938,9 @@ bool career_save_now(std::string &message) {
     ee_w32(kMcLoadedFlag, 1);
     LOG(LOG_CORE, "[CAREER] saved native profile (money %d) to %s",
         (int32_t)ee_r32(ee_r32(kCareer) + 0x84), native_save::profile_path().c_str());
+    career_trace::log_ee("career_save_now", 0x00000000u,
+                         "trigger=career_save_now profile_path=%s",
+                         native_save::profile_path().c_str());
     message = "Career saved.";
     return true;
 }

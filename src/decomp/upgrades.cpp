@@ -8,6 +8,9 @@
 // Called by: town, bets.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_0012C5D8(void), f_0012C828(void), f_0012DC30(void), f_0012E870(void), f_00134D60(void), f_00134DD0(void), f_00164218(void);
@@ -24,6 +27,9 @@ using namespace decomp_lang;
 // UpgraderEnter
 static void decomp_0037ECB8(void) {
     Frame frame(0xA0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("UpgraderEnter", 0x0037ECB8u);
+#endif
     int32_t v64;
     int32_t v22;
     int32_t v35;

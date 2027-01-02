@@ -9,6 +9,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/career_save.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_00119290(void), f_001252F0(void), f_00125558(void), f_00128CB0(void), f_00128DB8(void), f_00129D90(void), f_00129E48(void);
@@ -37,6 +40,9 @@ static void decomp_002E00C8(void) {
     int32_t v7 = call(f_0012E870, 0x2E00E4, 0xE7C, 0x41EC80 /* "CareerSaveInfo" */);
     career_info::info() = v7;
     call(f_003A5FD0, 0x2E00FC, v7, 0, 0xE7C);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerInfoNew", 0x002E00C8u, "info_ptr=0x%08X", static_cast<uint32_t>(v7));
+#endif
     return tail(frame, f_002E0250);
 }
 DECOMP_PORT(002E00C8, kDiffNoResult)
@@ -51,6 +57,9 @@ DECOMP_PORT(002E0110, kDiffNoResult)
 static void decomp_002E0138(void) {
     Frame frame(0x20);
     const int32_t d = arg(3);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSaveStore", 0x002E0138u, "trigger=CareerSaveStore a3=%d", d);
+#endif
     call(f_002E0200, 0x2E014C, kKeep, kKeep, kKeep, d);
     call(f_002E1E50, 0x2E0154, career_info::info());
     return tail(frame, f_002E1008, career_info::info());
@@ -115,6 +124,9 @@ DECOMP_PORT(002E0250, kDiffNoResult)
 static void decomp_002E02F0(void) {
     Frame frame(0x10);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSaveLoaded", 0x002E02F0u, "status=%d", self);
+#endif
     int32_t v12;
     i32(0x3D938C) = 0;
     if (self != 2) {
@@ -282,6 +294,13 @@ static void decomp_002E0578(void) {
     u64(v22 + 0x2C) = v30;
     u64(v22 + 0x34) = v31;
     career_info::is_valid(career_info::info()) = 1;
+#ifndef DECOMP_PARITY_TEST
+    {
+        char drv[48];
+        career_trace::safe_cstr(static_cast<uint32_t>(self + 0x24), drv, sizeof(drv));
+        career_trace::log_ee("CareerStartNew", 0x002E0578u, "driver=%s", drv);
+    }
+#endif
     return ret(v22);
 }
 DECOMP_PORT(002E0578, kDiffNoResult)
@@ -742,14 +761,30 @@ DECOMP_PORT(002E0EE8, kDiffNoResult)
 
 // CareerGetPlayerRank
 static void decomp_002E0F10(void) {
-    return ret(career_results::rank(career_results::results()));
+    const int32_t r = career_results::rank(career_results::results());
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        static int32_t last_rank = -999;
+        if (r != last_rank) {
+            last_rank = r;
+            career_trace::log_ee("CareerGetPlayerRank", 0x002E0F10u, "ret_rank=%d", r);
+        }
+    }
+#endif
+    return ret(r);
 }
 DECOMP_PORT_INSIDE(002E0F10, 0)
 
 // CareerSetRank
 static void decomp_002E0F20(void) {
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    const int32_t prev = career_results::rank(career_results::results());
+#endif
     career_results::rank(career_results::results()) = self;
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSetRank", 0x002E0F20u, "prev_rank=%d new_rank=%d", prev, self);
+#endif
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E0F20, kDiffNoResult)
@@ -1431,6 +1466,9 @@ static void decomp_002E1D48(void) {
     const int32_t self = arg(0);
     int32_t v1 = garage::garage();
     garage::money(v1) = garage::money(v1) - self;
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSpendMoney", 0x002E1D48u, "amount=%d", self);
+#endif
     return ret(0x3E0000);
 }
 DECOMP_PORT(002E1D48, kDiffNoResult)
@@ -1446,6 +1484,9 @@ static void decomp_002E1D60(void) {
     int32_t v7 = v6 + self;
     int32_t v8 = v6 < v7;
     if (v8 != 0) garage::money_earned(v1) = v7;
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerAddMoney", 0x002E1D60u, "amount=%d prev=%d next=%d", self, v2, garage::money(v1));
+#endif
     return ret(v8);
 }
 DECOMP_PORT(002E1D60, kDiffNoResult)
@@ -2846,7 +2887,20 @@ DECOMP_PORT(002E4230, kDiffNoResult)
 // CareerGarageCar
 static void decomp_002E4280(void) {
     const int32_t self = arg(0);
-    return ret(self * 0x14 + 0x4AB0E0);
+    const int32_t ptr = self * 0x14 + 0x4AB0E0;
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        static int32_t last_slot = -999;
+        static int32_t last_vid = -999;
+        const int32_t vid = career_trace::safe_i32(static_cast<uint32_t>(ptr + 4));
+        if (self != last_slot || vid != last_vid) {
+            last_slot = self;
+            last_vid = vid;
+            career_trace::log_ee("CareerGarageCar", 0x002E4280u, "query_slot=%d vehicle_id=%d", self, vid);
+        }
+    }
+#endif
+    return ret(ptr);
 }
 DECOMP_PORT(002E4280, 0)
 
@@ -2854,6 +2908,9 @@ DECOMP_PORT(002E4280, 0)
 static void decomp_002E4298(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSellCar", 0x002E4298u, "sell_slot=%d", self);
+#endif
     if (call(f_002E1870, 0x2E42B4, self, 0, frame.sp) != 0) call(f_002E18E0, 0x2E42C4, self, 0);
     if (call(f_002E1870, 0x2E42D8, self, 1, frame.sp) != 0) call(f_002E18E0, 0x2E42E8, self, 1);
     if (call(f_002E1870, 0x2E42F8, self, 2, frame.sp) != 0) call(f_002E18E0, 0x2E4308, self, 2);
@@ -2871,6 +2928,9 @@ static void decomp_002E4370(void) {
     const int32_t self = arg(0);
     call(f_002E1BC0, 0x2E4384, self);
     call(f_002E3F98, 0x2E438C);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerBuyCar", 0x002E4370u, "buy_vehicle_id=%d", self);
+#endif
     int32_t v13 = -1;
     int32_t v14 = i32(0x3D93D0);
     int32_t i = 0;

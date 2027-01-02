@@ -13,6 +13,7 @@
 
 #include "battle_layout.h"
 #include "ee.h"
+#include "career_trace.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -419,7 +420,11 @@ void f_00121590(void) {
     record_event(t, static_cast<uint32_t>(arg(5)), static_cast<uint32_t>(arg(6)));
     const int total = guest(f_00122C98, static_cast<int32_t>(t)) ? guest(f_0012A270, 0)
                                                                    : lw(static_cast<uint32_t>(guest(f_00125388, lw(t + kCareerEves + static_cast<uint32_t>(eve) * 4))) + 0x18);
-    if (lw(t + kEventCount) == total) finalise(t, eve, extra);
+    const int recorded = lw(t + kEventCount);
+    career_trace::log_ee("EveTracker::CareerRecord", 0x00121590u,
+                         "eve=%d recorded=%d total=%d finalising=%d",
+                         eve, recorded, total, recorded == total ? 1 : 0);
+    if (recorded == total) finalise(t, eve, extra);
 }
 // Season record (vtable +0x1C).
 void f_001229F0(void) {

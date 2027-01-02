@@ -8,6 +8,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "panic_guards_141.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 #include "layout/page.h"
 #include <cstdio>
 #include "layout/view.h"
@@ -1315,6 +1318,9 @@ DECOMP_PORT(00375638, 0)
 static void decomp_003761E8(void) {
     Frame frame(0x50);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("GarageAskRepair", 0x003761E8u, "self=0x%08X", static_cast<uint32_t>(self));
+#endif
     int32_t v9;
     int32_t v13;
     int32_t v21;

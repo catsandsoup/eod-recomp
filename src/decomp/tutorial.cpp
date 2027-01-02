@@ -7,6 +7,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/menus.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_00119290(void), f_0011CA78(void), f_0011E510(void), f_0011E8C0(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void);
@@ -357,6 +360,9 @@ static void decomp_00383A98(void) {
     if (call(f_002E0C30, 0x383AB8, self) == 1) {
         v121 = 0;
     } else {
+#ifndef DECOMP_PARITY_TEST
+        career_trace::log_ee("InfoTextShowOnce", 0x00383A98u, "infotext_id=%d", self);
+#endif
         i = 0;
         if (info_text::count() > 0) {
             for (;;) {

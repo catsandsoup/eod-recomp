@@ -10,6 +10,9 @@
 // Native code around it: hle_career.cpp.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_0010A2F8(void), f_001155C8(void), f_00115758(void), f_00115760(void), f_00115A78(void), f_00119290(void), f_0011F538(void);
@@ -596,6 +599,9 @@ DECOMP_PORT(0036A360, kDiffNoResult)
 static void decomp_0036A368(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("TownDo", 0x0036A368u, "mode=%d", self);
+#endif
     int32_t v22;
     int32_t v35;
     int32_t v37;
@@ -707,6 +713,9 @@ DECOMP_PORT(0036A528, 0)
 static void decomp_0036A550(void) {
     Frame frame(0x480);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("HomeBaseScreen", 0x0036A550u, "arg0=%d", self);
+#endif
     int32_t v256;
     int32_t v257;
     int32_t v258;
@@ -1378,6 +1387,9 @@ DECOMP_PORT(0036B4B8, 0)
 // HomeBaseRepairScreen
 static void decomp_0036BB20(void) {
     Frame frame(0x4B0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("HomeBaseRepairScreen", 0x0036BB20u);
+#endif
     int32_t v44;
     i32(frame.sp + 0x3E0) = 0x42B268 /* "Repair" */;
     call(f_00275420, 0x36BB7C, frame.sp, frame.sp + 0x3E0, 1, 0);

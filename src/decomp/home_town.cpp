@@ -1,6 +1,9 @@
 // The town of the Career as a place to drive in: gates, entrances, cars for sale and other drivers.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_00119290(void), f_0011B8C8(void), f_0011C7B0(void), f_0011DC10(void), f_0011DC30(void), f_0011DC90(void), f_0011DF78(void);
@@ -21,6 +24,9 @@ using namespace decomp_lang;
 static void decomp_0016EF58(void) {
     Frame frame(0x110);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("HomeMaster", 0x0016EF58u, "self=0x%08X", static_cast<uint32_t>(self));
+#endif
     int32_t v110;
     int32_t v111;
     int32_t v19 = call(f_0012E870, 0x16EFA0, 0xC04, 0x3F8350 /* "HomeMaster" */);

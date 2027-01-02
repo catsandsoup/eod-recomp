@@ -11,6 +11,9 @@
 #include "port.h"
 #include "layout/menus.h"
 #include "layout/view.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_0012E870(void), f_0012EA98(void), f_00132548(void), f_00132638(void), f_001326F8(void), f_001347D0(void), f_001D2DC8(void);
@@ -1429,6 +1432,13 @@ static void decomp_00270C10(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const int32_t d = arg(3);
+#ifndef DECOMP_PARITY_TEST
+    char lyt_name[64] = "";
+    if (career_trace::enabled()) {
+        career_trace::safe_cstr(career_trace::safe_u32(static_cast<uint32_t>(self)), lyt_name, sizeof(lyt_name));
+        career_trace::log_ee("UiRunLayout:enter", 0x00270C10u, "layout=%s", lyt_name);
+    }
+#endif
     i32(frame.sp) = self;
     i32(frame.sp + 4) = b;
     i32(frame.sp + 8) = c;
@@ -1449,6 +1459,11 @@ static void decomp_00270C10(void) {
     call(f_0026D568, 0x270CF0, i32(frame.sp));
     i32(frame.sp + 0x24) = call(f_0012EA98, 0x270CF8);
     if (i32(frame.sp + 0x24) != i32(frame.sp + 0x10)) call(f_00331E48, 0x270D2C, 0x4102E8 /* "UIDoMappedDialog overlap %s, %d != %d" */, i32(i32(frame.sp)), i32(frame.sp + 0x24), i32(frame.sp + 0x10));
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        career_trace::log_ee("UiRunLayout:exit", 0x00270C10u, "layout=%s ret=%d", lyt_name, i32(frame.sp + 0x20));
+    }
+#endif
     return ret(i32(frame.sp + 0x20));
 }
 DECOMP_PORT_INSIDE(00270C10, 0)

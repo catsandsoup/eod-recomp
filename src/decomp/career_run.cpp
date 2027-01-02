@@ -4,6 +4,9 @@
 // Called by: announcer, feats, career_results, roster, eves, paint_shop, announcer_events, ai_skill, race_loop.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_0010A2F8(void), f_00114860(void), f_00119290(void), f_0011F538(void), f_0011F9E8(void), f_0011FEE8(void), f_00120650(void);
@@ -39,6 +42,9 @@ static void decomp_002DDC08(void) {
     Frame frame(0x5C80);
     const SetupOwner setup(frame.sp);
     const int32_t self = arg(0);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerDoEve", 0x002DDC08u, "eve_arg=%d", self);
+#endif
     int32_t v22;
     int32_t v35;
     int32_t v59;
@@ -191,6 +197,9 @@ DECOMP_PORT(002DDC08, kDiffNoResult)
 // CareerStart
 static void decomp_002DDFB8(void) {
     Frame frame(0x60);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerStart", 0x002DDFB8u);
+#endif
     int32_t v13;
     int32_t v29;
     int32_t v42;
@@ -242,6 +251,9 @@ DECOMP_PORT(002DDFB8, 0)
 // CareerEnd
 static void decomp_002DE108(void) {
     Frame frame(0x10);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerEnd", 0x002DE108u);
+#endif
     if (call(f_002E5038, 0x2DE118) != 0) call(f_002E0650, 0x2DE128);
     call(f_00382418, 0x2DE130);
     call(f_002E2EB8, 0x2DE138);

@@ -7,6 +7,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/menus.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_00270C10(void), f_00271420(void), f_00271490(void), f_00271A28(void), f_00271D08(void), f_00271D50(void), f_00272548(void);
@@ -78,6 +81,14 @@ static void decomp_00271D08(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        char title[64], msg[96];
+        career_trace::safe_cstr(static_cast<uint32_t>(self), title, sizeof(title));
+        career_trace::safe_cstr(static_cast<uint32_t>(b), msg, sizeof(msg));
+        career_trace::log_ee("DialogOk", 0x00271D08u, "title=\"%s\" msg=\"%s\"", title, msg);
+    }
+#endif
     i32(frame.sp) = self;
     i32(frame.sp + 4) = b;
     return ret(call(f_00271A28, 0x271D34, i32(frame.sp), i32(frame.sp + 4), 0));
@@ -90,6 +101,14 @@ static void decomp_00271D50(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        char title[64], msg[96];
+        career_trace::safe_cstr(static_cast<uint32_t>(self), title, sizeof(title));
+        career_trace::safe_cstr(static_cast<uint32_t>(b), msg, sizeof(msg));
+        career_trace::log_ee("DialogYesNo", 0x00271D50u, "title=\"%s\" msg=\"%s\"", title, msg);
+    }
+#endif
     i32(frame.sp) = self;
     i32(frame.sp + 4) = b;
     i32(frame.sp + 8) = c;

@@ -10,6 +10,7 @@
 #include "core/memory.h"
 #include "funcs.h"
 #include "session_start.h"
+#include "career_trace.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -38,6 +39,20 @@ float rf(uint32_t a) { const uint32_t v = ee_r32(a); float f; std::memcpy(&f, &v
 // HomeDriver::Update(home)
 extern "C" void f_0016FE48(void) {
     port_0016FE48();
+    if (career_trace::enabled()) {
+        static uint32_t last_area = 0xFFFFFFFFu;
+        const uint32_t cur_area = ee_r32(kArea);
+        if (cur_area != last_area) {
+            const uint32_t home = ee_r32(kHome);
+            career_trace::log_ee("HomeDriver::Update:area_change", 0x0016FE48u,
+                                 "prev_area=%u new_area=%u zone=%d pending=%d driving=%d",
+                                 last_area, cur_area,
+                                 home ? (int)ee_r32(home + 3056) : -1,
+                                 home ? (int)ee_r32(home + 3060) : -1,
+                                 home ? (int)ee_r32(home + 3064) : -1);
+            last_area = cur_area;
+        }
+    }
     // Developer (EOD_CAREER_WARP_TRACE=1): the Home Driver's zone fields twice a second, warp or not.
     static const bool trace = std::getenv("EOD_CAREER_WARP_TRACE") != nullptr;
     static int tick = 0;
@@ -71,6 +86,9 @@ extern "C" void f_0016FE48(void) {
             warp.frames_elapsed = 0;
             std::fprintf(stderr, "[CAREER_WARP] teleport to %s (area %d), from area %u\n",
                          career_place_name(place), place, ee_r32(kArea));
+            career_trace::log_ee("career_warp:teleport", 0x0016F488u,
+                                 "target_place=%s target_area=%d from_area=%u",
+                                 career_place_name(place), place, ee_r32(kArea));
             // As the pause menu's Jump To does (0x112F18 opens the pause, 0x113490 closes it): the world is paused
             // around the teleport and resumed right after it (this update does not run while the world is paused).
             const bool was_paused = call(f_001766E8, 0) != 0;

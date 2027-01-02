@@ -9,6 +9,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/career_save.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_00109E08(void), f_00109E40(void), f_0010AF28(void), f_00119290(void), f_00124F60(void), f_00124F78(void), f_00124F90(void);
@@ -731,6 +734,9 @@ DECOMP_PORT(002E5328, kDiffNoResult)
 // CareerChallengeResults
 static void decomp_002E55B0(void) {
     Frame frame(0xD60);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerChallengeResults", 0x002E55B0u);
+#endif
     int32_t v18;
     int32_t v22;
     int32_t v23;
@@ -1019,6 +1025,13 @@ static void decomp_002E5C48(void) {
     const int32_t self = arg(0);
     const int32_t b = arg(1);
     const int32_t c = arg(2);
+#ifndef DECOMP_PARITY_TEST
+    if (career_trace::enabled()) {
+        char chall[64];
+        career_trace::safe_cstr(static_cast<uint32_t>(b + 8), chall, sizeof(chall));
+        career_trace::log_ee("CareerChallengeStart", 0x002E5C48u, "rival=\"%s\" arg2=%d", chall, c);
+    }
+#endif
     int32_t v52;
     int32_t v62;
     int32_t i = 0;

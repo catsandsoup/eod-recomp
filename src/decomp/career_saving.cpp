@@ -7,6 +7,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/page.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../career_trace.h"
+#endif
 
 extern "C" {
 void f_001111E8(void), f_00119290(void), f_0012DC30(void), f_00270C10(void), f_00271420(void), f_00271490(void), f_00271500(void);
@@ -21,6 +24,9 @@ using namespace decomp_lang;
 // CareerSaveRun
 static void decomp_00382380(void) {
     Frame frame(0x10);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSaveRun", 0x00382380u, "trigger=CareerSaveRun");
+#endif
     call(f_00369838, 0x382390);
     call(f_002E0138, 0x382398);
     return tail(frame, f_00338C70);
@@ -68,6 +74,9 @@ static void decomp_00382470(void) {
     Frame frame(0x480);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
+#ifndef DECOMP_PARITY_TEST
+    career_trace::log_ee("CareerSaveDialogProgress", 0x00382470u, "layout=tusave.lyt");
+#endif
     i32(self + 0xC) = 0;
     call(f_003A778C, 0x3824A8, frame.sp, i32(b));
     call(f_003A778C, 0x3824B8, frame.sp + 0x80, i32(b + 4));

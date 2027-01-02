@@ -11,6 +11,8 @@
 #include "paint_network_raster.h"
 #include "paint_uv_domain.h"
 #include "native_garage_appearance.h"
+#define EOD_CAREER_TRACE_HOST_ONLY
+#include "career_trace.h"
 
 #include "cooker/retail_formats.h"
 #include "core/host_file.h"
@@ -1474,6 +1476,9 @@ bool Studio::reload_applied_design() {
 
 void Studio::close(bool save_changes) {
     if (!open_) return;
+    career_trace::log_host("PaintStudio::close(ExitPaintShop)", 0x00000000u,
+                           "save_changes=%d vehicle_id=%u garage_slot=%d car_stem=%s",
+                           save_changes ? 1 : 0, vehicle_id_, garage_slot_, car_stem_.c_str());
     if (save_job_) {
         cancel_save_apply();
         save_job_->worker.wait();

@@ -17,6 +17,7 @@
 #include "native_save.h"
 #include "platform/pad_script.h"
 #include "session_start.h"
+#include "career_trace.h"
 
 namespace career_saves {
 namespace {
@@ -289,6 +290,9 @@ void autosave_tick() {
     seen = now;
     if (now == saved || still < 90) return;
     saved = now;
+    career_trace::log_ee("career_saves::autosave_tick", 0x00000000u,
+                         "trigger=autosave_tick owned_hash=0x%llX",
+                         static_cast<unsigned long long>(now));
     std::string message;
     if (!career_save_now(message)) mutator_hooks::queue_banner("YOUR CAREER COULD NOT BE SAVED. IS THE DISK FULL?", 6000);
 }

@@ -2,7 +2,7 @@
 
 - **Repository**: `catsandsoup/eod-recomp` (baseline commit `50cdf6e`, `VERSION: 1.3`)
 - **Active Branch**: `v1.4`
-- **Current Gate**: **MILESTONE 1.4.2 APPROVED — STARTING MILESTONE 1.4.3-trace (AC-72)**
+- **Current Gate**: **MILESTONE 1.4.3-trace APPROVED — MANDATORY STOP GATE REACHED (READY FOR OWNER SIGN-OFF BEFORE 1.4.3a/b/c)**
 
 ## Milestone Status
 
@@ -10,8 +10,8 @@
 |---|---|---|---|---|---|
 | `Phase 0` | Read-Only Audit, Seam Map, `MISMATCH` Register, Locked Schemas, `contract.json`, Pre-Impl Grill | `APPROVED_BY_OWNER` | Cloud Phase 0 Initializer | `APPROVED_BY_OWNER` (2027-01-02) | `961a83c` |
 | `1.4.1` | Stability, Crash Fixes, Relay Promotion, Flight Recorder, Funnel Telemetry (`AC-01`–`AC-08`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.1 Worker + Retry 1 | `APPROVE_MILESTONE` (soak capped at 10.5m per owner) | `50daeae` |
-| `1.4.2` | Signed Auto-Updater, Delta `content_files[]`, Dev VFS Stream, Branding, Chaos QA (`AC-09`–`AC-17`, `AC-67`, `AC-68`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.2 Worker + Retry 1 | `APPROVE_MILESTONE` | `milestone(1.4.2)` |
-| `1.4.3-trace` | Live MCP Offline Career Playthrough & Call-Graph Trace (`AC-72`) | `PENDING` | — | `PENDING` (Owner Gate) | — |
+| `1.4.2` | Signed Auto-Updater, Delta `content_files[]`, Dev VFS Stream, Branding, Chaos QA (`AC-09`–`AC-17`, `AC-67`, `AC-68`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.2 Worker + Retry 1 | `APPROVE_MILESTONE` | `fdfdaa8` |
+| `1.4.3-trace` | Live MCP Offline Career Playthrough & Call-Graph Trace (`AC-72`) | `DONE (STOP_GATE)` | Milestone 1.4.3-trace Worker | `APPROVE_MILESTONE` (Owner Gate) | `milestone(1.4.3-trace)` |
 | `1.4.3a` | Retail Cap Lifts, Referee & Input Fixes (`AC-40`, `AC-51`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3b` | Native Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync (`AC-31`–`AC-39`, `AC-57`, `AC-58`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3c` | Eve Barrier, Paint/Cosmetics Busy-State, Proximity Voice, MOTD, `ops.sql` & HUD (`AC-18`–`AC-23`, `AC-41`–`AC-56`, `AC-59`, `AC-60`, `AC-68`, `AC-71`) | `PENDING` | — | `PENDING` | — |

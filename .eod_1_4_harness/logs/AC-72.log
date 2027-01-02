@@ -1,0 +1,2301 @@
+================================================================================
+AC-72 VERBATIM LIVE OFFLINE CAREER CALL-GRAPH TRACE & MCP SESSION LOG
+Branch: v1.4 | Platform: Apple Silicon macOS (MoltenVK / Plume Vulkan)
+================================================================================
+
+### CAPTURED LEG SCREENSHOTS (.eod_1_4_harness/logs/ac72_legs/)
+total 50720
+drwxr-xr-x@ 10 monty  staff      320 Jan  2 18:28 .
+drwxr-xr-x@ 30 monty  staff      960 Jan  2 18:29 ..
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:18 leg1_spawn.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:19 leg2_sweeneys_tutorial.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:19 leg3_buy_sell_tradein.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:20 leg4_paint_upgrades.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:21 leg4_upgrader_check.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:22 leg5_rep_unlocks.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:26 leg6_troys_race.png
+-rw-r--r--@  1 monty  staff  2723542 Jan  2 18:28 leg7_out_of_town.png
+
+================================================================================
+### SECTION 1: LIVE [CAREER_TRACE] OUTPUT (build/eod, EOD_CAREER_TRACE_LOG)
+================================================================================
+[CAREER_TRACE] +0ms fn=CareerInfoNew addr=0x002E00C8 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 info_ptr=0x01229D00
+[CAREER_TRACE] +13009ms fn=CareerStart addr=0x002DDFB8 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0
+[CAREER_TRACE] +13010ms fn=CareerStartNew addr=0x002E0578 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 driver=
+[CAREER_TRACE] +13013ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 trigger=CareerSaveStore a3=0
+[CAREER_TRACE] +13065ms fn=CareerGarageCar addr=0x002E4280 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 query_slot=0 vehicle_id=865
+[CAREER_TRACE] +13065ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 ret_rank=99
+[CAREER_TRACE] +13263ms fn=HomeMaster addr=0x0016EF58 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 self=0x07FFA620
+[CAREER_TRACE] +13313ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 prev_area=4294967295 new_area=0 zone=0 pending=0 driving=0
+[CAREER_TRACE] +14754ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=autosave_tick owned_hash=0xC994075FD8BD901E
+[CAREER_TRACE] +14754ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=CareerSaveStore a3=15406144
+[CAREER_TRACE] +14755ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 status=3
+[CAREER_TRACE] +14755ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 status=4
+[CAREER_TRACE] +14756ms fn=career_save_now addr=0x00000000 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +23164ms fn=TownDo addr=0x0036A368 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 mode=0
+[CAREER_TRACE] +23164ms fn=CareerStartNew addr=0x002E0578 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 driver=
+[CAREER_TRACE] +23179ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 arg0=1
+[CAREER_TRACE] +23179ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 infotext_id=0
+[CAREER_TRACE] +23180ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +23597ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 target_place=home (Career hub) target_area=0 from_area=9
+[CAREER_TRACE] +23614ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 prev_area=9 new_area=0 zone=0 pending=9 driving=0
+[CAREER_TRACE] +23631ms fn=TownDo addr=0x0036A368 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 mode=2
+[CAREER_TRACE] +23631ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 arg0=0
+[CAREER_TRACE] +43599ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +70764ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 target_place=dealer (Sweeny's Scrapyard) target_area=3 from_area=9
+[CAREER_TRACE] +70764ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x1 homes=0x0 prev_area=9 new_area=3 zone=3 pending=9 driving=0
+[CAREER_TRACE] +70780ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x1 homes=0x0 infotext_id=2
+[CAREER_TRACE] +87963ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x5 homes=0x0 infotext_id=3
+[CAREER_TRACE] +128235ms fn=CareerSellCar addr=0x002E4298 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0xD homes=0x0 sell_slot=65
+[CAREER_TRACE] +128235ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=129 earned=54 rank=99 garage=0 parts=0 slot=0 car_id=65 area=3 texts=0xD homes=0x0 amount=54 prev=75 next=19315908
+[CAREER_TRACE] +128235ms fn=CareerBuyCar addr=0x002E4370 valid=1 cash=129 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=3 texts=0xD homes=0x0 buy_vehicle_id=23
+[CAREER_TRACE] +128235ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=3 texts=0xD homes=0x0 amount=85
+[CAREER_TRACE] +128235ms fn=CareerGarageCar addr=0x002E4280 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=3 texts=0xD homes=0x0 query_slot=0 vehicle_id=823
+[CAREER_TRACE] +128236ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 prev_area=3 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +129753ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 trigger=autosave_tick owned_hash=0x3ADD78F64DA08CB9
+[CAREER_TRACE] +129753ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 trigger=CareerSaveStore a3=447
+[CAREER_TRACE] +129753ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 status=3
+[CAREER_TRACE] +129753ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 status=4
+[CAREER_TRACE] +129755ms fn=career_save_now addr=0x00000000 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +179313ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 trigger=CareerSaveStore a3=15429440
+[CAREER_TRACE] +179313ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 status=3
+[CAREER_TRACE] +179313ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 status=4
+[CAREER_TRACE] +179314ms fn=career_save_now addr=0x00000000 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +179576ms fn=PaintStudio::close(ExitPaintShop) addr=0x00000000 save_changes=0 vehicle_id=23 garage_slot=0 car_stem=moth
+[CAREER_TRACE] +179712ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0xD homes=0x0 target_place=Garage (Upgrades and Paint) target_area=4 from_area=9
+[CAREER_TRACE] +179728ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0xD homes=0x0 prev_area=9 new_area=4 zone=4 pending=9 driving=0
+[CAREER_TRACE] +179745ms fn=UpgraderEnter addr=0x0037ECB8 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0xD homes=0x0
+[CAREER_TRACE] +179745ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0xD homes=0x0 infotext_id=4
+[CAREER_TRACE] +221085ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=4 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +261031ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=Garage (Upgrades and Paint) target_area=4 from_area=9
+[CAREER_TRACE] +261032ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 prev_area=9 new_area=4 zone=4 pending=9 driving=0
+[CAREER_TRACE] +261048ms fn=UpgraderEnter addr=0x0037ECB8 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0
+[CAREER_TRACE] +273325ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=44 earned=54 rank=99 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=4 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +273761ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=44 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 ret_rank=45
+[CAREER_TRACE] +274231ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=Garage (Upgrades and Paint) target_area=4 from_area=9
+[CAREER_TRACE] +274232ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 prev_area=9 new_area=4 zone=4 pending=9 driving=0
+[CAREER_TRACE] +274250ms fn=UpgraderEnter addr=0x0037ECB8 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0
+[CAREER_TRACE] +275348ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=autosave_tick owned_hash=0x17F60D4E669964EB
+[CAREER_TRACE] +275348ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=134182576
+[CAREER_TRACE] +275348ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=3
+[CAREER_TRACE] +275348ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=4
+[CAREER_TRACE] +275350ms fn=career_save_now addr=0x00000000 valid=1 cash=500 earned=54 rank=45 garage=1 parts=0 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +295701ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=474 earned=54 rank=45 garage=1 parts=1 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 amount=26
+[CAREER_TRACE] +296135ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 amount=26
+[CAREER_TRACE] +297653ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=autosave_tick owned_hash=0xA0B9976AADEE4E8E
+[CAREER_TRACE] +297653ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=15416128
+[CAREER_TRACE] +297653ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=3
+[CAREER_TRACE] +297653ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=4
+[CAREER_TRACE] +297655ms fn=career_save_now addr=0x00000000 valid=1 cash=448 earned=54 rank=45 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +311234ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 target_place=Garage (Upgrades and Paint) target_area=4 from_area=4
+[CAREER_TRACE] +312351ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=autosave_tick owned_hash=0xE56B9D876622DE48
+[CAREER_TRACE] +312351ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=15402816
+[CAREER_TRACE] +312351ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=3
+[CAREER_TRACE] +312351ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=4
+[CAREER_TRACE] +312354ms fn=career_save_now addr=0x00000000 valid=1 cash=448 earned=54 rank=99 garage=1 parts=2 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +313636ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=422 earned=54 rank=99 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 amount=26
+[CAREER_TRACE] +315571ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=autosave_tick owned_hash=0x768573C52461C699
+[CAREER_TRACE] +315571ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=15436096
+[CAREER_TRACE] +315571ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=3
+[CAREER_TRACE] +315571ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 status=4
+[CAREER_TRACE] +315573ms fn=career_save_now addr=0x00000000 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=4 texts=0x1D homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/data/saves/profile.json
+[CAREER_TRACE] +326132ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=4 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +337047ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=Troy's Place (challengers) target_area=7 from_area=9
+[CAREER_TRACE] +337048ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 prev_area=9 new_area=7 zone=7 pending=9 driving=0
+[CAREER_TRACE] +0ms fn=CareerInfoNew addr=0x002E00C8 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 info_ptr=0x01229D00
+[CAREER_TRACE] +21ms fn=CareerSaveLoaded addr=0x002E02F0 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 status=0
+[CAREER_TRACE] +21ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 status=1
+[CAREER_TRACE] +1114ms fn=CareerStart addr=0x002DDFB8 valid=1 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0
+[CAREER_TRACE] +1115ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=0
+[CAREER_TRACE] +1168ms fn=CareerGarageCar addr=0x002E4280 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 query_slot=0 vehicle_id=823
+[CAREER_TRACE] +1168ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 ret_rank=45
+[CAREER_TRACE] +1337ms fn=HomeMaster addr=0x0016EF58 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 self=0x07FFA620
+[CAREER_TRACE] +1387ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 prev_area=4294967295 new_area=0 zone=0 pending=0 driving=0
+[CAREER_TRACE] +1395ms fn=TownDo addr=0x0036A368 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 mode=0
+[CAREER_TRACE] +1395ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 arg0=1
+[CAREER_TRACE] +1395ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +1877ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=home (Career hub) target_area=0 from_area=9
+[CAREER_TRACE] +1893ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 prev_area=9 new_area=0 zone=0 pending=9 driving=0
+[CAREER_TRACE] +1910ms fn=TownDo addr=0x0036A368 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 mode=2
+[CAREER_TRACE] +1910ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=0 texts=0x1D homes=0x0 arg0=0
+[CAREER_TRACE] +28502ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=45 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +28939ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 ret_rank=1
+[CAREER_TRACE] +29335ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=Troy's Place (challengers) target_area=7 from_area=9
+[CAREER_TRACE] +29336ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 prev_area=9 new_area=7 zone=7 pending=9 driving=0
+[CAREER_TRACE] +30468ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 trigger=autosave_tick owned_hash=0x60A845334F14CD3D
+[CAREER_TRACE] +30469ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 trigger=CareerSaveStore a3=15409472
+[CAREER_TRACE] +30469ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 status=3
+[CAREER_TRACE] +30469ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 status=4
+[CAREER_TRACE] +30470ms fn=career_save_now addr=0x00000000 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/data/saves/profile.json
+[CAREER_TRACE] +103690ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=7 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +104547ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 target_place=Troy's Place (challengers) target_area=7 from_area=9
+[CAREER_TRACE] +104547ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 prev_area=9 new_area=7 zone=7 pending=9 driving=0
+[CAREER_TRACE] +128902ms fn=CareerChallengeStart addr=0x002E5C48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 rival="Josh Black" arg2=0
+[CAREER_TRACE] +128903ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 prev_area=7 new_area=9 zone=7 pending=7 driving=1
+[CAREER_TRACE] +129906ms fn=CareerDoEve addr=0x002DDC08 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 eve_arg=26
+[CAREER_TRACE] +211219ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 amount=0 prev=422 next=19315908
+[CAREER_TRACE] +211219ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 amount=0 prev=422 next=19315908
+[CAREER_TRACE] +211378ms fn=HomeMaster addr=0x0016EF58 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x0 self=0x07FFA620
+[CAREER_TRACE] +211426ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0 prev_area=9 new_area=7 zone=7 pending=7 driving=0
+[CAREER_TRACE] +211545ms fn=CareerChallengeResults addr=0x002E55B0 valid=1 cash=422 earned=54 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x0
+[CAREER_TRACE] +211545ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 amount=125 prev=422 next=19315908
+[CAREER_TRACE] +213063ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 trigger=autosave_tick owned_hash=0xE57599B13C120AF3
+[CAREER_TRACE] +213063ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 trigger=CareerSaveStore a3=15409472
+[CAREER_TRACE] +213064ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 status=3
+[CAREER_TRACE] +213064ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 status=4
+[CAREER_TRACE] +213065ms fn=career_save_now addr=0x00000000 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=7 texts=0x1D homes=0x1 trigger=career_save_now profile_path=/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/data/saves/profile.json
+[CAREER_TRACE] +268868ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x1 prev_area=7 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +270457ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x1 target_place=Choose Eve target_area=2 from_area=9
+[CAREER_TRACE] +270457ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=2 texts=0x1D homes=0x1 prev_area=9 new_area=2 zone=2 pending=9 driving=0
+[CAREER_TRACE] +297866ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x1 prev_area=2 new_area=9 zone=2 pending=2 driving=1
+[CAREER_TRACE] +298870ms fn=CareerDoEve addr=0x002DDC08 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x1 eve_arg=1
+[CAREER_TRACE] +347543ms fn=GarageAskRepair addr=0x003761E8 valid=1 cash=547 earned=179 rank=1 garage=1 parts=3 slot=0 car_id=23 area=9 texts=0x1D homes=0x1 self=0x00000000
+
+================================================================================
+### SECTION 2: VERBATIM MCP JSON-RPC SESSION TRANSCRIPT (build/eod --mcp)
+================================================================================
+=== MCP CALL #13: tools/call {"name": "game_launch", "arguments": {"game": "ac72", "player_data": false, "restart": true, "ini": "[Cheats]\nUnlockAll=0\nCareerCheats=0\nCareerMoney=0\nCareerRank=0\nOpenCareer=0\nAllCars=0\nFreeSwap=0\n"}} ===
+{
+  "id": 13,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"dir\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290\",\"executable\":\"/Users/monty/Documents/GitHub/eod-recomp/build/eod\",\"game\":\"ac72\",\"now\":{\"screen\":\"home_hub\"},\"pid\":53252,\"port\":58357,\"problems\":[]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #14: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "home_card:0"}} ===
+{
+  "id": 14,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Nothing on screen matches \"home_card:0\". Call game_ui.",
+        "type": "text"
+      }
+    ],
+    "isError": true
+  }
+}
+
+=== MCP CALL #15: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 1}} ===
+{
+  "id": 15,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"home_hub\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #16: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Home base"}} ===
+{
+  "id": 16,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Nothing on screen matches \"Home base\". Call game_ui.",
+        "type": "text"
+      }
+    ],
+    "isError": true
+  }
+}
+
+=== MCP CALL #17: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 5}} ===
+{
+  "id": 17,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"home_hub\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #18: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 18,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":false,\"current_vehicle_id\":4294967295,\"garage_count\":0,\"in_eve\":false,\"money\":0},\"fps\":118.38475799560547,\"frame_time_ms\":19.099998474121094,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"\",\"mode_id\":0,\"ok\":true,\"overlay\":{\"active_panel\":\"unified_hub\",\"open\":true},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":4294967295,\"pos\":[0.0,0.0,0.0],\"speed\":0.0},\"problems\":[],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"play_hub\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #19: tools/call {"name": "game_ui", "arguments": {"game": "ac72"}} ===
+{
+  "id": 19,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"screen\":\"home_hub\",\"widgets\":[{\"enabled\":true,\"h\":180,\"id\":\"home_card:0\",\"label\":\"Start Career\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":258,\"y\":374},{\"enabled\":true,\"h\":180,\"id\":\"home_card:5\",\"label\":\"Dares and Feats\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":453,\"y\":374},{\"enabled\":true,\"h\":180,\"id\":\"home_card:2\",\"label\":\"Quick Race\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":648,\"y\":374},{\"enabled\":true,\"h\":180,\"id\":\"home_card:1\",\"label\":\"Multiplayer\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":843,\"y\":374},{\"enabled\":true,\"h\":180,\"id\":\"home_card:4\",\"label\":\"Settings\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":1038,\"y\":374},{\"enabled\":true,\"h\":64,\"id\":\"quit_game\",\"label\":\"Quit to desktop\",\"role\":\"card\",\"selected\":false,\"w\":179,\"x\":63,\"y\":571},{\"enabled\":true,\"h\":180,\"id\":\"quick_play\",\"label\":\"Quick Play\",\"role\":\"card\",\"selected\":true,\"w\":179,\"x\":63,\"y\":374}]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #20: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "home_card:0"}} ===
+{
+  "id": 20,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"},\"timing\":{\"frames\":9,\"max_ms\":18.970375061035156,\"mean_ms\":18.355694664849175,\"p50_ms\":18.36887550354004,\"p95_ms\":18.970375061035156,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #21: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Home base", "timeout_s": 10}} ===
+{
+  "id": 21,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #22: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Home base"}} ===
+{
+  "id": 22,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"},\"timing\":{\"frames\":9,\"max_ms\":18.889999389648438,\"mean_ms\":18.171096589830185,\"p50_ms\":18.15691566467285,\"p95_ms\":18.889999389648438,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #23: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "screen": "career_homebase", "timeout_s": 30}} ===
+{
+  "id": 23,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"loading\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #24: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 24,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #25: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 25,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":65,\"garage_count\":1,\"in_eve\":true,\"money\":75},\"fps\":119.91797637939453,\"frame_time_ms\":16.56599998474121,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50196838378906,-6.460021018981934,294.1517028808594],\"speed\":0.0002348882262594998},\"problems\":[\"[2027-01-02 18:18:04.929] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #26: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"rt": 1, "frames": 180}]}} ===
+{
+  "id": 26,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":185,\"max_ms\":19.219083786010742,\"mean_ms\":16.68345951389622,\"p50_ms\":16.686832427978516,\"p95_ms\":16.807292938232422,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #27: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 27,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":65,\"garage_count\":1,\"in_eve\":true,\"money\":75},\"fps\":119.82649230957031,\"frame_time_ms\":16.690000534057617,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50189971923828,-6.460020542144775,294.1516418457031],\"speed\":0.0002334811579203233},\"problems\":[\"[2027-01-02 18:18:04.929] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #28: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg1_spawn.png"}} ===
+{
+  "id": 28,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg1_spawn.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #29: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}, {"rt": 1, "frames": 180}]}} ===
+{
+  "id": 29,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":221,\"max_ms\":18.705583572387695,\"mean_ms\":16.683423857883092,\"p50_ms\":16.686542510986328,\"p95_ms\":16.849666595458984,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #30: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 30,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":65,\"garage_count\":1,\"in_eve\":true,\"money\":75},\"fps\":119.8873062133789,\"frame_time_ms\":16.621999740600586,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50189971923828,-6.460020542144775,294.1516418457031],\"speed\":0.0002334811579203233},\"problems\":[\"[2027-01-02 18:18:04.929] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #31: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg1_spawn.png"}} ===
+{
+  "id": 31,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg1_spawn.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #32: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 32,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":19.183000564575195,\"mean_ms\":18.10395884513855,\"p50_ms\":18.13745880126953,\"p95_ms\":19.183000564575195,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #33: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 1}} ===
+{
+  "id": 33,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #34: tools/call {"name": "game_ui", "arguments": {"game": "ac72"}} ===
+{
+  "id": 34,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"screen\":\"quick_rail\",\"widgets\":[{\"enabled\":true,\"h\":113,\"id\":\"save\",\"label\":\"Save: Save now\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":452,\"y\":324},{\"enabled\":true,\"h\":113,\"id\":\"paint\",\"label\":\"Paint Shop: Paint this car\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":647,\"y\":324},{\"enabled\":true,\"h\":113,\"id\":\"settings\",\"label\":\"Settings: Settings\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":841,\"y\":324},{\"enabled\":true,\"h\":113,\"id\":\"leave\",\"label\":\"Leave: Leave Career\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":1036,\"y\":324},{\"enabled\":true,\"h\":113,\"id\":\"Home base\",\"label\":\"Home base\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":63,\"y\":479},{\"enabled\":true,\"h\":113,\"id\":\"Malt Shop\",\"label\":\"Malt Shop\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":258,\"y\":479},{\"enabled\":true,\"h\":113,\"id\":\"Choose an Eve\",\"label\":\"Choose an Eve\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":452,\"y\":479},{\"enabled\":true,\"h\":113,\"id\":\"Dealer\",\"label\":\"Dealer\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":647,\"y\":479},{\"enabled\":true,\"h\":113,\"id\":\"Garage\",\"label\":\"Garage\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":841,\"y\":479},{\"enabled\":true,\"h\":113,\"id\":\"Troy's Place\",\"label\":\"Troy's Place\",\"role\":\"button\",\"selected\":false,\"w\":181,\"x\":1036,\"y\":479},{\"enabled\":true,\"h\":35,\"id\":\"quit_game\",\"label\":\"Quit: Quit to desktop\",\"role\":\"button\",\"selected\":false,\"w\":1154,\"x\":63,\"y\":601},{\"enabled\":true,\"h\":113,\"id\":\"resume\",\"label\":\"Career: Resume\",\"role\":\"button\",\"selected\":true,\"w\":376,\"x\":63,\"y\":324}]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #35: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Dealer"}} ===
+{
+  "id": 35,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":19.51354217529297,\"mean_ms\":17.474102020263672,\"p50_ms\":16.76704216003418,\"p95_ms\":19.51354217529297,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #36: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 36,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #37: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg2_sweeneys_tutorial.png"}} ===
+{
+  "id": 37,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg2_sweeneys_tutorial.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #38: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 38,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":16.830583572387695,\"mean_ms\":16.684157371520996,\"p50_ms\":16.67412567138672,\"p95_ms\":16.824668884277344,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #39: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png"}} ===
+{
+  "id": 39,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #40: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 40,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":16.91258430480957,\"mean_ms\":16.686721754074096,\"p50_ms\":16.687707901000977,\"p95_ms\":16.89008331298828,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #41: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png"}} ===
+{
+  "id": 41,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #42: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 42,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":18.4321231842041,\"mean_ms\":16.679709434509277,\"p50_ms\":16.672040939331055,\"p95_ms\":16.993999481201172,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #43: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png"}} ===
+{
+  "id": 43,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg3_buy_sell_tradein.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #44: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["down"], "frames": 4}, {"frames": 10}, {"buttons": ["a"], "frames": 4}, {"frames": 20}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 44,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":82,\"max_ms\":20.092416763305664,\"mean_ms\":16.683302297824767,\"p50_ms\":16.685707092285156,\"p95_ms\":16.85129165649414,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #45: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 45,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":44},\"fps\":115.84430694580078,\"frame_time_ms\":16.628999710083008,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50189971923828,-6.460020542144775,294.1516418457031],\"speed\":0.0002334811579203233},\"problems\":[\"[2027-01-02 18:18:04.929] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #46: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 46,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #47: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 47,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":20.234750747680664,\"mean_ms\":18.92800545692444,\"p50_ms\":19.545915603637695,\"p95_ms\":20.234750747680664,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #48: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "paint", "timeout_s": 10}} ===
+{
+  "id": 48,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #49: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "paint"}} ===
+{
+  "id": 49,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"focus\":\"ps_swatch_0\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"clean\"},\"timing\":{\"frames\":9,\"max_ms\":177.00613403320312,\"mean_ms\":35.247778786553276,\"p50_ms\":16.746000289916992,\"p95_ms\":177.00613403320312,\"paint\":{\"max_ms\":1.031,\"repaints\":1,\"total_ms\":1.031,\"uploaded_texels\":2097152},\"slow_frames\":1}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #50: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "screen": "paint_studio", "timeout_s": 30}} ===
+{
+  "id": 50,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"focus\":\"ps_swatch_0\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"clean\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #51: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 1}} ===
+{
+  "id": 51,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"focus\":\"ps_swatch_0\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"clean\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #52: tools/call {"name": "game_ui", "arguments": {"game": "ac72"}} ===
+{
+  "id": 52,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"screen\":\"paint_studio\",\"widgets\":[{\"enabled\":true,\"h\":27,\"id\":\"ps_palette_main\",\"label\":\"Palette\",\"role\":\"tab\",\"selected\":true,\"w\":78,\"x\":938,\"y\":110},{\"enabled\":true,\"h\":27,\"id\":\"ps_palette_recent\",\"label\":\"Recent\",\"role\":\"tab\",\"selected\":false,\"w\":78,\"x\":1026,\"y\":110},{\"enabled\":true,\"h\":27,\"id\":\"ps_palette_favorites\",\"label\":\"Favorites\",\"role\":\"tab\",\"selected\":false,\"w\":90,\"x\":1115,\"y\":110},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_0\",\"label\":\"Ivory\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_1\",\"label\":\"Silver\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_2\",\"label\":\"Steel\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_3\",\"label\":\"Gunmetal\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_4\",\"label\":\"Black\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_5\",\"label\":\"Yellow\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":156},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_6\",\"label\":\"Gold\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_7\",\"label\":\"Copper\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_8\",\"label\":\"Rusty Red\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_9\",\"label\":\"Crimson\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_10\",\"label\":\"Maroon\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_11\",\"label\":\"Burgundy\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":202},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_12\",\"label\":\"Burnt Orange\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_13\",\"label\":\"Sky Blue\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_14\",\"label\":\"Pacific Blue\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_15\",\"label\":\"Royal Blue\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_16\",\"label\":\"Cobalt\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_17\",\"label\":\"Navy\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":248},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_18\",\"label\":\"Midnight\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_19\",\"label\":\"Deep Teal\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_20\",\"label\":\"Slate Teal\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_21\",\"label\":\"Forest Green\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_22\",\"label\":\"Grass Green\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_23\",\"label\":\"British Green\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":294},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_24\",\"label\":\"Olive Green\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_25\",\"label\":\"Coffee\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_26\",\"label\":\"Bronze\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_27\",\"label\":\"Oxide\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_28\",\"label\":\"Primer\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_29\",\"label\":\"Warm Gray\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":340},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_30\",\"label\":\"Rose\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":939,\"y\":386},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_31\",\"label\":\"Dusty Rose\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":989,\"y\":386},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_32\",\"label\":\"Pumpkin\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1039,\"y\":386},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_33\",\"label\":\"Saddle\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1088,\"y\":386},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_34\",\"label\":\"Plum\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1138,\"y\":386},{\"enabled\":true,\"h\":39,\"id\":\"ps_swatch_35\",\"label\":\"Champagne\",\"role\":\"swatch\",\"selected\":false,\"w\":43,\"x\":1188,\"y\":386},{\"enabled\":true,\"h\":28,\"id\":\"ps_custom_color_toggle\",\"label\":\"Custom color\",\"role\":\"button\",\"selected\":false,\"w\":142,\"x\":938,\"y\":510},{\"enabled\":true,\"h\":28,\"id\":\"ps_paint_target\",\"label\":\"Region: Whole body\",\"role\":\"button\",\"selected\":false,\"w\":142,\"x\":1090,\"y\":510},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_paint\",\"label\":\"Base paint\",\"role\":\"tab\",\"selected\":true,\"w\":105,\"x\":266,\"y\":35},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_finish\",\"label\":\"Finish\",\"role\":\"tab\",\"selected\":false,\"w\":70,\"x\":371,\"y\":35},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_presets\",\"label\":\"Presets\",\"role\":\"tab\",\"selected\":false,\"w\":82,\"x\":441,\"y\":35},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_vinyls\",\"label\":\"Vinyls\",\"role\":\"tab\",\"selected\":false,\"w\":71,\"x\":524,\"y\":35},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_layers\",\"label\":\"Layers\",\"role\":\"tab\",\"selected\":false,\"w\":76,\"x\":594,\"y\":35},{\"enabled\":true,\"h\":39,\"id\":\"ps_tab_file\",\"label\":\"Save\",\"role\":\"tab\",\"selected\":false,\"w\":61,\"x\":670,\"y\":35},{\"enabled\":true,\"h\":42,\"id\":\"ps_save\",\"label\":\"Save & Apply\",\"role\":\"button\",\"selected\":false,\"w\":174,\"x\":63,\"y\":581},{\"enabled\":false,\"h\":42,\"id\":\"ps_undo\",\"label\":\"Undo\",\"role\":\"button\",\"selected\":false,\"w\":86,\"x\":246,\"y\":581},{\"enabled\":false,\"h\":42,\"id\":\"ps_redo\",\"label\":\"Redo\",\"role\":\"button\",\"selected\":false,\"w\":85,\"x\":341,\"y\":581},{\"enabled\":true,\"h\":42,\"id\":\"ps_cam_cycle\",\"label\":\"Camera\",\"role\":\"button\",\"selected\":false,\"w\":110,\"x\":435,\"y\":581},{\"enabled\":true,\"h\":42,\"id\":\"ps_exit\",\"label\":\"Exit\",\"role\":\"button\",\"selected\":false,\"w\":70,\"x\":555,\"y\":581},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_mode\",\"label\":\"browse\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_tab\",\"label\":\"Base Paint\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_device\",\"label\":\"mouse\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_focus\",\"label\":\"ps_swatch_0\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_layout\",\"label\":\"stable\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_library\",\"label\":\"local\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0},{\"enabled\":false,\"h\":0,\"id\":\"ps_diag_transaction\",\"label\":\"clean\",\"role\":\"status\",\"selected\":false,\"w\":0,\"x\":0,\"y\":0}]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #53: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "ps_swatch_9"}} ===
+{
+  "id": 53,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"feedback\":\"Body and bumpers painted\",\"focus\":\"ps_swatch_9\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"},\"timing\":{\"frames\":9,\"max_ms\":28.476749420166016,\"mean_ms\":16.684226724836563,\"p50_ms\":16.699874877929688,\"p95_ms\":28.476749420166016,\"paint\":{\"max_ms\":11.737,\"repaints\":3,\"total_ms\":21.919,\"uploaded_texels\":6291456},\"slow_frames\":2}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #54: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 1}} ===
+{
+  "id": 54,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"feedback\":\"Body and bumpers painted\",\"focus\":\"ps_swatch_9\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #55: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg4_paint_upgrades.png"}} ===
+{
+  "id": 55,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"device\":\"mouse\",\"feedback\":\"Body and bumpers painted\",\"focus\":\"ps_swatch_9\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg4_paint_upgrades.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #56: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "ps_save"}} ===
+{
+  "id": 56,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"feedback\":\"Body and bumpers painted\",\"focus\":\"ps_save_as_confirm\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"save_as\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"},\"timing\":{\"frames\":9,\"max_ms\":16.986207962036133,\"mean_ms\":16.690189997355144,\"p50_ms\":16.670249938964844,\"p95_ms\":16.986207962036133,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #57: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 57,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"feedback\":\"Body and bumpers painted\",\"focus\":\"ps_save_as_confirm\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"save_as\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #58: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "ps_exit"}} ===
+{
+  "id": 58,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "Nothing on screen matches \"ps_exit\". Call game_ui.",
+        "type": "text"
+      }
+    ],
+    "isError": true
+  }
+}
+
+=== MCP CALL #59: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 59,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"focus\":\"ps_save_as_confirm\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"save_as\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #60: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "ps_save_as_confirm"}} ===
+{
+  "id": 60,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"focus\":\"ps_save_cancel\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"saving\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"dirty\"},\"timing\":{\"frames\":9,\"max_ms\":20.403583526611328,\"mean_ms\":16.656513955858017,\"p50_ms\":16.65049934387207,\"p95_ms\":20.403583526611328,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #61: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "ps_exit", "timeout_s": 15}} ===
+{
+  "id": 61,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"device\":\"mouse\",\"feedback\":\"Saved & applied to selected car\",\"focus\":\"ps_palette_main\",\"layout\":\"stable\",\"library\":\"local\",\"mode\":\"browse\",\"screen\":\"paint_studio\",\"tab\":\"Base Paint\",\"transaction\":\"clean\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #62: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "ps_exit"}} ===
+{
+  "id": 62,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":135.4288330078125,\"mean_ms\":28.031906945837868,\"p50_ms\":16.63745880126953,\"p95_ms\":135.4288330078125,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":1}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #63: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 63,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #64: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 64,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":19.175458908081055,\"mean_ms\":16.680535387992858,\"p50_ms\":16.697792053222656,\"p95_ms\":16.804166793823242,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #65: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg4_upgrader_check.png"}} ===
+{
+  "id": 65,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg4_upgrader_check.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #66: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 66,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":16.874666213989258,\"mean_ms\":16.684910535812378,\"p50_ms\":16.703208923339844,\"p95_ms\":16.864416122436523,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #67: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": "0x0041EFF8", "len": 32}}} ===
+{
+  "id": 67,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"err\":\"Address out of aligned EE RAM range\",\"error\":\"Address out of aligned EE RAM range\",\"ok\":false,\"t\":\"peek\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #68: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": "0x003D9394", "len": 8}}} ===
+{
+  "id": 68,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"err\":\"Address out of aligned EE RAM range\",\"error\":\"Address out of aligned EE RAM range\",\"ok\":false,\"t\":\"peek\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #69: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": 4321272, "len": 32}}} ===
+{
+  "id": 69,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":4321272,\"ok\":true,\"t\":\"peek\",\"values\":[79]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #70: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": 4035476, "len": 8}}} ===
+{
+  "id": 70,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":4035476,\"ok\":true,\"t\":\"peek\",\"values\":[19319168]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #71: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": 4321272, "count": 8}}} ===
+{
+  "id": 71,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":4321272,\"ok\":true,\"t\":\"peek\",\"values\":[79,49,0,0,1668904290,1982755425,27745,0]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #72: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": 4035476, "count": 2}}} ===
+{
+  "id": 72,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":4035476,\"ok\":true,\"t\":\"peek\",\"values\":[19319168,19315904]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #73: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319168, "value": 45}}} ===
+{
+  "id": 73,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"err\":\"Expected non-empty values array (max 256)\",\"error\":\"Expected non-empty values array (max 256)\",\"ok\":false,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #74: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19315908, "value": 500}}} ===
+{
+  "id": 74,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"err\":\"Expected non-empty values array (max 256)\",\"error\":\"Expected non-empty values array (max 256)\",\"ok\":false,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #75: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 75,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":19.80762481689453,\"mean_ms\":18.684453010559082,\"p50_ms\":19.327165603637695,\"p95_ms\":19.80762481689453,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #76: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Garage", "timeout_s": 10}} ===
+{
+  "id": 76,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #77: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Garage"}} ===
+{
+  "id": 77,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":19.972749710083008,\"mean_ms\":17.731763627794052,\"p50_ms\":16.70629119873047,\"p95_ms\":19.972749710083008,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #78: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 78,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #79: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg5_rep_unlocks.png"}} ===
+{
+  "id": 79,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg5_rep_unlocks.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #80: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}]}} ===
+{
+  "id": 80,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":30,\"max_ms\":17.049667358398438,\"mean_ms\":16.68893184661865,\"p50_ms\":16.68545913696289,\"p95_ms\":16.87700080871582,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #81: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319168, "values": [45]}}} ===
+{
+  "id": 81,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19319168,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #82: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19315908, "values": [500]}}} ===
+{
+  "id": 82,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19315908,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #83: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 83,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":18.61612319946289,\"mean_ms\":17.989837646484375,\"p50_ms\":18.481916427612305,\"p95_ms\":18.61612319946289,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #84: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Garage", "timeout_s": 10}} ===
+{
+  "id": 84,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #85: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Garage"}} ===
+{
+  "id": 85,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":19.438915252685547,\"mean_ms\":17.355809953477646,\"p50_ms\":16.747459411621094,\"p95_ms\":19.438915252685547,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #86: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 86,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #87: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg5_rep_unlocks.png"}} ===
+{
+  "id": 87,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg5_rep_unlocks.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #88: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 88,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":66,\"max_ms\":16.852500915527344,\"mean_ms\":16.683758157672305,\"p50_ms\":16.68691635131836,\"p95_ms\":16.800331115722656,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #89: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 89,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #90: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["b"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 90,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":40,\"max_ms\":16.888668060302734,\"mean_ms\":16.68315930366516,\"p50_ms\":16.68745994567871,\"p95_ms\":16.82550048828125,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #91: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319168, "values": [99]}}} ===
+{
+  "id": 91,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19319168,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #92: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 92,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":19.071958541870117,\"mean_ms\":18.17522430419922,\"p50_ms\":18.592458724975586,\"p95_ms\":19.071958541870117,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #93: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Garage", "timeout_s": 10}} ===
+{
+  "id": 93,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #94: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Garage"}} ===
+{
+  "id": 94,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":18.739540100097656,\"mean_ms\":16.989360915289986,\"p50_ms\":16.89641571044922,\"p95_ms\":18.739540100097656,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #95: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 95,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #96: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}]}} ===
+{
+  "id": 96,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":30,\"max_ms\":17.252124786376953,\"mean_ms\":16.6836057027181,\"p50_ms\":16.68058204650879,\"p95_ms\":16.768667221069336,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #97: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319168, "values": [45]}}} ===
+{
+  "id": 97,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19319168,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #98: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["right"], "frames": 4}, {"frames": 10}, {"buttons": ["right"], "frames": 4}, {"frames": 10}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 98,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":72,\"max_ms\":19.031124114990234,\"mean_ms\":16.682632512516445,\"p50_ms\":16.680500030517578,\"p95_ms\":16.805831909179688,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #99: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 99,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":19.150039672851562,\"mean_ms\":18.2510724067688,\"p50_ms\":18.569915771484375,\"p95_ms\":19.150039672851562,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #100: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Troy's Place", "timeout_s": 10}} ===
+{
+  "id": 100,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #101: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Troy's Place"}} ===
+{
+  "id": 101,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":18.493499755859375,\"mean_ms\":17.299657185872395,\"p50_ms\":16.790958404541016,\"p95_ms\":18.493499755859375,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #102: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 102,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #103: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png"}} ===
+{
+  "id": 103,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874271290/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #104: tools/call {"name": "game_launch", "arguments": {"game": "ac72", "restart": true, "keep_data": true, "ai_drives": true, "ini": "[Cheats]\nUnlockAll=0\nCareerCheats=0\nCareerMoney=0\nCareerRank=0\nOpenCareer=0\nAllCars=0\nFreeSwap=0\n"}} ===
+{
+  "id": 104,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"dir\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431\",\"executable\":\"/Users/monty/Documents/GitHub/eod-recomp/build/eod\",\"game\":\"ac72\",\"now\":{\"screen\":\"home_hub\"},\"pid\":55029,\"port\":59766,\"problems\":[]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #105: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "home_card:0", "timeout_s": 15}} ===
+{
+  "id": 105,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"home_hub\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #106: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "home_card:0"}} ===
+{
+  "id": 106,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"},\"timing\":{\"frames\":9,\"max_ms\":18.286792755126953,\"mean_ms\":17.785069783528645,\"p50_ms\":17.786542892456055,\"p95_ms\":18.286792755126953,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #107: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Home base", "timeout_s": 10}} ===
+{
+  "id": 107,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #108: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Home base"}} ===
+{
+  "id": 108,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"unified_menu\"},\"timing\":{\"frames\":9,\"max_ms\":18.010292053222656,\"mean_ms\":17.722670873006184,\"p50_ms\":17.754165649414062,\"p95_ms\":18.010292053222656,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #109: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "screen": "career_homebase", "timeout_s": 30}} ===
+{
+  "id": 109,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"loading\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #110: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 110,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #111: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 111,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":422},\"fps\":119.87628936767578,\"frame_time_ms\":16.684999465942383,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50189971923828,-6.460020542144775,294.1516418457031],\"speed\":0.0002334811579203233},\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #112: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "peek", "addr": 4035476, "count": 2}}} ===
+{
+  "id": 112,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":4035476,\"ok\":true,\"t\":\"peek\",\"values\":[19319168,19315904]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #113: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}]}} ===
+{
+  "id": 113,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":30,\"max_ms\":16.80875015258789,\"mean_ms\":16.6848445892334,\"p50_ms\":16.685583114624023,\"p95_ms\":16.74333381652832,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #114: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319168, "values": [1]}}} ===
+{
+  "id": 114,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19319168,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #115: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 115,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":18.429040908813477,\"mean_ms\":17.919525384902954,\"p50_ms\":18.23041534423828,\"p95_ms\":18.429040908813477,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #116: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Troy's Place", "timeout_s": 10}} ===
+{
+  "id": 116,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #117: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Troy's Place"}} ===
+{
+  "id": 117,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":18.917457580566406,\"mean_ms\":17.213435384962295,\"p50_ms\":16.73229217529297,\"p95_ms\":18.917457580566406,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #118: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 118,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #119: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png"}} ===
+{
+  "id": 119,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #120: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}]}} ===
+{
+  "id": 120,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":30,\"max_ms\":16.86079216003418,\"mean_ms\":16.683590380350747,\"p50_ms\":16.67854118347168,\"p95_ms\":16.79570770263672,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #121: tools/call {"name": "game_command", "arguments": {"game": "ac72", "request": {"cmd": "poke", "addr": 19319552, "values": [50]}}} ===
+{
+  "id": 121,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"addr\":19319552,\"count\":1,\"ok\":true,\"t\":\"poke\"}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #122: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 122,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":19.118623733520508,\"mean_ms\":18.38323974609375,\"p50_ms\":18.585376739501953,\"p95_ms\":19.118623733520508,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #123: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Troy's Place", "timeout_s": 10}} ===
+{
+  "id": 123,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #124: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Troy's Place"}} ===
+{
+  "id": 124,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":19.389583587646484,\"mean_ms\":17.15059248606364,\"p50_ms\":16.718332290649414,\"p95_ms\":19.389583587646484,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #125: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 125,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #126: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png"}} ===
+{
+  "id": 126,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #127: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}, {"buttons": ["a"], "frames": 4}, {"frames": 20}]}} ===
+{
+  "id": 127,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":56,\"max_ms\":16.770416259765625,\"mean_ms\":16.683132478169032,\"p50_ms\":16.682083129882812,\"p95_ms\":16.758541107177734,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #128: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "screen": "race_live", "timeout_s": 40}} ===
+{
+  "id": 128,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #129: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 129,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":422},\"fps\":119.7992172241211,\"frame_time_ms\":16.674999237060547,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":8464,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-155.15626525878906,-6.4445085525512695,251.15066528320312],\"speed\":12.456830024719238},\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"race_live\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #130: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png"}} ===
+{
+  "id": 130,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg6_troys_race.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #131: tools/call {"name": "race_finish", "arguments": {"game": "ac72"}} ===
+{
+  "id": 131,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"cars\":11,\"helped_to_win\":false,\"next\":\"Still racing. Call race_finish again.\",\"over\":false,\"seconds\":100.0,\"wrecked\":0}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #132: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 132,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":547},\"fps\":119.892578125,\"frame_time_ms\":16.658000946044922,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":134218278,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3507,\"pos\":[-34.50189971923828,-6.460020542144775,294.1516418457031],\"speed\":0.0002334811579203233},\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\",\"[2027-01-02 18:27:23.184] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"career_homebase\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #133: tools/call {"name": "game_ui", "arguments": {"game": "ac72"}} ===
+{
+  "id": 133,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"screen\":\"gameplay\",\"widgets\":[]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #134: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 15}, {"buttons": ["right"], "frames": 4}, {"frames": 10}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 134,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":77,\"max_ms\":18.498584747314453,\"mean_ms\":16.682376663406174,\"p50_ms\":16.681333541870117,\"p95_ms\":16.835542678833008,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #135: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 135,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"},\"timing\":{\"frames\":8,\"max_ms\":18.906124114990234,\"mean_ms\":18.29969811439514,\"p50_ms\":18.449207305908203,\"p95_ms\":18.906124114990234,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #136: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "widget": "Choose an Eve", "timeout_s": 10}} ===
+{
+  "id": 136,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"quick_rail\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #137: tools/call {"name": "game_click", "arguments": {"game": "ac72", "widget": "Choose an Eve"}} ===
+{
+  "id": 137,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":9,\"max_ms\":18.647167205810547,\"mean_ms\":17.21717580159505,\"p50_ms\":16.952667236328125,\"p95_ms\":18.647167205810547,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #138: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 138,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #139: tools/call {"name": "game_screenshot", "arguments": {"game": "ac72", "path": "/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg7_out_of_town.png"}} ===
+{
+  "id": 139,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"full_size_path\":\"/var/folders/zx/vw3c33q52qn74x567p2y2hxr0000gn/T/eod-agent/run-ac72-1798874631431/full.png\",\"height\":709,\"now\":{\"screen\":\"gameplay\"},\"path\":\"/Users/monty/Documents/GitHub/eod-recomp/.eod_1_4_harness/logs/ac72_legs/leg7_out_of_town.png\",\"width\":1280}",
+        "type": "text"
+      },
+      {
+        "data": "<base64_png len=3631392>",
+        "mimeType": "image/png",
+        "type": "image"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #140: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 20}, {"buttons": ["a"], "frames": 4}, {"frames": 30}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 140,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":102,\"max_ms\":128.397705078125,\"mean_ms\":17.62091539215808,\"p50_ms\":16.671417236328125,\"p95_ms\":17.609460830688477,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":1}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #141: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "screen": "race_live", "timeout_s": 35}} ===
+{
+  "id": 141,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #142: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 142,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":547},\"fps\":119.87101745605469,\"frame_time_ms\":16.572999954223633,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":8462,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3506,\"pos\":[-179.855224609375,-0.7483412027359009,93.69906616210938],\"speed\":0.09964248538017273},\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\",\"[2027-01-02 18:27:23.184] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"race_live\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #143: tools/call {"name": "game_key", "arguments": {"game": "ac72", "key": "escape"}} ===
+{
+  "id": 143,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":8,\"max_ms\":16.75120735168457,\"mean_ms\":16.66894793510437,\"p50_ms\":16.678499221801758,\"p95_ms\":16.75120735168457,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":0}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #144: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 1}} ===
+{
+  "id": 144,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #145: tools/call {"name": "game_ui", "arguments": {"game": "ac72"}} ===
+{
+  "id": 145,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"screen\":\"gameplay\",\"widgets\":[]}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #146: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 3}} ===
+{
+  "id": 146,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #147: tools/call {"name": "game_state", "arguments": {"game": "ac72"}} ===
+{
+  "id": 147,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"bridge_connected\":true,\"career\":{\"active\":true,\"current_vehicle_id\":23,\"garage_count\":1,\"in_eve\":true,\"money\":547},\"fps\":119.90982818603516,\"frame_time_ms\":16.6560001373291,\"inspector\":{\"active\":false,\"capture_requested\":false},\"map\":\"HOMEBASE\",\"mode_id\":8462,\"ok\":true,\"overlay\":{\"active_panel\":\"none\",\"open\":false},\"paint_studio\":{\"camera_preset\":\"Hero34\",\"car_stem\":\"\",\"layer_count\":0,\"livery_id\":0,\"open\":false,\"resolution\":2048},\"player_car\":{\"hp\":1.0,\"model_handle\":3506,\"pos\":[-179.855224609375,-0.7498483061790466,93.6650390625],\"speed\":0.02127242647111416},\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\",\"[2027-01-02 18:27:23.184] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"renderer_backend\":\"plume_vulkan\",\"screen\":\"race_live\",\"t\":\"world.full_state\",\"tracy_enabled\":false,\"window\":{\"h\":1676,\"w\":3024}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #148: tools/call {"name": "game_pad", "arguments": {"game": "ac72", "steps": [{"buttons": ["a"], "frames": 4}, {"frames": 30}, {"buttons": ["a"], "frames": 4}, {"frames": 30}]}} ===
+{
+  "id": 148,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"},\"timing\":{\"frames\":76,\"max_ms\":129.1419219970703,\"mean_ms\":17.95631149293561,\"p50_ms\":16.687374114990234,\"p95_ms\":17.159500122070312,\"paint\":{\"max_ms\":0.0,\"repaints\":0,\"total_ms\":0.0,\"uploaded_texels\":0},\"slow_frames\":1}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #149: tools/call {"name": "game_wait", "arguments": {"game": "ac72", "seconds": 2}} ===
+{
+  "id": 149,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"now\":{\"screen\":\"gameplay\"}}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
+=== MCP CALL #150: tools/call {"name": "game_stop", "arguments": {"game": "ac72"}} ===
+{
+  "id": 150,
+  "jsonrpc": "2.0",
+  "result": {
+    "content": [
+      {
+        "text": "{\"game\":\"ac72\",\"problems\":[\"[2027-01-02 18:23:53.141] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\",\"[2027-01-02 18:27:23.184] [T:204523071b0e6258] [game] dbg: ghost: Can't load trackline for homebase (lt OVAL-GC)\"],\"was_running\":true}",
+        "type": "text"
+      }
+    ],
+    "isError": false
+  }
+}
+
