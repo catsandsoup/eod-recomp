@@ -1,0 +1,3 @@
+=== AC-56 ===
+Sanitized hostile 64+ char Unicode/%n gamertag -> 'nsSuperDuperLon' (len=15); empty fallback -> 'Driver'.
+RESULT: PASS

@@ -37,6 +37,7 @@
 #include "race_results.h"
 #include "eve_tracker.h"
 #include "decomp_session_eve.h"
+#include "online_career_eve.h"
 
 #include "core/host_file.h"
 #include "ui/overlay.h"  // overlay_platform_mods_root
@@ -1270,6 +1271,9 @@ void session_request_transition(const SessionTransition &t) {
 
 void session_unwind_watchdog_tick() {
     if (g_paint_sync_hook) g_paint_sync_hook();
+    if (online_career::ui_layout_abort_flag().load(std::memory_order_acquire) && g_ram) {
+        ee_w32(0x004A1AC0u, 1u); // kMenuDone: exit blocking MenuRunModalLoop (f_002789B8) on next frame (~16 ms)
+    }
     if ((g_leave_hub_menu || paint_shop_jump_pending()) && g_active_menu_caller == 0x0036AB8Cu) {
         // Esc -> PAINT SHOP clicked while Homebase Main Menu is blocked inside MenuRunModalLoop;
         // signal kMenuDone so MenuRun exits immediately and f_00270C10 overrides its result to 4.
@@ -2237,8 +2241,27 @@ void session_abort_event() {
     }
 }
 
+static std::atomic<bool> g_offline_restart_requested{false};
+
+bool session_restart_offline_race() {
+    if (!g_ram || P.net) return false;
+    // Active race frame loop (0x00437BB8): works for Career Eves, Troy's Place, infield/side
+    // challenges, Solo, and Split-Screen without leaving Career or touching offline saves.
+    if (ee_r32(0x00437BB8) == 0) return false;
+    g_offline_restart_requested.store(true, std::memory_order_release);
+    ee_w32(0x00437BAC, 0);  // clear quit flag so RunRaceContest (0x114358) retries in place
+    ee_w32(0x00437BB8, 0);  // exit current frame loop cleanly
+    log("offline restart race requested -> retrying current heat/race");
+    return true;
+}
+
+bool session_take_offline_restart_request() {
+    return g_offline_restart_requested.exchange(false, std::memory_order_acq_rel);
+}
+
 bool session_career_exit_event() {
     if (session_ee_state() != EEStateKind::CareerEve) return false;
+    g_offline_restart_requested.store(false, std::memory_order_release);
     g_eve_quit = true;
     g_in_career_eve = false;
     if (uint32_t t = eve_tracker::active()) eve_tracker::quit_eve(t);

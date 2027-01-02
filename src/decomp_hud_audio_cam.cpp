@@ -13,6 +13,9 @@
 
 #include "core/diff_harness.h"
 #include "ee.h"
+#ifndef DECOMP_PARITY_TEST
+#include "online_career_eve.h"
+#endif
 
 #include <cstdint>
 #include <cstring>
@@ -945,7 +948,12 @@ void decomp_00270C10(void) {
 
     setu(4, ui_obj);
     call(f_002789B8, 0x00270CC0);
-    const int32_t result = sreg(2);
+    int32_t result = sreg(2);
+#ifndef DECOMP_PARITY_TEST
+    if (online_career::consume_ui_layout_abort()) {
+        result = -1;
+    }
+#endif
 
     setu(4, ui_obj);
     call(f_0027B8F8, 0x00270CD0);

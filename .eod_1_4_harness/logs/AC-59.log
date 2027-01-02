@@ -1,0 +1,3 @@
+=== AC-59 ===
+85 m culled, 30 m gain=0.666667, Eve=Global(1.0), 4P bw=20700 B/s (<50KB/s), 50 msg/s flood -> 9 delivered (41 rate-limited), muted peer 0 audio/text.
+RESULT: PASS

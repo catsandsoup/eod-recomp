@@ -59,8 +59,24 @@ struct DevNotice {
     std::string end_utc;
     int64_t start_utc_epoch = 0;
     int64_t end_utc_epoch = 0;
+    std::string event_utc;          // Optional ISO-8601 UTC start time for event_countdown (AC-19)
+    int64_t event_utc_epoch = 0;
+    uint32_t rsvp_count = 0;        // Live RSVP count for event_countdown (AC-19)
     int32_t priority = 0;
 };
+
+// Returns the host's local UTC offset in seconds (east of UTC) for `utc_epoch`
+// (or current wall-clock time if `utc_epoch <= 0`).
+int local_utc_offset_seconds(int64_t utc_epoch = 0);
+
+// Formats an event_countdown notice into local time + RSVP count, switching to 1-click
+// eod://join/CODE once now_utc_epoch >= event_utc_epoch (AC-19).
+// If `now_utc_epoch <= 0`, defaults to current wall-clock UTC time.
+std::string format_event_countdown_local(const DevNotice &notice,
+                                         int64_t now_utc_epoch,
+                                         int local_tz_offset_sec,
+                                         bool &out_is_live,
+                                         std::string &out_join_uri);
 
 struct ClientTarget {
     std::string os;  // "windows", "macos", or "linux"

@@ -1,0 +1,3 @@
+=== AC-21 ===
+Unsigned, >280-char, expired, future, wrong-OS, wrong-version messages rejected/filtered cleanly.
+RESULT: PASS

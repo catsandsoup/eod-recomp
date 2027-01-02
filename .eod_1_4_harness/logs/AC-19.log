@@ -1,0 +1,3 @@
+=== AC-19 ===
+before='Starts 15:00 local (in 2h 0m) — RSVP: 42' | live='LIVE NOW (15:00) — RSVP: 42 — Join' | past_default_now='LIVE NOW (11:00) — RSVP: 42 — Join' | local_tz=39600s | uri=eod://join/K7M2P9
+RESULT: PASS

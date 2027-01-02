@@ -1014,6 +1014,15 @@ UiSnapshot Service::poll_snapshot(bool in_race, bool paint_shop_dirty, int64_t n
     const auto cur_ver = update_manifest::parse_semver(cfg_.current_version).value_or(update_manifest::SemVer{1, 4, 0});
     const dev_notice::ClientTarget target{cfg_.target_os, cur_ver};
     const auto active = motd_cache_.query_active_notices_epoch(target, now_epoch);
+    if (manifest_.has_value() && cur_ver < manifest_->min_required_version) {
+        snap.online_protocol_blocked = true;
+    }
+    for (const auto &n : active) {
+        if (n.kind == "update_required") {
+            snap.online_protocol_blocked = true;
+            break;
+        }
+    }
     if (!active.empty()) {
         snap.active_motd = active.front();
         if (busy) {
@@ -1025,6 +1034,49 @@ UiSnapshot Service::poll_snapshot(bool in_race, bool paint_shop_dirty, int64_t n
     }
 
     return snap;
+}
+
+bool Service::is_online_protocol_blocked(int64_t now_utc_epoch) const {
+    const int64_t now_epoch = (now_utc_epoch > 0) ? now_utc_epoch : static_cast<int64_t>(std::time(nullptr));
+    std::lock_guard<std::mutex> lk(mtx_);
+    const auto cur_ver = update_manifest::parse_semver(cfg_.current_version).value_or(update_manifest::SemVer{1, 4, 0});
+    if (manifest_.has_value() && cur_ver < manifest_->min_required_version) {
+        return true;
+    }
+    const dev_notice::ClientTarget target{cfg_.target_os, cur_ver};
+    const auto active = motd_cache_.query_active_notices_epoch(target, now_epoch);
+    for (const auto &n : active) {
+        if (n.kind == "update_required") return true;
+    }
+    return false;
+}
+
+bool Service::trigger_motd_cta(const dev_notice::DevNotice &notice,
+                               int64_t now_utc_epoch,
+                               std::string &out_join_uri,
+                               bool &out_started_updater) {
+    out_join_uri.clear();
+    out_started_updater = false;
+    const int64_t now_epoch = (now_utc_epoch > 0) ? now_utc_epoch : static_cast<int64_t>(std::time(nullptr));
+
+    if (notice.kind == "update_recommended" || notice.kind == "update_required" ||
+        notice.cta_action == dev_notice::CtaAction::Update) {
+        out_started_updater = start_stage_download_async();
+        return true;
+    }
+    if (notice.kind == "event_countdown") {
+        bool is_live = false;
+        const int64_t ev_epoch = (notice.event_utc_epoch > 0) ? notice.event_utc_epoch : notice.start_utc_epoch;
+        const int tz_off = dev_notice::local_utc_offset_seconds(ev_epoch > 0 ? ev_epoch : now_epoch);
+        (void)dev_notice::format_event_countdown_local(notice, now_epoch, tz_off, is_live, out_join_uri);
+        return is_live && !out_join_uri.empty();
+    }
+    if (notice.cta_action == dev_notice::CtaAction::JoinCode && !notice.cta_target.empty()) {
+        if (notice.cta_target.rfind("eod://join/", 0) == 0) out_join_uri = notice.cta_target;
+        else out_join_uri = "eod://join/" + notice.cta_target;
+        return true;
+    }
+    return false;
 }
 
 void Service::shutdown() {

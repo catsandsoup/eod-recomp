@@ -109,6 +109,7 @@ struct UiSnapshot {
 
     bool show_motd = false;
     bool motd_queued = false;
+    bool online_protocol_blocked = false;  // True when update_required blocks outdated online protocol (AC-20)
     std::optional<dev_notice::DevNotice> active_motd;
 };
 
@@ -206,6 +207,15 @@ class Service {
     // Main-thread frame poll (lock-free/fast, <= 16.6 ms; respects safe-zone AC-23, AC-68).
     // If in_race || paint_shop_dirty, banners/MOTD are queued instead of shown.
     UiSnapshot poll_snapshot(bool in_race, bool paint_shop_dirty, int64_t now_utc_epoch = 0);
+
+    // AC-20: Returns true if update_required blocks outdated online protocol (offline/local play stays allowed).
+    bool is_online_protocol_blocked(int64_t now_utc_epoch = 0) const;
+
+    // AC-19 / AC-20: Triggers MOTD CTA (update_recommended -> updater, live event_countdown -> eod://join/CODE).
+    bool trigger_motd_cta(const dev_notice::DevNotice &notice,
+                          int64_t now_utc_epoch,
+                          std::string &out_join_uri,
+                          bool &out_started_updater);
 
     // Cancels background work and joins worker threads cleanly (0 orphan threads/locks).
     void shutdown();

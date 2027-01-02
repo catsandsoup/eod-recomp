@@ -1,0 +1,3 @@
+=== AC-22 ===
+All 5 hostile notices (HTML, %n/%s, control char, http://, unknown cta_action) dropped with 0 crashes.
+RESULT: PASS

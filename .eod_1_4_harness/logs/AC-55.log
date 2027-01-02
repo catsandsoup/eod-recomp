@@ -1,0 +1,3 @@
+=== AC-55 ===
+Mid-Eve pause/quit never paused peers; quitter handed off to AI cleanly.
+RESULT: PASS

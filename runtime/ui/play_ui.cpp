@@ -7,10 +7,12 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 
 #include "../../src/battle_layout.h"
 #include "../../src/career_saves.h"
 #include "../../src/field_plan.h"
+#include "../../src/join_link.h"
 #include "../../src/menu_car.h"
 #include "../../src/mutator_presets.h"
 #include "../../src/native_save.h"
@@ -132,7 +134,7 @@ std::string track_picture(const std::string &name) {
 }
 
 enum class View { Home, Race, Pick, Rules, Join };
-enum { AreaUpdaterUpdate = AreaRow + 1, AreaUpdaterLater, AreaMotdDismiss };
+enum { AreaUpdaterUpdate = AreaRow + 1, AreaUpdaterLater, AreaMotdDismiss, AreaMotdCta };
 
 struct Cell {
     std::string id;           // what it is, and its id in the accessibility tree
@@ -792,10 +794,20 @@ class Play final : public HubPage, page_kit::Kit {
                 eod::updater::global_service().defer_update_banner();
                 return;
             }
+            if (hit(in, AreaMotdCta) && active_motd_.has_value()) {
+                sound_ = Sound::Select;
+                std::string join_uri;
+                bool started_updater = false;
+                if (eod::updater::global_service().trigger_motd_cta(*active_motd_, 0, join_uri, started_updater)) {
+                    if (!join_uri.empty()) join_link::receive(join_uri);
+                }
+                return;
+            }
             if (hit(in, AreaMotdDismiss) && !active_motd_id_.empty()) {
                 sound_ = Sound::Back;
                 eod::updater::global_service().dismiss_motd(active_motd_id_);
                 active_motd_id_.clear();
+                active_motd_.reset();
                 return;
             }
         }
@@ -942,6 +954,7 @@ class Play final : public HubPage, page_kit::Kit {
     std::map<int, std::array<int, 2>> pos_;
     std::vector<Spot> spots_;
     std::string active_motd_id_;
+    std::optional<eod::dev_notice::DevNotice> active_motd_;
     bool areas_ok_ = false;
 
     std::string film_of_, words_key_ = "?";
@@ -1403,6 +1416,7 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
                     const float lx0 = X(x + 128), ly0 = Y(y + 44), lx1 = lx0 + 90 * u_, ly1 = ly0 + 32 * u_;
                     areas_.push_back({ux0, uy0, ux1, uy1, AreaUpdaterUpdate, 0, 0});
                     areas_.push_back({lx0, ly0, lx1, ly1, AreaUpdaterLater, 0, 0});
+                    spots_.push_back({"update_banner", "Update", "banner", X(x), Y(y), card_w * u_, h * u_, false});
                     spots_.push_back({"updater:update", "Update", "button", ux0, uy0, ux1 - ux0, uy1 - uy0, false});
                     spots_.push_back({"updater:later", "Later", "button", lx0, ly0, lx1 - lx0, ly1 - ly0, false});
                 } else if (usnap.state == eod::updater::UpdateState::Downloading) {
@@ -1416,18 +1430,39 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
             if (usnap.show_motd && usnap.active_motd.has_value()) {
                 const auto &m = *usnap.active_motd;
                 active_motd_id_ = m.id;
+                active_motd_ = m;
                 const float h = 112.0f;
                 dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x141820, 224), 10 * u_);
                 dl_->AddRect(P(x, y), P(x + card_w, y + h), rgb(0x4a5567), 10 * u_, 0, std::max(1.0f, u_));
-                put(kTabSmall, x + 16, y + 10, kAccent, "Notice");
+                put(kTabSmall, x + 16, y + 10, kAccent, m.kind == "update_required" ? "Update Required" : "Notice");
                 put(kStrong, x + 16, y + 32, kText, crisp::ellipsis(kStrong, m.title, (card_w - 32) * u_));
-                put(kState, x + 16, y + 64, rgb(0xc6ccd6), crisp::ellipsis(kState, m.body, (card_w - 32) * u_));
+                std::string body_line = m.body;
+                bool is_live_event = false;
+                std::string join_uri;
+                if (m.kind == "event_countdown") {
+                    const int64_t now_utc = static_cast<int64_t>(std::time(nullptr));
+                    const int64_t ev_epoch = (m.event_utc_epoch > 0) ? m.event_utc_epoch : m.start_utc_epoch;
+                    const int tz_off = eod::dev_notice::local_utc_offset_seconds(ev_epoch > 0 ? ev_epoch : now_utc);
+                    body_line = eod::dev_notice::format_event_countdown_local(m, now_utc, tz_off, is_live_event, join_uri);
+                }
+                put(kState, x + 16, y + 64, rgb(0xc6ccd6), crisp::ellipsis(kState, body_line, (card_w - 32) * u_));
                 const float mx0 = X(x), my0 = Y(y), mx1 = mx0 + card_w * u_, my1 = my0 + h * u_;
+                const bool has_cta = (m.kind == "update_recommended" || m.kind == "update_required" ||
+                                      (m.kind == "event_countdown" && is_live_event) ||
+                                      m.cta_action == eod::dev_notice::CtaAction::JoinCode ||
+                                      m.cta_action == eod::dev_notice::CtaAction::Update);
+                if (has_cta) {
+                    const float cx0 = X(x + 16), cy0 = Y(y + 82), cx1 = cx0 + 130 * u_, cy1 = cy0 + 26 * u_;
+                    areas_.push_back({cx0, cy0, cx1, cy1, AreaMotdCta, 0, 0});
+                    spots_.push_back({"motd:cta", m.cta_label.empty() ? "Open" : m.cta_label, "button", cx0, cy0, cx1 - cx0, cy1 - cy0, false});
+                }
                 areas_.push_back({mx0, my0, mx1, my1, AreaMotdDismiss, 0, 0});
+                spots_.push_back({"dev_notice_card", m.title, "card", mx0, my0, mx1 - mx0, my1 - my0, false});
                 spots_.push_back({"motd:dismiss", "Notice", "card", mx0, my0, mx1 - mx0, my1 - my0, false});
                 y += h + 12.0f;
             } else {
                 active_motd_id_.clear();
+                active_motd_.reset();
             }
 
             if (!usnap.status_notice.empty()) {

@@ -366,7 +366,13 @@ void decomp_00114358(void) {
         }
 
         call(f_00120AC8, 0x00114560);
-        const bool retry = (reg64(2) == 0) && (lw(kGlobalRaceQuitFlag) == 0);
+        bool retry = (reg64(2) == 0) && (lw(kGlobalRaceQuitFlag) == 0);
+#ifndef DECOMP_PARITY_TEST
+        if (session_take_offline_restart_request()) {
+            retry = true;
+            sw(kGlobalRaceQuitFlag, 0u);
+        }
+#endif
 
         call(f_002393B8, 0x00114578);
         call(f_0012E6D0, 0x00114580);

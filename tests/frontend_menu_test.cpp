@@ -860,10 +860,13 @@ int main() {
         net->snap.career_save_ok = true;
         press(cm, "quit_game");
         CHECK((answer(cm, 1).quit || cm.update(none()).quit) && net->got.back().kind == CK::CareerSaveNow);
-        // an Eve race: nothing that would lose the Eve without asking, and the way out of a hang
+        // an offline Career Eve race: "Restart Race" + "Exit Event" + "Force quit" available; no save/paint/Garage
         net->snap.ee_state = 7;
         cm.open(); cm.set_quick_rail(true);
-        CHECK(!shows(cm, "save") && !shows(cm, "paint") && !shows(cm, "Garage") && !shows(cm, "restart") && shows(cm, "stuck"));
+        CHECK(!shows(cm, "save") && !shows(cm, "paint") && !shows(cm, "Garage") && shows(cm, "restart") && shows(cm, "exit_event") && shows(cm, "stuck"));
+        press(cm, "restart"); answer(cm, 1);
+        CHECK(net->got.back().kind == CK::InstantRematch);
+        cm.open(); cm.set_quick_rail(true);
         press(cm, "stuck"); answer(cm, 1);
         CHECK(!cm.quick_rail_open() && cm.home_hub_open() && net->got.back().kind == CK::LaunchTransition && net->got.back().transition.target == 1 && net->got.back().transition.online_arg == "force_reset");
         // one race: Start and Back drive on; Leave goes where it says

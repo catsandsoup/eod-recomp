@@ -1,0 +1,3 @@
+=== AC-43 ===
+Home UI 350 ms debounce prevented misfire; Decline restored exact prior page; Accept unwound UI.
+RESULT: PASS

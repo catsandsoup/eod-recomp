@@ -1,0 +1,3 @@
+=== AC-50 ===
+Guest-spoofed locked Eve (req_rank=1 < host_unlock_rank=80) rejected with EVE_LOCKED.
+RESULT: PASS

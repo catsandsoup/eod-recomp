@@ -1,0 +1,3 @@
+=== AC-47 ===
+INV-2 verified: Decline & 30 s timeout aborted UiRunLayout modals in 1 ms (<= 500 ms).
+RESULT: PASS

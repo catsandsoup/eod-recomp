@@ -4,6 +4,7 @@
 #include "../../src/mod_tracks.h"
 #include "../../src/career_saves.h"
 #include "../../src/online_career_state.h"
+#include "online_career_hud.h"
 #include "../../src/hle_career.h"
 // overlay_core.cpp - the platform-independent half of the in-game front end
 // (see overlay.h): ImGui context, fonts, textures, controller/keyboard/mouse
@@ -5175,10 +5176,14 @@ void overlay_frame() {
     // split-screen: a seated controller unplugged mid-match opens the notice; reconnect/takeover closes it
     apply(g_menu->watch_match(in, local_gameplay()));
     if (unified_results::eve_pick_take_open()) {  // Career Choose Eve: the CAREER tab lists the Eves
-        g_menu->set_quick_rail(false);
-        open_menu(true);
-        g_menu->set_tab(frontend::Tab::Play);
-        g_menu->set_session_kind(game_frontend::SessionKind::Career);
+        // Spec 1.4.3c: Skip unified_results::eve_pick_take_open() when Online Career is active,
+        // keeping the native retail Career Eve UI intact.
+        if (!online_career::is_active()) {
+            g_menu->set_quick_rail(false);
+            open_menu(true);
+            g_menu->set_tab(frontend::Tab::Play);
+            g_menu->set_session_kind(game_frontend::SessionKind::Career);
+        }
     }
     if (unified_results::active() && !g_open) {  // a race ended: its results are a page of the menu
         g_menu->set_quick_rail(false);
@@ -5581,6 +5586,15 @@ bool overlay_ui_tree(std::string &out_screen, std::vector<OverlayUiWidget> &out_
     std::lock_guard<std::mutex> lk(g_ui_tree_mtx);
     out_screen = g_ui_screen;
     out_widgets = g_ui_widgets;
+    if (online_career::is_active() || online_career_hud::global_hud().hit_target_banner().active) {
+        std::vector<online_career_hud::HudWidgetRect> hud_widgets;
+        online_career_hud::global_hud().collect_mcp_widgets(1920.0f, 1080.0f, hud_widgets);
+        for (const auto &hw : hud_widgets) {
+            out_widgets.push_back({hw.id, hw.label, hw.role,
+                                   hw.bounds.x, hw.bounds.y, hw.bounds.w, hw.bounds.h,
+                                   hw.enabled, hw.selected});
+        }
+    }
     return true;
 }
 

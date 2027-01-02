@@ -198,7 +198,7 @@ else()
        ${CMAKE_SOURCE_DIR}/runtime/ui/local_play.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/mod_manager.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/ui_art.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/ui_preview.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/crisp.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/page_kit.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/board.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/race_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/quick_eve.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/online_screens.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/setup_screen.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/paint_place_view.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/workshop_ui.cpp
-       ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/event_pictures.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
+       ${CMAKE_SOURCE_DIR}/runtime/ui/play_ui.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/online_career_hud.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/dares_page.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/event_pictures.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/track_film.cpp ${CMAKE_SOURCE_DIR}/runtime/ui/menu_pictures.cpp)
 endif()
 file(GLOB MENU_PICTURES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/runtime/ui/pictures/*.jpg)
 set(MENU_PICTURE_LIST "")
@@ -543,7 +543,7 @@ if(BUILD_TESTING)
                  runtime/ui/board.cpp runtime/ui/page_kit.cpp runtime/ui/crisp.cpp runtime/ui/menu_pictures.cpp
                  runtime/core/crash_handler.cpp runtime/app/appdata_migration.cpp
                  src/updater_service.cpp src/update_manifest.cpp src/dev_notice.cpp
-                 src/online_career_state.cpp src/online_career_save.cpp
+                 src/online_career_state.cpp src/online_career_save.cpp src/online_career_sync.cpp src/online_career_eve.cpp runtime/ui/online_career_hud.cpp
                  third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
                  third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
@@ -642,7 +642,7 @@ if(BUILD_TESTING)
 
   # Milestone 1.4.3b: Native Online Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync
   add_executable(online_career_143b_test tests/online_career_143b_test.cpp
-                 src/online_career_state.cpp src/online_career_save.cpp src/online_career_sync.cpp
+                 src/online_career_state.cpp src/online_career_save.cpp src/online_career_sync.cpp src/online_career_eve.cpp runtime/ui/online_career_hud.cpp
                  src/netplay_safety.cpp src/native_save.cpp src/career_saves.cpp
                  runtime/core/config.cpp runtime/core/eodsave.cpp runtime/mods/mod_package.cpp)
   target_include_directories(online_career_143b_test PRIVATE src runtime runtime/include tools/relay)
@@ -653,6 +653,27 @@ if(BUILD_TESTING)
     target_link_libraries(online_career_143b_test PRIVATE OpenSSL::Crypto)
   endif()
   add_test(NAME online_career_143b COMMAND online_career_143b_test)
+
+  # Milestone 1.4.3c: Eve Ready-Up Barrier, Paint/Cosmetics Busy-State, Proximity Voice, MOTD UI,
+  # online_career_hud, Offline Restart Race & Hit-Target Driver Name on Damage
+  add_executable(online_career_143c_test tests/online_career_143c_test.cpp
+                 src/online_career_state.cpp src/online_career_save.cpp src/online_career_sync.cpp
+                 src/online_career_eve.cpp runtime/ui/online_career_hud.cpp
+                 src/updater_service.cpp src/update_manifest.cpp src/dev_notice.cpp
+                 runtime/app/appdata_migration.cpp
+                 src/netplay_safety.cpp src/native_save.cpp src/career_saves.cpp
+                 runtime/core/config.cpp runtime/core/eodsave.cpp runtime/mods/mod_package.cpp
+                 third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
+  target_include_directories(online_career_143c_test PRIVATE src runtime runtime/include runtime/ui tools/relay third_party/monocypher)
+  target_compile_definitions(online_career_143c_test PRIVATE EOD_NATIVE_SAVE_HOST_ONLY)
+  find_package(Threads REQUIRED)
+  target_link_libraries(online_career_143c_test PRIVATE Threads::Threads)
+  if(WIN32)
+    target_link_libraries(online_career_143c_test PRIVATE bcrypt)
+  elseif(NOT APPLE)
+    target_link_libraries(online_career_143c_test PRIVATE OpenSSL::Crypto)
+  endif()
+  add_test(NAME online_career_143c COMMAND online_career_143c_test)
   add_executable(moved_tables_test tests/moved_tables_test.cpp)
   add_test(NAME moved_tables COMMAND moved_tables_test ${CMAKE_SOURCE_DIR}/src/decomp)
   set_tests_properties(observability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")

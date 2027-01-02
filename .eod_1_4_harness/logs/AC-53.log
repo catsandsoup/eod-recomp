@@ -1,0 +1,3 @@
+=== AC-53 ===
+Mid-Eve disconnect flipped Human->AiHandoff ('A') in 100 ms; reconnect at +35 s reclaimed Human ('P') with 2 s ReclaimShimmer.
+RESULT: PASS

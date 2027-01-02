@@ -1,0 +1,3 @@
+=== AC-18 ===
+daily_motd displayed title/body/CTA and persisted dismissal across restart.
+RESULT: PASS

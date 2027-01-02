@@ -1,6 +1,7 @@
 #include "dev_notice.h"
 
 #include <algorithm>
+#include <ctime>
 #include <set>
 #include <tuple>
 
@@ -479,6 +480,25 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         priority = entry.at("priority").get<int32_t>();
     }
 
+    std::string event_utc;
+    int64_t event_utc_epoch = 0;
+    if (entry.contains("event_utc") && !entry.at("event_utc").is_null()) {
+        if (!entry.at("event_utc").is_string()) {
+            return reject(NoticeRejectReason::InvalidTimeWindow, "event_utc must be a string");
+        }
+        event_utc = entry.at("event_utc").get<std::string>();
+        const auto ev_epoch = parse_iso8601_utc(event_utc);
+        if (!ev_epoch.has_value()) {
+            return reject(NoticeRejectReason::InvalidTimeWindow, "invalid event_utc timestamp");
+        }
+        event_utc_epoch = *ev_epoch;
+    }
+
+    uint32_t rsvp_count = 0;
+    if (entry.contains("rsvp_count") && entry.at("rsvp_count").is_number_unsigned()) {
+        rsvp_count = entry.at("rsvp_count").get<uint32_t>();
+    }
+
     out.id = id;
     out.kind = std::move(kind);
     out.title = title;
@@ -493,6 +513,9 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
     out.end_utc = end_utc;
     out.start_utc_epoch = *start_epoch;
     out.end_utc_epoch = *end_epoch;
+    out.event_utc = std::move(event_utc);
+    out.event_utc_epoch = event_utc_epoch;
+    out.rsvp_count = rsvp_count;
     out.priority = priority;
     return std::nullopt;
 }
@@ -553,6 +576,77 @@ std::optional<int64_t> parse_iso8601_utc(std::string_view s) {
 
 bool is_valid_safe_utf8(std::string_view s) {
     return validate_utf8_and_unicode_controls(s) == Utf8CheckResult::Ok;
+}
+
+int local_utc_offset_seconds(int64_t utc_epoch) {
+    const int64_t effective_epoch =
+        (utc_epoch > 0) ? utc_epoch : static_cast<int64_t>(std::time(nullptr));
+    const std::time_t tt = static_cast<std::time_t>(effective_epoch);
+    std::tm local_tm{};
+#ifdef _WIN32
+    if (localtime_s(&local_tm, &tt) != 0) return 0;
+    std::tm utc_tm{};
+    if (gmtime_s(&utc_tm, &tt) != 0) return 0;
+    const int64_t local_days = days_from_civil(
+        local_tm.tm_year + 1900,
+        static_cast<unsigned>(local_tm.tm_mon + 1),
+        static_cast<unsigned>(local_tm.tm_mday));
+    const int64_t utc_days = days_from_civil(
+        utc_tm.tm_year + 1900,
+        static_cast<unsigned>(utc_tm.tm_mon + 1),
+        static_cast<unsigned>(utc_tm.tm_mday));
+    const int64_t local_sec = local_days * 86400LL +
+                              static_cast<int64_t>(local_tm.tm_hour) * 3600LL +
+                              static_cast<int64_t>(local_tm.tm_min) * 60LL +
+                              static_cast<int64_t>(local_tm.tm_sec);
+    const int64_t utc_sec = utc_days * 86400LL +
+                            static_cast<int64_t>(utc_tm.tm_hour) * 3600LL +
+                            static_cast<int64_t>(utc_tm.tm_min) * 60LL +
+                            static_cast<int64_t>(utc_tm.tm_sec);
+    return static_cast<int>(local_sec - utc_sec);
+#else
+    if (localtime_r(&tt, &local_tm) == nullptr) return 0;
+    return static_cast<int>(local_tm.tm_gmtoff);
+#endif
+}
+
+std::string format_event_countdown_local(const DevNotice &notice,
+                                         int64_t now_utc_epoch,
+                                         int local_tz_offset_sec,
+                                         bool &out_is_live,
+                                         std::string &out_join_uri) {
+    out_is_live = false;
+    out_join_uri.clear();
+
+    if (now_utc_epoch <= 0) {
+        now_utc_epoch = static_cast<int64_t>(std::time(nullptr));
+    }
+
+    const int64_t ev = (notice.event_utc_epoch > 0) ? notice.event_utc_epoch : notice.start_utc_epoch;
+    const int64_t local_sec = ev + static_cast<int64_t>(local_tz_offset_sec);
+    int64_t day_sec = local_sec % 86400;
+    if (day_sec < 0) day_sec += 86400;
+    const int hh = static_cast<int>(day_sec / 3600);
+    const int mm = static_cast<int>((day_sec % 3600) / 60);
+
+    char time_buf[16];
+    std::snprintf(time_buf, sizeof(time_buf), "%02d:%02d", hh, mm);
+
+    if (now_utc_epoch >= ev) {
+        out_is_live = true;
+        if (notice.cta_target.rfind("eod://join/", 0) == 0) {
+            out_join_uri = notice.cta_target;
+        } else if (!notice.cta_target.empty()) {
+            out_join_uri = "eod://join/" + notice.cta_target;
+        }
+        return std::string("LIVE NOW (") + time_buf + ") — RSVP: " + std::to_string(notice.rsvp_count) + " — Join";
+    }
+
+    const int64_t rem = ev - now_utc_epoch;
+    const int64_t rem_h = rem / 3600;
+    const int64_t rem_m = (rem % 3600) / 60;
+    return std::string("Starts ") + time_buf + " local (in " + std::to_string(rem_h) + "h " +
+           std::to_string(rem_m) + "m) — RSVP: " + std::to_string(notice.rsvp_count);
 }
 
 FeedApplyResult DevNoticeCache::apply_signed_feed(

@@ -182,10 +182,12 @@ std::string sockaddr_text(const sockaddr_in &a) {
     return std::string(buf) + ":" + std::to_string(ntohs(a.sin_port));
 }
 std::string clean_name(std::string n) {
-    n.erase(std::remove_if(n.begin(), n.end(), [](unsigned char c) { return c < 32 || c > 126; }), n.end());
+    n.erase(std::remove_if(n.begin(), n.end(), [](unsigned char c) {
+        return c < 32 || c > 126 || c == '%';
+    }), n.end());
     const auto first = n.find_first_not_of(' ');
     if (first == n.npos) return "";
-    return n.substr(first, n.find_last_not_of(' ') - first + 1).substr(0, 16);
+    return n.substr(first, n.find_last_not_of(' ') - first + 1).substr(0, 15);
 }
 bool same_addr(const sockaddr_in &a, const sockaddr_in &b) { return a.sin_family == b.sin_family && a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port; }
 std::string local_ip() {
@@ -3599,6 +3601,7 @@ void Session::submit(game_frontend::Command c) {
         break;
     }
     case K::InstantRematch: {
+        if (session_restart_offline_race()) break;
         if (d.last_offline_match.active) {
             SessionTransition tr;
             tr.target = d.last_offline_match.humans > 1 ? TransitionTarget::SplitScreen : TransitionTarget::Solo;

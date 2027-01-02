@@ -1,0 +1,3 @@
+=== AC-20 ===
+update_recommended triggered updater CTA; update_required blocked online protocol while offline stayed open.
+RESULT: PASS

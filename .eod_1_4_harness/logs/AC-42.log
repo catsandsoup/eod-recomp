@@ -1,0 +1,3 @@
+=== AC-42 ===
+Cosmetic unlock gates verified, spoofed equips rejected, Save & Join broadcast VehicleAppearancePacket before barrier Accept.
+RESULT: PASS

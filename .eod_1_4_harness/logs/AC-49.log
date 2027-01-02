@@ -1,0 +1,3 @@
+=== AC-49 ===
+Mid-barrier disconnect: 2P quorum break cancelled cleanly; 3P quorum re-evaluated and launched.
+RESULT: PASS
