@@ -3576,6 +3576,10 @@ void Session::submit(game_frontend::Command c) {
         career_leave_hub_menu();
         break;
     }
+    case K::CareerExitEvent: {
+        session_career_exit_event();
+        break;
+    }
     case K::CareerSaveNow: {
         const EEStateKind st = session_ee_state();
         if (st == EEStateKind::CareerEve) {

@@ -82,4 +82,50 @@ inline void apply_gamepad_driving_layout(HostPadState &out, uint8_t lt, uint8_t 
     out.buttons |= free & (PAD_LEFT | PAD_RIGHT);
 }
 
+// Decouples Driving Action vs. Menu Navigation inputs across modal transitions (BUG-01/BUG-02).
+// Any button held when `driving` toggles (Menu <-> Driving) is suppressed until physically
+// released, preventing menu Confirm/Cancel/Nav presses from misfiring driving actions (or
+// held driving buttons/triggers from misfiring menu actions when a modal opens).
+class ModalTransitionGuard {
+    uint16_t prev_raw_ = 0;
+    uint16_t latched_ = 0;
+    bool prev_driving_ = false;
+    bool initialized_ = false;
+
+public:
+    static constexpr uint16_t kMenuNavMask =
+        PAD_CROSS | PAD_CIRCLE | PAD_SQUARE | PAD_TRIANGLE |
+        PAD_UP | PAD_DOWN | PAD_LEFT | PAD_RIGHT |
+        PAD_START | PAD_SELECT | PAD_L1 | PAD_R1;
+
+    void reset() {
+        prev_raw_ = 0;
+        latched_ = 0;
+        prev_driving_ = false;
+        initialized_ = false;
+    }
+
+    void filter(uint16_t &raw_buttons, uint8_t &lt, uint8_t &rt, bool driving, uint8_t digital_threshold = 30) {
+        const uint16_t trig_bits = (lt > digital_threshold ? PAD_L2 : 0) | (rt > digital_threshold ? PAD_R2 : 0);
+        const uint16_t raw = static_cast<uint16_t>(raw_buttons | trig_bits);
+        if (initialized_ && driving != prev_driving_) {
+            // Entering Driving: latch held menu confirm/cancel/nav buttons (leave analog gas/brake triggers free).
+            // Entering Menu: latch all held driving buttons including triggers so held throttle doesn't tab-switch.
+            const uint16_t mask = driving ? kMenuNavMask : static_cast<uint16_t>(kMenuNavMask | PAD_L2 | PAD_R2);
+            latched_ |= static_cast<uint16_t>(raw & prev_raw_ & mask);
+        }
+        // Release-to-rearm: clear latch bits once physically released.
+        latched_ &= raw;
+        prev_raw_ = raw;
+        prev_driving_ = driving;
+        initialized_ = true;
+
+        raw_buttons &= static_cast<uint16_t>(~latched_);
+        if (latched_ & PAD_L2) lt = 0;
+        if (latched_ & PAD_R2) rt = 0;
+    }
+
+    uint16_t latched() const { return latched_; }
+};
+
 }  // namespace pad_mapping

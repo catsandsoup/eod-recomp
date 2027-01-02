@@ -2237,6 +2237,16 @@ void session_abort_event() {
     }
 }
 
+bool session_career_exit_event() {
+    if (session_ee_state() != EEStateKind::CareerEve) return false;
+    g_eve_quit = true;
+    g_in_career_eve = false;
+    if (uint32_t t = eve_tracker::active()) eve_tracker::quit_eve(t);
+    session_abort_event();
+    log("career exit event -> returning to Home Base");
+    return true;
+}
+
 // Hook 0x13D448: player a1 drives with pad a0. Every caller passes the pad of the last pad event, once the Start press in
 // an old menu. In a session that can be an empty port, and the race then stops to wait for it. One player is always on pad 1.
 extern "C" void f_0013D448() {

@@ -27,6 +27,7 @@
 #include "core/cpu.h"
 #include "core/diff_harness.h"
 #include "core/memory.h"
+#include "decomp/layout/texture.h"
 #include "remaster/scene_bridge.h"
 #include "render/native_renderer.h"
 #include "native_garage_appearance.h"
@@ -91,6 +92,7 @@ constexpr uint32_t kLegacyRecordLimit = 0xC00 - 1;  // EE rejects an append when
 constexpr uint32_t kRecordSize = 0x14;
 constexpr uint32_t kBucketSetBytes = 0x800;
 constexpr uint32_t kBucketsPerSet = kBucketSetBytes / sizeof(uint32_t);
+constexpr uint32_t kMaxBucketsPerSet = 0x800 + 1;  // supports lifted 2048 texture slots (-1..2047)
 
 // Guest register access. Values are written the way the EE leaves them: 32-bit results
 // sign-extended into the low doubleword.
@@ -124,7 +126,7 @@ struct OverflowRecord {
 };
 
 struct OverflowQueue {
-    std::array<uint32_t, kBucketsPerSet> heads{};
+    std::array<uint32_t, kMaxBucketsPerSet> heads{};
     std::vector<OverflowRecord> records;
     unsigned pending_buckets = 0;
     unsigned low_use_resets = 0;
@@ -290,7 +292,7 @@ void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t
         }
         return 0xFFFFFFFFu;
     };
-    if (n < kLegacyRecordLimit) {
+    if (n < kLegacyRecordLimit && bucket < kBucketsPerSet) {
         const uint32_t rec = lwu(kPool) + (uint32_t)n * kRecordSize;
         sw(kPoolCount, n + 1);
         sw(rec + 0x00, batch);
@@ -301,7 +303,7 @@ void queue_record(uint32_t batch, uint32_t bucket, uint32_t set_offset, uint32_t
         const uint32_t head = kBuckets + set_offset + bucket * 4;
         sw(rec + 0x04, lwu(head));
         sw(head, rec);
-    } else if (OverflowQueue *queue = overflow_queue(set_offset); queue && bucket < kBucketsPerSet) {
+    } else if (OverflowQueue *queue = overflow_queue(set_offset); queue && bucket < kMaxBucketsPerSet) {
         queue->append(bucket, {batch, clip, matrix, material_packet(), livery_id});
         sw(kPoolCount, n + 1);
     }
@@ -523,13 +525,30 @@ void flush() {
         set(6, (int32_t)count_out);
         call(f_00354C00, 0x34AFDC);
     }
+#ifndef DECOMP_PARITY_TEST
+    const std::vector<int32_t> *host_keys = nullptr;
+    if (adaptive_enabled()) {
+        const auto &vec = (layer < 0)
+            ? decomp_lang::texture::sorted_all_keys()
+            : decomp_lang::texture::sorted_layer_keys(static_cast<int32_t>(layer));
+        if (!vec.empty()) host_keys = &vec;
+    }
+    int32_t keys = host_keys ? static_cast<int32_t>(host_keys->size()) : lw(count_out);
+#else
     int32_t keys = lw(count_out);
+#endif
     for (int32_t i = 0; i < keys; i++) {
+#ifndef DECOMP_PARITY_TEST
+        const int32_t key = host_keys ? (*host_keys)[static_cast<size_t>(i)]
+                                      : lw(lwu(list_out) + (uint32_t)i * 4);
+#else
         const int32_t key = lw(lwu(list_out) + (uint32_t)i * 4);
+#endif
         const uint32_t bucket = (uint32_t)key + 1;
-        const uint32_t head = set_offset + kBuckets + bucket * 4;
-        const uint32_t extra = overflow && bucket < kBucketsPerSet ? overflow->heads[bucket] : 0;
-        if (extra || lwu(head) != 0) {
+        const bool in_guest = bucket < kBucketsPerSet;
+        const uint32_t head = in_guest ? (set_offset + kBuckets + bucket * 4) : 0;
+        const uint32_t extra = overflow && bucket < kMaxBucketsPerSet ? overflow->heads[bucket] : 0;
+        if (extra || (in_guest && lwu(head) != 0)) {
             if (key == lw(kSpecialKey)) {
                 set(4, 1);
                 call(f_0035A4D0, 0x34B04C);
@@ -543,7 +562,7 @@ void flush() {
                 link = record.next;
             }
             const uint32_t pool_base = lwu(kPool);
-            for (uint32_t rec = lwu(head); rec != 0; rec = lwu(rec + 4)) {
+            for (uint32_t rec = in_guest ? lwu(head) : 0; rec != 0; rec = lwu(rec + 4)) {
                 uint64_t livery_id = 0;
                 if (rec >= pool_base && (rec - pool_base) % kRecordSize == 0) {
                     const uint32_t idx = (rec - pool_base) / kRecordSize;
@@ -555,12 +574,16 @@ void flush() {
             call(f_0034F888, 0x34B0D0);
             const bool special = key == lw(kSpecialKey);
             if (extra) overflow->clear_bucket(bucket);
-            sw(head, 0);
+            if (in_guest) sw(head, 0);
             if (special) {
                 set(4, 0);
                 call(f_0035A4D0, 0x34B0E4);
             }
+#ifndef DECOMP_PARITY_TEST
+            keys = host_keys ? static_cast<int32_t>(host_keys->size()) : lw(count_out);
+#else
             keys = lw(count_out);
+#endif
         }
         IRQ_CHECK();
     }

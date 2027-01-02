@@ -2,11 +2,20 @@
 // Textures are numbers: an index into the list; -1 none, -2 the screen itself.
 #pragma once
 #include "../lang.h"
+#ifndef DECOMP_PARITY_TEST
+#include <algorithm>
+#include <array>
+#include <vector>
+#endif
 
 // List entry, 68 bytes. [limit] 512 entries (0x8800 bytes, "texlist"). Made by TexturesBegin (0x3507F8), checked for leftovers by
 // TexturesEnd (0x350A78). TextureLoadNamed (0x350F58) shares an entry with the same name; TextureForget (0x351320) gives one share back.
 namespace decomp_lang::texture {
+#ifdef DECOMP_PARITY_TEST
 constexpr int32_t kSize = 0x44, kCount = 0x200;
+#else
+constexpr int32_t kSize = 0x44, kCount = 0x800;  // 2048 slots (lifted from retail 512)
+#endif
 inline I32 list() { return i32(0x4D2D30); }              // [pointer]
 inline I32 none_on_chip() { return i32(0x4D2D34); }      // [pointer] what is bound for "none"
 inline I32 bound() { return i32(0x4D2D38); }             // the one bound last; -2 = bind again whatever comes
@@ -22,6 +31,83 @@ inline I32 large_file(int32_t self) { return i32(self + 0x34); }     // the ".tm
 inline I32 large_on_chip(int32_t self) { return i32(self + 0x38); }  // [pointer] bound instead while it is there
 inline I32 large_memory(int32_t self) { return i32(self + 0x3C); }   // [pointer]
 inline I32 uses(int32_t self) { return i32(self + 0x40); }      // binds in this picture
+
+#ifndef DECOMP_PARITY_TEST
+constexpr int32_t kLayerCount = 10;
+inline std::array<std::vector<int32_t>, kLayerCount> g_sorted_layer_keys{};
+inline std::vector<int32_t> g_sorted_all_keys{};
+
+inline const std::vector<int32_t> &sorted_layer_keys(int32_t layer) {
+    static const std::vector<int32_t> kEmpty;
+    if (layer < 0 || layer >= kLayerCount) return kEmpty;
+    return g_sorted_layer_keys[static_cast<size_t>(layer)];
+}
+
+inline const std::vector<int32_t> &sorted_all_keys() {
+    return g_sorted_all_keys;
+}
+
+inline void clear_host_sorted_lists() {
+    for (auto &vec : g_sorted_layer_keys) vec.clear();
+    g_sorted_all_keys.clear();
+}
+
+// Strict weak ordering matching TextureDrawOrderCompare (0x352738).
+inline bool compare_draw_order_less(int32_t a, int32_t b) {
+    if (a == b) return false;
+    const int32_t base = list();
+    const int32_t order_a = (a != -1) ? static_cast<int32_t>(u8(i32(base + a * kSize + 0x1C) + 0x11)) : 5;
+    const int32_t order_b = (b != -1) ? static_cast<int32_t>(u8(i32(base + b * kSize + 0x1C) + 0x11)) : 5;
+    if (order_a != order_b) return order_a < order_b;
+    const int32_t sub_a = (a != -1) ? static_cast<int32_t>(u8(i32(base + a * kSize + 0x1C) + 0x12)) : 0x32;
+    const int32_t sub_b = (b != -1) ? static_cast<int32_t>(u8(i32(base + b * kSize + 0x1C) + 0x12)) : 0x32;
+    if (sub_a != sub_b) return sub_a < sub_b;
+    if (a == -1) return false;
+    if (b == -1) return true;
+    const int32_t entry_a = base + a * kSize;
+    const int32_t entry_b = base + b * kSize;
+    for (int32_t i = 0; i < 20; ++i) {
+        const uint8_t ca = u8(entry_a + kName + i);
+        const uint8_t cb = u8(entry_b + kName + i);
+        if (ca != cb) return ca < cb;
+        if (ca == 0) break;
+    }
+    const int32_t p14_a = i32(entry_a + 0x14);
+    const int32_t p14_b = i32(entry_b + 0x14);
+    if (p14_a != p14_b) return p14_a < p14_b;
+    const uint32_t file_a = static_cast<uint32_t>(i32(entry_a + 0x1C));
+    const uint32_t file_b = static_cast<uint32_t>(i32(entry_b + 0x1C));
+    if (file_a != file_b) return file_b < file_a;
+    return a < b;
+}
+
+inline void rebuild_host_sorted_lists() {
+    for (auto &vec : g_sorted_layer_keys) {
+        vec.clear();
+        if (vec.capacity() < static_cast<size_t>(kCount + 1)) vec.reserve(static_cast<size_t>(kCount + 1));
+    }
+    g_sorted_all_keys.clear();
+    if (g_sorted_all_keys.capacity() < static_cast<size_t>(kCount + 1)) {
+        g_sorted_all_keys.reserve(static_cast<size_t>(kCount + 1));
+    }
+    g_sorted_layer_keys[5].push_back(-1);
+    g_sorted_all_keys.push_back(-1);
+    const int32_t base = list();
+    for (int32_t key = 0; key < kCount; ++key) {
+        const int32_t entry = base + key * kSize;
+        if (i32(entry) < 1) continue;
+        g_sorted_all_keys.push_back(key);
+        const int32_t draw_order = static_cast<int32_t>(u8(i32(entry + 0x1C) + 0x11));
+        if (draw_order >= 0 && draw_order < kLayerCount) {
+            g_sorted_layer_keys[static_cast<size_t>(draw_order)].push_back(key);
+        }
+    }
+    for (auto &vec : g_sorted_layer_keys) {
+        std::sort(vec.begin(), vec.end(), compare_draw_order_less);
+    }
+    std::sort(g_sorted_all_keys.begin(), g_sorted_all_keys.end(), compare_draw_order_less);
+}
+#endif
 }  // namespace decomp_lang::texture
 
 // A .tex file in memory, tag "TEX ", version 10, at a multiple of 128. [disc]

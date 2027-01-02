@@ -11,6 +11,9 @@
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
 #include "layout/sound.h"
+#ifndef DECOMP_PARITY_TEST
+#include <vector>
+#endif
 
 extern "C" {
 void f_0010B830(void), f_00119290(void), f_0012DC30(void), f_0012DC38(void), f_0012E7D0(void), f_0012E870(void), f_0012FBC0(void);
@@ -28,6 +31,12 @@ void f_003A5E1C(void), f_003A5ECC(void), f_003A5FD0(void), f_003A7068(void), f_0
 }
 
 using namespace decomp_lang;
+
+#ifndef DECOMP_PARITY_TEST
+namespace {
+std::vector<int32_t> g_dying_sounds_overflow;
+}  // namespace
+#endif
 
 // SoundMakeClick
 static void decomp_002377A8(void) {
@@ -1820,6 +1829,18 @@ static void decomp_00239DE0(void) {
                 if (v10 == 0) break;
             }
         }
+#ifndef DECOMP_PARITY_TEST
+        for (size_t oi = 0; oi < g_dying_sounds_overflow.size(); ) {
+            const int32_t snd = g_dying_sounds_overflow[oi];
+            const int32_t v16 = snd ? i32(snd + 8) : 0;
+            if (!v16 || call_at(i32(i32(v16) + 0x20), 0x239E3C, v16) == 3) {
+                if (snd != 0) call_at(i32(i32(snd + 0x80) + 8), 0x239E64, snd, 3);
+                g_dying_sounds_overflow.erase(g_dying_sounds_overflow.begin() + static_cast<std::ptrdiff_t>(oi));
+            } else {
+                ++oi;
+            }
+        }
+#endif
         v44 = sound_manager::replaced_count(self);
     }
     int32_t v45 = 0;
@@ -2374,8 +2395,12 @@ static void decomp_0023A8D0(void) {
     const int32_t b = arg(1);
     call(f_00335CE8, 0x23A8F8);
     int32_t v15 = sound_manager::dying_count(self);
-    if ((uint32_t)v15 >= (uint32_t)0x100) {
+    if ((uint32_t)v15 >= (uint32_t)sound_manager::kInlineDyingCap) {
+#ifdef DECOMP_PARITY_TEST
         call(f_00331DF0, 0x23A928, 0x40A198 /* "SoundManager::DestroyWhenStopped: increase N" */);
+#else
+        g_dying_sounds_overflow.push_back(b);
+#endif
     } else {
         i32(self + v15 * 4 + 0x164) = b;
         sound_manager::dying_count(self) = v15 + 1;
@@ -2687,6 +2712,12 @@ static void decomp_0023AF50(void) {
         }
     }
     sound_manager::dying_count(self) = 0;
+#ifndef DECOMP_PARITY_TEST
+    for (int32_t snd : g_dying_sounds_overflow) {
+        if (snd != 0) call_at(i32(i32(snd + 0x80) + 8), 0x23AFB4, snd, 3);
+    }
+    g_dying_sounds_overflow.clear();
+#endif
     sound_manager::stops_answering(self) = 0;
     return ret(v13);
 }
@@ -2874,6 +2905,12 @@ static void decomp_0023B290(void) {
         }
     }
     sound_manager::dying_count(self) = 0;
+#ifndef DECOMP_PARITY_TEST
+    for (int32_t snd : g_dying_sounds_overflow) {
+        if (snd != 0) call_at(i32(i32(snd + 0x80) + 8), 0x23B2F4, snd, 3);
+    }
+    g_dying_sounds_overflow.clear();
+#endif
     sound_manager::stops_answering(self) = 0;
     return ret(v13);
 }

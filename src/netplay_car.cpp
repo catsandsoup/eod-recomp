@@ -340,6 +340,10 @@ State Remote::sample(float tick) const {
                     if (std::fabs(b - a - .5f * h * (prev->s.vel[i] + e.s.vel[i])) > .5f) { o.vel[i] = (b - a) / h; continue; }
                     o.pose[9 + i] = a + (b - a) * (3 * t2 - 2 * t3) + h * (prev->s.vel[i] * (t3 - 2 * t2 + t) + e.s.vel[i] * (t3 - t2));
                     o.vel[i] = (b - a) * 6 * (t - t2) / h + prev->s.vel[i] * (3 * t2 - 4 * t + 1) + e.s.vel[i] * (3 * t2 - 2 * t);
+                    if (i == 1 && std::fabs(b - a) < 0.15f) {
+                        // Prevent suspension vertical-velocity chatter from synthesizing 3-7 cm vertical hops on flat ground.
+                        o.pose[10] = std::clamp(o.pose[10], std::min(a, b), std::max(a, b));
+                    }
                 }
             }
             return o;

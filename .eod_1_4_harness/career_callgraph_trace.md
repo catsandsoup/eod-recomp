@@ -124,3 +124,22 @@
    - **Action for `1.4.3b/c`:** Never use the legacy `in_eve` flag to gate Home Base ghosting, voice proximity culling (80 m vs Global), or Eve Barrier state — use `CoopCampaignState.phase` + `world_epoch` exclusively.
 8. **`UiRunLayout` (`0x00270C10`) Is `DECOMP_PORT_INSIDE`:**
    - Native wrapper `f_00270C10` in `src/decomp_hud_audio_cam.cpp` intercepts retail layouts before `port_00270C10` runs; intercepting layout transitions for Online Career UI must hook `f_00270C10` (or `TownDo` / `HomeBaseScreen`), not only `decomp_00270C10`.
+
+
+---
+
+## Addendum — Owner 16-Minute Real Multi-Heat Eve Live Trace (`AC-72_owner_run.log`)
+
+Recorded live during a 16m12s cheat-free human Career playthrough (`57,387` frames, 0 crashes, clean exit 0; verbatim trace in `.eod_1_4_harness/logs/AC-72_owner_run.log`):
+
+- **Trade-In & Purchase:** `CareerSellCar(65)` (`+$60`, `cash: 75 -> 135`) -> `CareerBuyCar(5)` (`-$120`, `cash: 135 -> 15`, `vehicle_id=805`) -> `autosave_tick` -> `CareerSaveStore`.
+- **Full Multi-Heat Eve (`CareerDoEve(16)` `0x002DDC08`):**
+  - Between heats 1, 2, 3: `GarageAskRepair(0x003761E8)` called with `self=1`, `self=2` (`CareerSpendMoney(15)` -> `cash=0`), `self=3` (`CareerSpendMoney(27)` -> **`cash=-27`**).
+  - **Surprise #7 (Signed Negative Cash):** Mid-Eve repairs can push `cash` negative (`-27`) before Eve winnings pay out! Online Co-op `NativeCareerProfile.cash` and server save validation MUST preserve signed negative `int64_t` cash (never clamp or reject `< 0`).
+  - **Eve Completion & Return Sequence:**
+    1. `CareerAddMoney(0x002E1D60, +124)` (`cash: -27 -> 97`, `earned: 60 -> 184`)
+    2. `CareerAddMoney(0x002E1D60, +32)` (`cash: 97 -> 129`, `earned: 184 -> 216`)
+    3. `CareerSetRank(0x002E0F20, prev_rank=99 -> new_rank=94)` -> `CareerGetPlayerRank(0x002E0F10)`
+    4. `HomeMaster(0x0016EF58)` -> `HomeDriver::Update:area_change(9 -> 0)` -> `TownDo(0x0036A368, mode=1)`
+    5. `autosave_tick` -> `CareerSaveStore(0x002E0138)` -> `CareerSaveRun(0x00382380)` -> `HomeBaseScreen(0x0036A550)` -> `HomeBaseRepairScreen(0x0036BB20)`
+    6. Clean Exit: `DialogYesNo(0x00271D50, "Exit Career?")` -> `CareerEnd(0x002DE108)` -> `CareerSaveStore(0x002E0138, a3=14)`.

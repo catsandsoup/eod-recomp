@@ -16,12 +16,18 @@
 #include "ee.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstdint>
 
 namespace {
 
 int g_online_slowmo_bypass = 0;
-int32_t g_unique_chassis_limit = 7;
+#ifdef DECOMP_PARITY_TEST
+constexpr int32_t kDefaultUniqueChassisLimit = 7;
+#else
+constexpr int32_t kDefaultUniqueChassisLimit = static_cast<int32_t>(battle_layout::kMaxCars);
+#endif
+int32_t g_unique_chassis_limit = kDefaultUniqueChassisLimit;
 
 // ---- Guest EE register & memory helpers ----
 inline uint32_t reg(int r) { return g_ee.r[r].uw[0]; }
@@ -1247,13 +1253,15 @@ void decomp_00123B98(void) {
             ++s0;
             IRQ_CHECK();
         }
-        // 0x00123EE0: `slti $v0, $s0, 8` (default limit=7 -> limit+1 == 8)
-        const int64_t cap_bound = static_cast<int64_t>(g_unique_chassis_limit) + 1ll;
+        // 0x00123EE0: `slti $v0, $s0, 8` (default limit=7 -> limit+1 == 8; lifted in native runtime)
+        static const bool eod_diff_on = std::getenv("EOD_DIFF") != nullptr;
+        const int32_t effective_limit = eod_diff_on ? 7 : g_unique_chassis_limit;
+        const int64_t cap_bound = static_cast<int64_t>(effective_limit) + 1ll;
         if (static_cast<int64_t>(s0) >= cap_bound) {
             set(4, 0x003EF1D0);
             set(5, static_cast<int32_t>(short_name_dst));
             set(6, s0);
-            set(7, g_unique_chassis_limit);
+            set(7, effective_limit);
             call(f_00331DF0, 0x00123F00u);
         }
     }
@@ -2276,7 +2284,7 @@ int eod_eve_get_online_slowmo_bypass(void) {
 }
 
 void eod_eve_set_unique_chassis_limit(int32_t max_unique_chassis) {
-    g_unique_chassis_limit = max_unique_chassis > 0 ? max_unique_chassis : 7;
+    g_unique_chassis_limit = max_unique_chassis > 0 ? max_unique_chassis : kDefaultUniqueChassisLimit;
 }
 
 int32_t eod_eve_get_unique_chassis_limit(void) {

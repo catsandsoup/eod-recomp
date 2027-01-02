@@ -1,6 +1,9 @@
 // Gauntlet: hunters, blockades, the hunted car and the screen texts.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../netplay_hooks.h"
+#endif
 
 extern "C" {
 void f_00119290(void), f_0011B8C8(void), f_0011C490(void), f_0011DC10(void), f_0011DC90(void), f_0011E960(void), f_00125388(void);
@@ -1602,6 +1605,15 @@ DECOMP_PORT(0014A0A0, kDiffFloatRet | kDiffNoResult)
 static void decomp_0014A170(void) {
     Frame frame(0x20);
     int32_t v4 = call(f_001BC2B0, 0x14A184);
+#ifndef DECOMP_PARITY_TEST
+    if (netplay_hooks::event_active && netplay_hooks::event_active()) {
+        // Online/co-op: deterministic hunter score (zero divergent RNG across peers).
+        const int32_t laps = v4 > 0 ? v4 : 1;
+        const int32_t det = quotient(((laps + 1) / 2) * 0x64, laps);
+        const int32_t clamped = det < 0 ? 0 : (det > 0x64 ? 0x64 : det);
+        return ret(clamped);
+    }
+#endif
     int32_t roll = call(f_0012F4F0, 0x14A194, 4, v4 + 1);
     int32_t v24 = 0 >= quotient(roll * 0x64, v4) ? 0 : quotient(roll * 0x64, v4);
     return ret(0x63 < v24 ? 0x64 : v24);

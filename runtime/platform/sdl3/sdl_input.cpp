@@ -311,6 +311,9 @@ static void read_mapped_gamepad(SDL_Gamepad *gp, HostPadState *out, bool focused
         if (SDL_GetGamepadButton(gp, m.b)) pad.buttons |= m.btn;
     uint8_t lt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
     uint8_t rt = trigger_byte(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    static pad_mapping::ModalTransitionGuard s_modal_guard[8];
+    const size_t slot = static_cast<size_t>(SDL_GetGamepadID(gp)) % 8u;
+    s_modal_guard[slot].filter(pad.buttons, lt, rt, driving, kTriggerDigital);
     pad_mapping::apply_gamepad_driving_layout(pad, lt, rt, driving, g_config.drive_pad, kTriggerDigital);
     out->buttons |= pad.buttons;
     out->turbo |= pad.turbo;

@@ -1,6 +1,9 @@
 // Wrangling: the quarry, the wranglers and the rounds.
 // Checked against the original by decomp_parity_test and EOD_DIFF; see port.h for the words it is written in.
 #include "port.h"
+#ifndef DECOMP_PARITY_TEST
+#include "../netplay_hooks.h"
+#endif
 
 extern "C" {
 void f_00119290(void), f_0011C4A0(void), f_0011DF78(void), f_0011E030(void), f_0011E960(void), f_0012A270(void), f_0012DC30(void);
@@ -189,7 +192,13 @@ static void decomp_00159C50(void) {
     if (c > 0) {
         Num r22 = f32(self + 0x54);
         for (;;) {
+#ifndef DECOMP_PARITY_TEST
+            Num chance = (netplay_hooks::event_active && netplay_hooks::event_active())
+                             ? Num((r22 + f32(self + 0x58)) * 0.5f)
+                             : call_f(f_0012F3C8, 0x159CAC, 4, r22, Num(f32(self + 0x58)));
+#else
             Num chance = call_f(f_0012F3C8, 0x159CAC, 4, r22, Num(f32(self + 0x58)));
+#endif
             int32_t v36 = i * 0xC;
             ++i;
             i32(v36 + b + 0x14) = call(f_0015B2A0, 0x159CB8, self, chance);
@@ -1040,7 +1049,13 @@ static void decomp_0015B068(void) {
             r33 = 100.0f;
         }
         Num r35 = f32(self + 0x54);
+#ifndef DECOMP_PARITY_TEST
+        Num span = f32(self + 0x58) - r35;
+        Num frac = span > 1e-4f ? max(0.0f, min((r34 - r35) / span, 1.0f)) : Num(1.0f);
+        call(f_0011DF78, 0x15B134, 0x3F5DA8 /* "SCORE" */, to_int(r29 + (r33 - r29) * frac), 0, 3, Num(1.0f));
+#else
         call(f_0011DF78, 0x15B134, 0x3F5DA8 /* "SCORE" */, to_int(r29 + (r33 - r29) * max(0.0f, min((r34 - r35) / (f32(self + 0x58) - r35), 1.0f))), 0, 3, Num(1.0f));
+#endif
     }
     uint64_t v59 = call_wide(f_003A3CC8, 0x15B144, Num(f32(self + 8)));
     call(f_003A7068, 0x15B154, frame.sp, 0x3F5DB0 /* "TIME %2.2fs." */, v59);
@@ -1083,7 +1098,13 @@ static void decomp_0015B2A0(void) {
         r1 = 0.0f;
     }
     Num r7 = f32(self + 0x54);
+#ifndef DECOMP_PARITY_TEST
+    Num span = f32(self + 0x58) - r7;
+    Num frac = span > 1e-4f ? max(0.0f, min((x0 - r7) / span, 1.0f)) : Num(1.0f);
+    return ret(to_int(r1 + (r6 - r1) * frac));
+#else
     return ret(to_int(r1 + (r6 - r1) * max(0.0f, min((x0 - r7) / (f32(self + 0x58) - r7), 1.0f))));
+#endif
 }
 DECOMP_PORT(0015B2A0, 0)
 

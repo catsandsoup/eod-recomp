@@ -640,8 +640,8 @@ static void decomp_003507F8(void) {
     i32(0x4CD4AC) = 0;
     int32_t v15 = 0;
     texture::order_is_old() = 1;
-    int32_t v16 = 0x1FF;
-    texture::list() = call(f_0012E7D0, 0x350844, 0x8800, 0x4288E0 /* "texlist" */);
+    int32_t v16 = texture::kCount - 1;
+    texture::list() = call(f_0012E7D0, 0x350844, texture::kCount * texture::kSize, 0x4288E0 /* "texlist" */);
     call(f_00352D28, 0x35084C);
     int32_t v23 = texture::list();
     for (;;) {
@@ -745,7 +745,7 @@ static void decomp_00350A78(void) {
         if (i32(v54) != 0) call(f_00331DF0, 0x350B5C, 0x4288E8 /* "gxTexture: texture %d (%s) still in use" */, v56, v54 + 4);
         v15 += 4;
         v23 += 0x110;
-        if (v15 >= 0x200) {
+        if (v15 >= texture::kCount) {
             call(f_00354980, 0x350B78, 0x4D2CE8);
             int32_t v68 = call(f_00353A40, 0x350B80);
             int32_t v71 = texture::list();
@@ -1005,13 +1005,13 @@ L3510FC:
                     } else {
                         v35 += 4;
                         if (call(f_003A72D8, 0x351118, v40 + 4, v30) == 0 && i32(v40 + 0x14) == b) {
-                            v84 = v35 < 0x200;
+                            v84 = v35 < texture::kCount;
                             if (v20 != 0) goto L351158;
                             v51 = i32(v40);
                             goto L351138;
                         }
                     }
-                    v84 = v35 < 0x200;
+                    v84 = v35 < texture::kCount;
 L351158:
                     v37 += 0x110;
                     if (v84 != 0) continue;
@@ -1199,7 +1199,7 @@ DECOMP_PORT(003515B8, 0)
 // gxTextureSummary
 // TexturesPrintUse
 static void decomp_00351638(void) {
-    Frame frame(0x850);
+    Frame frame(texture::kCount * 4 + 0x50);
     int32_t v13;
     int32_t v55;
     int32_t v3 = frame.sp;
@@ -1259,7 +1259,7 @@ static void decomp_00351638(void) {
         }
         v7 += 8;
         v11 += 0x220;
-        if (v7 >= 0x200) {
+        if (v7 >= texture::kCount) {
             int32_t v33 = call(f_003A6130, 0x351750, frame.sp, v9, 4, 0x354F38);
             if (v9 != 0) {
                 v33 = call(f_00331E48, 0x351764, 0x428B28 /* "gxTextureSummary:" */);
@@ -1341,7 +1341,7 @@ static void decomp_003517F0(void) {
     if (i32(texture::list() + 0x44) != 0) {
         int32_t j = 2;
         for (;;) {
-            if (j >= 0x200) break;
+            if (j >= texture::kCount) break;
             if (i32(j * 0x44 + texture::list()) == 0) {
                 v45 = j;
                 break;
@@ -1386,7 +1386,7 @@ static void decomp_00351A38(void) {
         v24 = self < 2;
         int32_t i = 2;
         for (;;) {
-            if (i >= 0x200) break;
+            if (i >= texture::kCount) break;
             if (i32(i * 0x44 + texture::list()) == 0) {
                 v18 = i;
                 break;
@@ -2045,7 +2045,7 @@ static void decomp_003528B8(void) {
         for (;;) {
             v19 = i32(self + v15);
             if (v19 != -1) {
-                if ((uint32_t)v19 < (uint32_t)0x200) {
+                if ((uint32_t)v19 < (uint32_t)texture::kCount) {
                     if (0 < i32(v19 * 0x44 + texture::list())) {
                         v22 = texture::list() + v19 * 0x44 + 4;
                         goto L352968;
@@ -2121,7 +2121,7 @@ static void decomp_003529F8(void) {
         v30 = v24 + 0x4CDCB8;
         i32(v30) = 0;
         for (;;) {
-            v32 = (uint32_t)v26 < (uint32_t)0x200;
+            v32 = (uint32_t)v26 < (uint32_t)texture::kCount;
             if (v26 == -1) {
                 v40 = 5;
             } else {
@@ -2136,13 +2136,15 @@ static void decomp_003529F8(void) {
             v38 = v26 + 1;
             if (v40 == v15) {
                 v41 = i32(v30);
-                i32(v41 * 4 + v29 + 0x4CD4B8) = v26;
-                i32(v30) = v41 + 1;
+                if (v41 < 0x200) {
+                    i32(v41 * 4 + v29 + 0x4CD4B8) = v26;
+                    i32(v30) = v41 + 1;
+                }
             }
 L352AD4:
             v46 = v28 + 0x44;
             if (v38 != -1) {
-                if ((uint32_t)v38 < (uint32_t)0x200) {
+                if ((uint32_t)v38 < (uint32_t)texture::kCount) {
                     if (i32(v28 + 0x44) >= 1) {
                         v54 = u8(i32(v46 + 0x1C) + 0x11);
                         goto L352B10;
@@ -2157,14 +2159,16 @@ L352B10:
                 v55 = v26 + 2;
             } else {
                 v56 = i32(v30);
-                i32(v56 * 4 + v29 + 0x4CD4B8) = v38;
-                i32(v30) = v56 + 1;
+                if (v56 < 0x200) {
+                    i32(v56 * 4 + v29 + 0x4CD4B8) = v38;
+                    i32(v30) = v56 + 1;
+                }
                 v55 = v26 + 2;
             }
 L352B38:
             v61 = v28 + 0x88;
             if (v55 != -1) {
-                if ((uint32_t)v55 < (uint32_t)0x200) {
+                if ((uint32_t)v55 < (uint32_t)texture::kCount) {
                     if (i32(v28 + 0x88) >= 1) {
                         v69 = u8(i32(v61 + 0x1C) + 0x11);
                         goto L352B78;
@@ -2178,12 +2182,14 @@ L352B78:
             v26 += 3;
             if (v69 == v15) {
                 v70 = i32(v30);
-                i32(v70 * 4 + v29 + 0x4CD4B8) = v55;
-                i32(v30) = v70 + 1;
+                if (v70 < 0x200) {
+                    i32(v70 * 4 + v29 + 0x4CD4B8) = v55;
+                    i32(v30) = v70 + 1;
+                }
             }
 L352B9C:
             v28 += 0xCC;
-            if (v26 >= 0x200) {
+            if (v26 >= texture::kCount) {
                 call(f_003528A0, 0x352BB4, v15 * 0x804 + 0x4CD4B8);
                 v15 = v27;
                 v24 = v15 * 0x804;
@@ -2193,11 +2199,13 @@ L352B9C:
                 v92 = texture::list() - 0x44;
                 for (;;) {
                     v96 = i32(0x4D2CE0);
-                    i32(v96 * 4 + 0x4D24E0) = v91;
-                    i32(0x4D2CE0) = v96 + 1;
+                    if (v96 < 0x200) {
+                        i32(v96 * 4 + 0x4D24E0) = v91;
+                        i32(0x4D2CE0) = v96 + 1;
+                    }
                     v100 = v91 + 1;
                     for (;;) {
-                        v101 = (uint32_t)v100 < (uint32_t)0x200;
+                        v101 = (uint32_t)v100 < (uint32_t)texture::kCount;
                         if (v100 != -1) {
                             if (v101 != 0) if (i32(v92 + 0x44) >= 1) goto L352C54;
                             v107 = v91 + 2;
@@ -2205,11 +2213,13 @@ L352B9C:
                         }
 L352C54:
                         v108 = i32(0x4D2CE0);
-                        i32(v108 * 4 + 0x4D24E0) = v100;
-                        i32(0x4D2CE0) = v108 + 1;
+                        if (v108 < 0x200) {
+                            i32(v108 * 4 + 0x4D24E0) = v100;
+                            i32(0x4D2CE0) = v108 + 1;
+                        }
                         v107 = v91 + 2;
 L352C70:
-                        v112 = (uint32_t)v107 < (uint32_t)0x200;
+                        v112 = (uint32_t)v107 < (uint32_t)texture::kCount;
                         if (v107 != -1) {
                             if (v112 != 0) if (i32(v92 + 0x88) >= 1) goto L352C98;
                             v91 += 3;
@@ -2217,13 +2227,20 @@ L352C70:
                         }
 L352C98:
                         v118 = i32(0x4D2CE0);
-                        i32(v118 * 4 + 0x4D24E0) = v107;
-                        i32(0x4D2CE0) = v118 + 1;
+                        if (v118 < 0x200) {
+                            i32(v118 * 4 + 0x4D24E0) = v107;
+                            i32(0x4D2CE0) = v118 + 1;
+                        }
                         v91 += 3;
 L352CB4:
                         v92 += 0xCC;
-                        if (v91 >= 0x200) return tail(frame, f_003528A0, 0x4D24E0);
-                        v137 = (uint32_t)v91 < (uint32_t)0x200;
+                        if (v91 >= texture::kCount) {
+#ifndef DECOMP_PARITY_TEST
+                            texture::rebuild_host_sorted_lists();
+#endif
+                            return tail(frame, f_003528A0, 0x4D24E0);
+                        }
+                        v137 = (uint32_t)v91 < (uint32_t)texture::kCount;
                         if (v91 == -1) break;
                         if (v137 == 0) {
                             v100 = v91 + 1;
@@ -2637,7 +2654,7 @@ DECOMP_PORT(00353460, kDiffNoResult)
 // TexturesPictureBegin
 static void decomp_003534D8(void) {
     int32_t v4 = texture::list();
-    int32_t v5 = 0x1FF;
+    int32_t v5 = texture::kCount - 1;
     for (;;) {
         f32(v4 + 0x30) = 1e+12f;
         i32(v4 + 0x40) = 0;
@@ -3298,6 +3315,9 @@ static void decomp_00354108(void) {
     const int32_t b = arg(1);
     const int32_t c = arg(2);
     const Num x0 = arg_f(0);
+#ifndef DECOMP_PARITY_TEST
+    if ((uint32_t)b >= 0x200u) return ret(2);  // legacy texcache has 512 slots; native textures stay resident
+#endif
     int32_t v16;
     int32_t v13 = self + b * 0x14 + 0x3C;
     f32(v13 + 8) = x0;
@@ -4011,7 +4031,7 @@ DECOMP_PORT(00355068, 0)
 static void decomp_00355098(void) {
     int32_t v2 = texture::bound();
     if (v2 == -1) return ret(0x428B08 /* "TEXTURE_NULL" */);
-    if ((uint32_t)v2 < (uint32_t)0x200) if (0 < i32(v2 * 0x44 + texture::list())) return ret(texture::list() + v2 * 0x44 + 4);
+    if ((uint32_t)v2 < (uint32_t)texture::kCount) if (0 < i32(v2 * 0x44 + texture::list())) return ret(texture::list() + v2 * 0x44 + 4);
     return ret(0x428B18 /* "(INVALID)" */);
 }
 DECOMP_PORT(00355098, 0)
@@ -4020,7 +4040,7 @@ DECOMP_PORT(00355098, 0)
 static void decomp_00355108(void) {
     const int32_t self = arg(0);
     if (self == -1) return ret(0x428B08 /* "TEXTURE_NULL" */);
-    if ((uint32_t)self < (uint32_t)0x200) if (0 < i32(self * 0x44 + texture::list())) return ret(texture::list() + self * 0x44 + 4);
+    if ((uint32_t)self < (uint32_t)texture::kCount) if (0 < i32(self * 0x44 + texture::list())) return ret(texture::list() + self * 0x44 + 4);
     return ret(0x428B18 /* "(INVALID)" */);
 }
 DECOMP_PORT(00355108, 0)
@@ -4029,7 +4049,7 @@ DECOMP_PORT(00355108, 0)
 static void decomp_00355178(void) {
     const int32_t self = arg(0);
     int32_t v3 = 0;
-    if ((uint32_t)self < (uint32_t)0x200) v3 = 0 < i32(self * 0x44 + texture::list());
+    if ((uint32_t)self < (uint32_t)texture::kCount) v3 = 0 < i32(self * 0x44 + texture::list());
     return ret(v3);
 }
 DECOMP_PORT(00355178, 0)
@@ -4098,7 +4118,7 @@ static void decomp_003552B0(void) {
     Frame frame(0x60);
     const int32_t self = arg(0);
     int32_t v14 = 0;
-    int32_t v16 = 0x1FF;
+    int32_t v16 = texture::kCount - 1;
     i32(0x4D2D3C) = self < 9;
     i32(0x4CD4AC) = 0;
     for (;;) {

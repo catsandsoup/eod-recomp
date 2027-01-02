@@ -53,10 +53,11 @@ struct Field {
     }
 };
 
-// The game's own places, and whether any two cars on them touch.
+// The game's own places, and whether any two cars on them touch or share an outline vertex.
 bool crowded(const Field &f) {
     std::vector<ring_spawn::Spot> spots;
     const size_t n = f.outline.size();
+    if (f.cars.size() > n) return true;  // more cars than outline vertices would stack cars on the same vertex
     const auto metal = [&](size_t i) { return ring_spawn::Size{f.cars[i].half_length - 0.5f, f.cars[i].half_width - 0.25f}; };   // no air
     for (size_t i = 0; i < f.cars.size(); ++i) {
         const size_t v = i * n / f.cars.size();

@@ -1,0 +1,31 @@
+[eve] event 0 recorded: 12 drivers, type 0
+[eve] event 1 recorded: 12 drivers, type 0
+[eve] event 0 recorded: 12 drivers, type 0
+[eve] event 1 recorded: 12 drivers, type 0
+[referee_parity_143a_test] passed=65 failed=0
+Test project /Users/monty/GitHub/eod-recomp/build
+    Start  30: EventRules
+    Start 149: netplay_event_completion
+    Start  35: frontend_menu
+    Start  49: referee_parity_143a
+1/4 Test #149: netplay_event_completion .........   Passed    0.00 sec
+2/4 Test  #49: referee_parity_143a ..............   Passed    0.00 sec
+3/4 Test  #35: frontend_menu ....................   Passed    0.70 sec
+4/4 Test  #30: EventRules .......................   Passed    4.13 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   4.13 sec
+Test project /Users/monty/GitHub/eod-recomp/build
+    Start 81: DecompAsymmetricEvents
+    Start 27: RingSpawn
+    Start 82: MultiTargetAsymmetricEvents
+    Start 28: DerbyRules
+1/4 Test #28: DerbyRules .......................   Passed    0.00 sec
+2/4 Test #27: RingSpawn ........................   Passed    0.22 sec
+3/4 Test #82: MultiTargetAsymmetricEvents ......   Passed    0.23 sec
+4/4 Test #81: DecompAsymmetricEvents ...........   Passed   26.64 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =  26.64 sec

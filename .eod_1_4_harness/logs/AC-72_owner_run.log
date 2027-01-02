@@ -1,0 +1,80 @@
+[CAREER_TRACE] +0ms fn=CareerInfoNew addr=0x002E00C8 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 info_ptr=0x01229D00
+[CAREER_TRACE] +21ms fn=CareerSaveLoaded addr=0x002E02F0 valid=0 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 status=0
+[CAREER_TRACE] +21ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 status=1
+[CAREER_TRACE] +6240ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0 status=2
+[CAREER_TRACE] +7602ms fn=CareerStart addr=0x002DDFB8 valid=1 cash=-1 earned=-1 rank=-1 garage=-1 parts=-1 slot=0 car_id=-1 area=9 texts=0x0 homes=0x0
+[CAREER_TRACE] +7602ms fn=CareerStartNew addr=0x002E0578 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 driver=
+[CAREER_TRACE] +7605ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 trigger=CareerSaveStore a3=0
+[CAREER_TRACE] +7657ms fn=CareerGarageCar addr=0x002E4280 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 query_slot=0 vehicle_id=865
+[CAREER_TRACE] +7657ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 ret_rank=99
+[CAREER_TRACE] +7936ms fn=HomeMaster addr=0x0016EF58 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x0 homes=0x0 self=0x07FFA620
+[CAREER_TRACE] +7992ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 prev_area=4294967295 new_area=0 zone=0 pending=0 driving=0
+[CAREER_TRACE] +9435ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=autosave_tick owned_hash=0xC994075FD8BD901E
+[CAREER_TRACE] +9435ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=CareerSaveStore a3=15406144
+[CAREER_TRACE] +9435ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 status=3
+[CAREER_TRACE] +9435ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 status=4
+[CAREER_TRACE] +9436ms fn=career_save_now addr=0x00000000 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 trigger=career_save_now profile_path=/Users/monty/Library/Application Support/EveOfDestruction/saves/profile.json
+[CAREER_TRACE] +44937ms fn=TownDo addr=0x0036A368 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 mode=0
+[CAREER_TRACE] +44938ms fn=CareerStartNew addr=0x002E0578 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 driver=
+[CAREER_TRACE] +44953ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 arg0=1
+[CAREER_TRACE] +44953ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x0 homes=0x0 infotext_id=0
+[CAREER_TRACE] +44953ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +45371ms fn=career_warp:teleport addr=0x0016F488 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 target_place=home (Career hub) target_area=0 from_area=9
+[CAREER_TRACE] +45387ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 prev_area=9 new_area=0 zone=0 pending=9 driving=0
+[CAREER_TRACE] +45404ms fn=TownDo addr=0x0036A368 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 mode=2
+[CAREER_TRACE] +45404ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 arg0=0
+[CAREER_TRACE] +49108ms fn=HomeBaseRepairScreen addr=0x0036BB20 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0
+[CAREER_TRACE] +49108ms fn=DialogOk addr=0x00271D08 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 title="Sorry" msg="This car has no damage."
+[CAREER_TRACE] +57015ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=0 texts=0x1 homes=0x0 arg0=0
+[CAREER_TRACE] +59084ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=9 texts=0x1 homes=0x0 prev_area=0 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +120427ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x83 homes=0x0 prev_area=9 new_area=3 zone=3 pending=9 driving=0
+[CAREER_TRACE] +120445ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x83 homes=0x0 infotext_id=2
+[CAREER_TRACE] +121228ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x87 homes=0x0 infotext_id=3
+[CAREER_TRACE] +127801ms fn=DialogOk addr=0x00271D08 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x8F homes=0x0 title="Sorry!" msg=""
+[CAREER_TRACE] +143683ms fn=DialogOk addr=0x00271D08 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x8F homes=0x0 title="Sorry!" msg=""
+[CAREER_TRACE] +148321ms fn=CareerSellCar addr=0x002E4298 valid=1 cash=75 earned=0 rank=99 garage=1 parts=0 slot=0 car_id=65 area=3 texts=0x8F homes=0x0 sell_slot=65
+[CAREER_TRACE] +148321ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=135 earned=60 rank=99 garage=0 parts=0 slot=0 car_id=65 area=3 texts=0x8F homes=0x0 amount=60 prev=75 next=19315908
+[CAREER_TRACE] +148321ms fn=CareerBuyCar addr=0x002E4370 valid=1 cash=135 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=3 texts=0x8F homes=0x0 buy_vehicle_id=5
+[CAREER_TRACE] +148321ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=3 texts=0x8F homes=0x0 amount=120
+[CAREER_TRACE] +148321ms fn=CareerGarageCar addr=0x002E4280 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=3 texts=0x8F homes=0x0 query_slot=0 vehicle_id=805
+[CAREER_TRACE] +148321ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 prev_area=3 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +149839ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 trigger=autosave_tick owned_hash=0xCE0BBF35112552B2
+[CAREER_TRACE] +149839ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 trigger=CareerSaveStore a3=15422784
+[CAREER_TRACE] +149839ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 status=3
+[CAREER_TRACE] +149839ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 status=4
+[CAREER_TRACE] +149841ms fn=career_save_now addr=0x00000000 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x8F homes=0x0 trigger=career_save_now profile_path=/Users/monty/Library/Application Support/EveOfDestruction/saves/profile.json
+[CAREER_TRACE] +156663ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=4 texts=0x8F homes=0x0 prev_area=9 new_area=4 zone=4 pending=9 driving=0
+[CAREER_TRACE] +156682ms fn=UpgraderEnter addr=0x0037ECB8 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=4 texts=0x8F homes=0x0
+[CAREER_TRACE] +156682ms fn=InfoTextShowOnce addr=0x00383A98 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=4 texts=0x8F homes=0x0 infotext_id=4
+[CAREER_TRACE] +159115ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0x9F homes=0x0 prev_area=4 new_area=9 zone=9 pending=9 driving=1
+[CAREER_TRACE] +173880ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=2 texts=0xDF homes=0x0 prev_area=9 new_area=2 zone=2 pending=9 driving=0
+[CAREER_TRACE] +175615ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 prev_area=2 new_area=9 zone=2 pending=2 driving=1
+[CAREER_TRACE] +176622ms fn=CareerDoEve addr=0x002DDC08 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 eve_arg=16
+[CAREER_TRACE] +435685ms fn=GarageAskRepair addr=0x003761E8 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 self=0x00000001
+[CAREER_TRACE] +556255ms fn=GarageAskRepair addr=0x003761E8 valid=1 cash=15 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 self=0x00000002
+[CAREER_TRACE] +563662ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=0 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 amount=15
+[CAREER_TRACE] +775636ms fn=GarageAskRepair addr=0x003761E8 valid=1 cash=0 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 self=0x00000003
+[CAREER_TRACE] +780658ms fn=CareerSpendMoney addr=0x002E1D48 valid=1 cash=-27 earned=60 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 amount=27
+[CAREER_TRACE] +932224ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=97 earned=184 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 amount=124 prev=-27 next=19315908
+[CAREER_TRACE] +932224ms fn=CareerAddMoney addr=0x002E1D60 valid=1 cash=129 earned=216 rank=99 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 amount=32 prev=97 next=19315908
+[CAREER_TRACE] +932224ms fn=CareerSetRank addr=0x002E0F20 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 prev_rank=99 new_rank=94
+[CAREER_TRACE] +932224ms fn=CareerGetPlayerRank addr=0x002E0F10 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 ret_rank=94
+[CAREER_TRACE] +932402ms fn=HomeMaster addr=0x0016EF58 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 self=0x07FFA620
+[CAREER_TRACE] +932456ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 prev_area=9 new_area=0 zone=0 pending=0 driving=0
+[CAREER_TRACE] +932464ms fn=TownDo addr=0x0036A368 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 mode=1
+[CAREER_TRACE] +933908ms fn=career_saves::autosave_tick addr=0x00000000 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=autosave_tick owned_hash=0x72A1DF2592714739
+[CAREER_TRACE] +933908ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=CareerSaveStore a3=15402816
+[CAREER_TRACE] +933908ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 status=3
+[CAREER_TRACE] +933908ms fn=CareerSaveLoaded addr=0x002E02F0 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 status=4
+[CAREER_TRACE] +933909ms fn=career_save_now addr=0x00000000 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=career_save_now profile_path=/Users/monty/Library/Application Support/EveOfDestruction/saves/profile.json
+[CAREER_TRACE] +936443ms fn=CareerSaveRun addr=0x00382380 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=CareerSaveRun
+[CAREER_TRACE] +936444ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=CareerSaveStore a3=36802636
+[CAREER_TRACE] +936445ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 arg0=0
+[CAREER_TRACE] +940731ms fn=CareerSaveRun addr=0x00382380 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=CareerSaveRun
+[CAREER_TRACE] +940731ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 trigger=CareerSaveStore a3=36802636
+[CAREER_TRACE] +944201ms fn=HomeBaseRepairScreen addr=0x0036BB20 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0
+[CAREER_TRACE] +965018ms fn=HomeBaseScreen addr=0x0036A550 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 arg0=0
+[CAREER_TRACE] +966052ms fn=DialogYesNo addr=0x00271D50 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=0 texts=0xDF homes=0x0 title="Exit Career?" msg="Are you sure you want to leave career mode?"
+[CAREER_TRACE] +966770ms fn=HomeDriver::Update:area_change addr=0x0016FE48 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 prev_area=0 new_area=9 zone=0 pending=0 driving=1
+[CAREER_TRACE] +967774ms fn=CareerEnd addr=0x002DE108 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0
+[CAREER_TRACE] +967774ms fn=CareerSaveStore addr=0x002E0138 valid=1 cash=129 earned=216 rank=94 garage=1 parts=0 slot=0 car_id=5 area=9 texts=0xDF homes=0x0 trigger=CareerSaveStore a3=14

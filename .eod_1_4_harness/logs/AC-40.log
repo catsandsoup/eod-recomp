@@ -1,0 +1,35 @@
+[cap_lifts_143a_test] passed=138 failed=0 elapsed_ms=0.002 unique_chassis=16 tex_slots=2048 model_nodes=32768 car_light_sets=128
+Test project /Users/monty/GitHub/eod-recomp/build
+    Start  30: EventRules
+    Start  27: RingSpawn
+    Start 149: netplay_event_completion
+    Start  55: phase6_input_mapping
+1/8 Test #149: netplay_event_completion .........   Passed    0.00 sec
+    Start  35: frontend_menu
+2/8 Test  #55: phase6_input_mapping .............   Passed    0.00 sec
+    Start  28: DerbyRules
+3/8 Test  #28: DerbyRules .......................   Passed    0.00 sec
+    Start  48: cap_lifts_143a
+4/8 Test  #48: cap_lifts_143a ...................   Passed    0.00 sec
+    Start  49: referee_parity_143a
+5/8 Test  #49: referee_parity_143a ..............   Passed    0.00 sec
+6/8 Test  #27: RingSpawn ........................   Passed    0.22 sec
+7/8 Test  #35: frontend_menu ....................   Passed    0.32 sec
+8/8 Test  #30: EventRules .......................   Passed    3.88 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =   3.89 sec
+Test project /Users/monty/GitHub/eod-recomp/build
+    Start 84: DecompParity-2
+    Start 85: DecompParity-3
+    Start 83: DecompParity-1
+    Start 86: DecompParity-4
+1/4 Test #86: DecompParity-4 ...................   Passed  129.64 sec
+2/4 Test #83: DecompParity-1 ...................   Passed  140.26 sec
+3/4 Test #85: DecompParity-3 ...................   Passed  146.67 sec
+4/4 Test #84: DecompParity-2 ...................   Passed  153.36 sec
+
+100% tests passed out of 4
+
+Total Test time (real) = 153.37 sec

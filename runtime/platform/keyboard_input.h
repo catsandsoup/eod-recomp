@@ -51,10 +51,19 @@ class Mapper {
 public:
     HostPadState read(const Keys &snapshot, Context ctx, bool racing, const std::vector<Binding> &bindings, bool focused = true, bool paintkit_active = false) {
         const Keys physical = focused ? snapshot : Keys{};
-        // Only menu action keys need release-to-rearm: held gas, steering and
-        // unchanged custom bindings must survive menu/countdown transitions.
-        if (initialized_ && ((racing && ctx != previous_context_) || racing != previous_racing_))
-            for (size_t k = 0; k < physical.size(); ++k) blocked_[k] = (k == 0x0d || k == 0x1b) && physical[k] && previous_[k];
+        // Decouple menu navigation vs. driving action keys across modal transitions (BUG-01/BUG-02):
+        // - Entering Driving from Menu: block held menu confirm/cancel/nav keys (Enter, Esc, Space,
+        //   Q, E, Arrows) until released, while letting held gas/steering (WASD) survive countdown.
+        // - Entering Menu/Title from Driving: block all held keys so held driving throttle/steer
+        //   never misfires menu navigation or instant confirm/cancel.
+        if (initialized_ && ((racing && ctx != previous_context_) || racing != previous_racing_)) {
+            const bool entering_menu = racing && ctx != Context::Driving && previous_context_ == Context::Driving;
+            for (size_t k = 0; k < physical.size(); ++k) {
+                const bool menu_key = (k == 0x0d || k == 0x1b || k == 0x20 || k == 'Q' || k == 'E' ||
+                                       (k >= 0x25 && k <= 0x28));
+                if ((entering_menu || menu_key) && physical[k] && previous_[k]) blocked_[k] = true;
+            }
+        }
         Keys keys{};
         for (size_t k = 0; k < keys.size(); ++k) {
             if (!physical[k]) blocked_[k] = false;

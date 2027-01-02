@@ -19,6 +19,7 @@
 
 #include "core/diff_harness.h"
 #include "match_rules.h"
+#include "netplay_hooks.h"
 #include "soccer_teams.h"
 #include "field_plan.h"
 #include "special_chassis.h"
@@ -1134,8 +1135,8 @@ void decomp_001597E8(void) {
     sw(master + kWrangleOffAiFlag, (diff < 2) ? 0u : 1u);
     if (diff == 3) {
         sw(master + kWrangleOffTimeLimit, 0x42340000u);  // 45.0f
-    } else if (diff == 4) {
-        sw(master + kWrangleOffTimeLimit, 0x41F00000u);  // 30.0f
+    } else if (diff >= 4) {
+        sw(master + kWrangleOffTimeLimit, 0x41F00000u);  // 30.0f (covers 4+ humans without falling back to 60s)
     } else {
         sw(master + kWrangleOffTimeLimit, 0x42700000u);  // 60.0f
     }
@@ -2303,15 +2304,37 @@ void f_00149AD8(void) {
     const uint32_t master = reg(4), rows = reg(5) + 0x10u;
     port_00149AD8();
     const hunt::Targets &h = gauntlet_hunt();
-    if (!h.extended()) return;
+    const uint32_t state = lwu(master + kGauntletOffState);
+    const int32_t count = lw(master + kGauntletOffCount);
+    if (!h.extended()) {
+        // Retail bug: a hearse wrecked after lap 1 still had progress > 0 while hunters had score 0,
+        // scoring a hearse wreck as a hearse win. When state == 0 (hearse wrecked), hunters win.
+        static const bool eod_diff_on = std::getenv("EOD_DIFF") != nullptr;
+        if (!eod_diff_on && state == 0u && count > 0) {
+            const int32_t hearse = lw(kGauntletSlotAddr);
+            for (int32_t i = 0; i < count; ++i) {
+                const uint32_t row = rows + static_cast<uint32_t>(i) * 12u;
+                sw(row + 4u, (i == hearse) ? 0u : 100u);
+                sw(row + 8u, (i == hearse) ? 0u : 1u);
+            }
+        }
+        return;
+    }
     const EEState saved = g_ee;
     for (int32_t i = 0; i < h.cars(); ++i) {
+        const uint32_t row = rows + static_cast<uint32_t>(i) * 12u;
+        if (state == 0u) {
+            // All targets wrecked: hunters win deterministically.
+            sw(row + 4u, h.has(i) ? 0u : 100u);
+            sw(row + 8u, h.has(i) ? 0u : 1u);
+            continue;
+        }
         if (!h.has(i)) continue;
         const SeenTarget seen(kGauntletSlotAddr, i);
         setu(4, master);
         call(f_0014A1C8, 0x00149B14u);
-        sw(rows + static_cast<uint32_t>(i) * 12u + 4u, reg(2));
-        sw(rows + static_cast<uint32_t>(i) * 12u + 8u, 0u);
+        sw(row + 4u, reg(2));
+        sw(row + 8u, 0u);
     }
     g_ee = saved;
 }
@@ -2454,7 +2477,24 @@ void f_0014B1F0(void) {
 void f_001645B0(void) { diff_run(0x001645B0u, decomp_001645B0, f_001645B0_orig); }
 void f_001597E8(void) {
     diff_run(0x001597E8u, decomp_001597E8, f_001597E8_orig);
-    if (const int s = match_rules::active().time_limit_s; s > 0) sw(reg(2) + kWrangleOffTimeLimit, fb(static_cast<float>(s)));
+    const uint32_t master = reg(2);
+    if (const int s = match_rules::active().time_limit_s; s > 0) {
+        sw(master + kWrangleOffTimeLimit, fb(static_cast<float>(s)));
+    } else if (netplay_hooks::event_active && netplay_hooks::event_active()) {
+        // Online/co-op: remove 1-4 local split-screen player-count divergence; all peers share
+        // consistent multi-human timer (60s default, or 45s/30s for 3 / 4+ online humans).
+        int32_t online_humans = 0;
+        const int32_t count = lw(master + kWrangleOffCount);
+        if (netplay_hooks::player_seat) {
+            for (int32_t i = 0; i < count; ++i)
+                if (netplay_hooks::player_seat(static_cast<uint32_t>(i))) ++online_humans;
+        }
+        if (online_humans >= 2) {
+            sw(master + kWrangleOffAiFlag, 1u);
+            const float limit_s = online_humans >= 4 ? 30.0f : (online_humans == 3 ? 45.0f : 60.0f);
+            sw(master + kWrangleOffTimeLimit, fb(limit_s));
+        }
+    }
 }
 void f_0015A4E8(void) {
     if (!wrangle_spawn_pose()) port_0015A4E8();  // retail group sizes keep the native line

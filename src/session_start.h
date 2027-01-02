@@ -215,3 +215,4 @@ extern "C" void f_00120FB8(void);   // EveHasMoreEvents: returns 0 after an onli
 
 // Aborts the active race/contest loop cleanly on the EE thread so GameDoSingle unwinds to 0x2A1298.
 void session_abort_event();
+bool session_career_exit_event();  // exit active Career Eve back to Home Base without quitting Career

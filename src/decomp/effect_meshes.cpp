@@ -902,10 +902,11 @@ static void decomp_00306978(void) {
     int32_t v252;
     v10 = 0;
     call(f_003A5FD0, 0x3069C8, 0x3DBFD8, 0, 0x50);
+    car_lights::clear_extra_sets();
     i32(frame.sp + 0x74) = frame.sp + 0x60;
     car_lights::set_count() = 0;
     for (;;) {
-        v30 = car_lights::set_count() < 0xA;
+        v30 = car_lights::set_count() < car_lights::kMaxSets;
         if (v30 == 0) break;
         v30 = v10 < call(f_00213260, 0x3071A4);
         if (v30 == 0) break;
@@ -1092,8 +1093,8 @@ L306E04:
                     v308 = i32(frame.sp + 0x70);
                     v309 = visual_car(v303 + 0x3D1C90);
                     car_lights::set_count() = v306 + 1;
-                    i32(v308) = v62;
-                    i32(v308 + 4) = v309;
+                    car_lights::set_set_entry(v306, v62, v309);
+                    (void)v308;
                     call(f_00134D60, 0x307174, v48);
                     v10 = i32(frame.sp + 0x78);
                     break;
@@ -1196,7 +1197,7 @@ static void decomp_003071E8(void) {
     if (v5 > 0) {
         v5 = 0x3DBFD8;
         for (;;) {
-            v13 = i32(v6 * 8 + v5);
+            v13 = car_lights::get_set_ptr(v6);
             if (!(call_f(f_002114B0, 0x307228) < 0.0f)) {
                 ++v6;
             } else {
@@ -1321,8 +1322,8 @@ static void decomp_00307390(void) {
     if (car_lights::set_count() > 0) {
         v29 = v6 * 8;
         for (;;) {
-            v32 = i32(v29 + 0x3DBFD8);
-            v36 = i32(i32(v29 + 0x3DBFDC) + 0x3C);
+            v32 = car_lights::get_set_ptr(v6);
+            v36 = i32(car_lights::get_set_car(v6) + 0x3C);
             call(f_0034F8D0, 0x307408, i32(v32 + 0x1A4));
             if (call(f_00363F48, 0x307410, i32(v32 + 0x1B0)) == 0) {
                 ++v6;
@@ -1437,7 +1438,7 @@ static void decomp_00307800(void) {
     call(f_0034DFE0, 0x30782C, 8);
     if (car_lights::on_screen_count() > 0) {
         for (;;) {
-            int32_t v21 = i32(i * 4 + 0x3DC028);
+            int32_t v21 = car_lights::get_on_screen(i);
             if (call(f_00308100, 0x307854, v21) == 0) {
                 v111 = car_lights::on_screen_count();
             } else {

@@ -9,6 +9,9 @@
 #include "port.h"
 #include "layout/track_effects.h"
 #include "layout/effects.h"
+#ifndef DECOMP_PARITY_TEST
+#include <vector>
+#endif
 
 extern "C" {
 void f_00119290(void), f_0012DC30(void), f_0012E870(void), f_0012F4F0(void), f_001326F8(void), f_00134D60(void), f_00134DD0(void);
@@ -22,6 +25,12 @@ void f_0039BD68(void), f_003A5FD0(void), f_003A7068(void), f_003A72D8(void);
 }
 
 using namespace decomp_lang;
+
+#ifndef DECOMP_PARITY_TEST
+namespace {
+std::vector<int32_t> g_track_effects_overflow;
+}  // namespace
+#endif
 
 // TrackEffectLoad
 static void decomp_00327968(void) {
@@ -167,6 +176,14 @@ L327C6C:
             if (i >= track_effects::count()) break;
         }
     }
+#ifndef DECOMP_PARITY_TEST
+    for (auto it = g_track_effects_overflow.begin(); it != g_track_effects_overflow.end(); ++it) {
+        if (*it == self) {
+            g_track_effects_overflow.erase(it);
+            return ret(0);
+        }
+    }
+#endif
     return tail(f_00331DF0, 0x423940 /* "trackefx: could not remove effect" */, i, 0x3E0000);
 }
 DECOMP_PORT(00327BB8, kDiffNoResult)
@@ -1575,9 +1592,14 @@ static void decomp_0032A428(void) {
     Frame frame(0x30);
     const int32_t self = arg(0);
     int32_t v8 = track_effects::count();
-    if (v8 >= 0x18) {
+    if (v8 >= track_effects::kInlineCap) {
+#ifdef DECOMP_PARITY_TEST
         call(f_00331DF0, 0x32A460, 0x423910 /* "trackefx: exceeded track effect limit of %d" */, 0x18);
         v8 = track_effects::count();
+#else
+        g_track_effects_overflow.push_back(self);
+        return ret(0x4AEFE8);
+#endif
     }
     track_effects::count() = v8 + 1;
     i32(v8 * 4 + 0x4AEFE8) = self;
@@ -1659,6 +1681,12 @@ static void decomp_0032A640(void) {
             if (v2 == 0) break;
         }
     }
+#ifndef DECOMP_PARITY_TEST
+    for (size_t oi = 0; oi < g_track_effects_overflow.size(); ++oi) {
+        const int32_t eff = g_track_effects_overflow[oi];
+        call_at(i32(i32(eff) + 0x14), 0x32A69C, eff);
+    }
+#endif
     i32(0x3DC16C) = 0;
     return ret(v2);
 }
@@ -1684,6 +1712,12 @@ static void decomp_0032A6D0(void) {
                 if (v17 == 0) break;
             }
         }
+#ifndef DECOMP_PARITY_TEST
+        for (size_t oi = 0; oi < g_track_effects_overflow.size(); ++oi) {
+            const int32_t eff = g_track_effects_overflow[oi];
+            call_at(i32(i32(eff) + 0x10), 0x32A760, eff, r10);
+        }
+#endif
         i32(0x3DC168) = 0;
     } else {
         v17 = 1;
@@ -1709,6 +1743,12 @@ static void decomp_0032A798(void) {
             if (v2 == 0) break;
         }
     }
+#ifndef DECOMP_PARITY_TEST
+    for (size_t oi = 0; oi < g_track_effects_overflow.size(); ++oi) {
+        const int32_t eff = g_track_effects_overflow[oi];
+        call_at(i32(i32(eff) + 0xC), 0x32A7F4, eff);
+    }
+#endif
     i32(0x3DC170) = 0;
     return ret(v2);
 }
@@ -1726,6 +1766,9 @@ static void decomp_0032A830(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x32A84C, 0x4AEFE8, 0, 0x60);
     track_effects::count() = 0;
+#ifndef DECOMP_PARITY_TEST
+    g_track_effects_overflow.clear();
+#endif
     return ret(v7);
 }
 DECOMP_PORT(0032A830, kDiffNoResult)

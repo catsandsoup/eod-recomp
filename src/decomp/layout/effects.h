@@ -79,8 +79,67 @@ inline I32 count() { return i32(0x3DC060); }
 }  // namespace decomp_lang::static_shadows
 
 namespace decomp_lang::car_lights {
-inline I32 set_count() { return i32(0x3DBFCC); }                   // kinds of car with lights read so far; [limit] 10
-inline I32 on_screen_count() { return i32(0x3DBFD0); }             // lights drawn on the screen this picture; [limit] 8
+#ifdef DECOMP_PARITY_TEST
+constexpr int32_t kMaxSets = 10;
+constexpr int32_t kMaxOnScreen = 8;
+#else
+constexpr int32_t kMaxSets = 128;      // lifted from retail 10
+constexpr int32_t kMaxOnScreen = 64;   // lifted from retail 8
+#endif
+inline I32 set_count() { return i32(0x3DBFCC); }                   // kinds of car with lights read so far
+inline I32 on_screen_count() { return i32(0x3DBFD0); }             // lights drawn on the screen this picture
+#ifndef DECOMP_PARITY_TEST
+inline int32_t g_extra_set_ptr[kMaxSets] = {};
+inline int32_t g_extra_set_car[kMaxSets] = {};
+inline int32_t g_extra_on_screen[kMaxOnScreen] = {};
+#endif
+inline int32_t get_set_ptr(int32_t idx) {
+#ifndef DECOMP_PARITY_TEST
+    if (idx >= 10) return (idx < kMaxSets) ? g_extra_set_ptr[idx] : 0;
+#endif
+    return i32(idx * 8 + 0x3DBFD8);
+}
+inline int32_t get_set_car(int32_t idx) {
+#ifndef DECOMP_PARITY_TEST
+    if (idx >= 10) return (idx < kMaxSets) ? g_extra_set_car[idx] : 0;
+#endif
+    return i32(idx * 8 + 0x3DBFD8 + 4);
+}
+inline void set_set_entry(int32_t idx, int32_t ptr, int32_t car) {
+#ifndef DECOMP_PARITY_TEST
+    if (idx >= 10) {
+        if (idx < kMaxSets) { g_extra_set_ptr[idx] = ptr; g_extra_set_car[idx] = car; }
+        return;
+    }
+#endif
+    i32(idx * 8 + 0x3DBFD8) = ptr;
+    i32(idx * 8 + 0x3DBFD8 + 4) = car;
+}
+inline void clear_extra_sets() {
+#ifndef DECOMP_PARITY_TEST
+    for (int32_t i = 10; i < kMaxSets; ++i) { g_extra_set_ptr[i] = 0; g_extra_set_car[i] = 0; }
+#endif
+}
+inline int32_t get_on_screen(int32_t idx) {
+#ifndef DECOMP_PARITY_TEST
+    if (idx >= 8) return (idx < kMaxOnScreen) ? g_extra_on_screen[idx] : 0;
+#endif
+    return i32(idx * 4 + 0x3DC028);
+}
+inline void set_on_screen(int32_t idx, int32_t ptr) {
+#ifndef DECOMP_PARITY_TEST
+    if (idx >= 8) {
+        if (idx < kMaxOnScreen) g_extra_on_screen[idx] = ptr;
+        return;
+    }
+#endif
+    i32(idx * 4 + 0x3DC028) = ptr;
+}
+inline void clear_extra_on_screen() {
+#ifndef DECOMP_PARITY_TEST
+    for (int32_t i = 8; i < kMaxOnScreen; ++i) g_extra_on_screen[i] = 0;
+#endif
+}
 }  // namespace decomp_lang::car_lights
 
 namespace decomp_lang::car_flags {
@@ -94,7 +153,8 @@ inline I32 waiting() { return i32(0x3D94F0); }                     // flares in 
 }  // namespace decomp_lang::flares
 
 namespace decomp_lang::track_effects {
-inline I32 count() { return i32(0x3DC164); }                       // in the list at 0x4AEFE8; [limit] 24
+constexpr int32_t kInlineCap = 0x18;                               // 24 inline in 0x4AEFE8 + host overflow
+inline I32 count() { return i32(0x3DC164); }                       // inline count in 0x4AEFE8
 }  // namespace decomp_lang::track_effects
 
 namespace decomp_lang::flipbooks {

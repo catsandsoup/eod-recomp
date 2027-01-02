@@ -6,7 +6,11 @@
 // Table entry, 20 bytes. [limit] 16,384 entries (0x50000 bytes, "model_node"), made by ModelTableBegin (0x34D1F8) at the start, checked for
 // leftovers by ModelTableEnd (0x34D088). ModelInstance (0x34BB10) finds an entry with the same file and scene or takes the first free one.
 namespace decomp_lang::model {
+#ifdef DECOMP_PARITY_TEST
 constexpr int32_t kSize = 0x14, kCount = 0x4000;
+#else
+constexpr int32_t kSize = 0x14, kCount = 0x8000;  // 32,768 nodes (lifted from retail 16,384)
+#endif
 inline I32 table() { return i32(0x4C96C0); }             // [pointer]
 inline I32 surface_nodes() { return i32(0x4C96C4); }     // [pointer] "surf_node", 0xF000 bytes
 inline I32 used(int32_t self) { return i32(self); }      // 1 = taken
@@ -34,5 +38,6 @@ inline F32 high_z(int32_t self) { return f32(self + 0x3C); }
 // Texture swaps, 44 bytes each at 0xBB000: in models of scene +0x10, the texture named at +0 (16 letters) is replaced by the one named at
 // +0x14. [limit] nothing checks the room. Copied as a whole by TextureSwapsAdd (0x34CA70).
 namespace decomp_lang::texture_swap {
+constexpr int32_t kCapacity = 1024;  // battle_layout::kTexRemapCap (0xBB000..0xC5FFF)
 inline I32 count() { return i32(0x4CA6E0); }
 }  // namespace decomp_lang::texture_swap

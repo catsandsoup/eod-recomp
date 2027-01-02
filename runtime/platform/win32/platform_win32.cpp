@@ -699,8 +699,12 @@ void platform_get_controller(int port, HostPadState *out) {
                 if (b & m.x) out->buttons |= m.btn;
             const bool driving = win32_keyboard_context() == keyboard_input::Context::Driving;
             const bool modern_pad = pad_mapping::should_use_modern_triggers(driving, menu_open);
+            static pad_mapping::ModalTransitionGuard s_win32_modal_guard[4];
+            uint8_t lt = xs.Gamepad.bLeftTrigger;
+            uint8_t rt = xs.Gamepad.bRightTrigger;
+            s_win32_modal_guard[static_cast<size_t>(port) & 3u].filter(out->buttons, lt, rt, modern_pad, 30);
             pad_mapping::apply_gamepad_driving_layout(
-                *out, xs.Gamepad.bLeftTrigger, xs.Gamepad.bRightTrigger,
+                *out, lt, rt,
                 modern_pad, g_config.drive_pad, 30);
             auto axis = [](SHORT v, bool invert) {
                 int a = (v + 32768) >> 8;

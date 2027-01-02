@@ -251,9 +251,16 @@ class RacePages final : public ScreenPage {
             if (s_.is_host) g.items.push_back(line("end_event", "End race", [this] {
                 open({.title = "End race for everyone?", .text = "All players go back to the lobby.", .options = {{"Cancel", "", {}}, {"End race", "", [this] { send(CK::EndEvent); go_on(); }, true}}, .back = "Cancel"});
             }));
-        } else if (!career) g.items.push_back(line("restart", "Restart race", [this] {
-            open({.title = "Restart race?", .text = "The race starts over.", .options = {{"Resume", "", [this] { go_on(); }}, {"Restart", "", [this] { send(CK::InstantRematch); go_on(); }}}, .back = "Close"});
-        }));
+        } else if (career) {
+            g.items.push_back(line("exit_event", "Exit Event", [this] {
+                open({.title = "Exit Event?", .text = "Return to Home Base. You forfeit this event.",
+                      .options = {{"Cancel", "", {}}, {"Exit Event", "", [this] { send(CK::CareerExitEvent); go_on(); }, true}}, .back = "Cancel"});
+            }));
+        } else {
+            g.items.push_back(line("restart", "Restart race", [this] {
+                open({.title = "Restart race?", .text = "The race starts over.", .options = {{"Resume", "", [this] { go_on(); }}, {"Restart", "", [this] { send(CK::InstantRematch); go_on(); }}}, .back = "Close"});
+            }));
+        }
         g.items.push_back(line("settings", "Settings", [this] { menu_->select_home_nav(5); }));
         g.items.push_back(line("cheats", "Cheats", [this] { menu_->select_home_nav(6); }));
         g.items.push_back(line("stuck", "Force quit", [this] { ask_stuck(); }));

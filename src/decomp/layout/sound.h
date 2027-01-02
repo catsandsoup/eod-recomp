@@ -49,7 +49,8 @@ inline I32 waits(int32_t self) { return i32(self + 0x8); }             // SoundM
 inline I32 sounds(int32_t self) { return i32(self + 0x10); }           // [pointer] all sounds, 2048
 inline I32 sound_count(int32_t self) { return i32(self + 0x14); }
 inline I32 mixer(int32_t self) { return i32(self + 0x160); }           // [pointer] makes the sounds
-inline I32 dying_count(int32_t self) { return i32(self + 0x564); }     // in the list at +0x164: sounds deleted once they have stopped; [limit] 256
+inline I32 dying_count(int32_t self) { return i32(self + 0x564); }     // in the list at +0x164: sounds deleted once they have stopped; [limit] 256 inline + host overflow
+constexpr int32_t kInlineDyingCap = 0x100;
 inline I32 replaced_count(int32_t self) { return i32(self + 0x56C); }  // in the list at +0x568: at most one
 inline I32 asked_file(int32_t self) { return i32(self + 0x570); }      // another thread wants a sound made: the sound thread makes it
 inline I32 asked_class(int32_t self) { return i32(self + 0x574); }

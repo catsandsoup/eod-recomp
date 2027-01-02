@@ -236,7 +236,9 @@ std::vector<Row> rank(uint32_t t, uint32_t extra) {
     std::vector<size_t> order(rows.size());
     for (size_t i = 0; i < order.size(); ++i) order[i] = i;
     std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        return rows[a].points != rows[b].points ? rows[a].points > rows[b].points : place_sum[a] < place_sum[b];
+        if (rows[a].points != rows[b].points) return rows[a].points > rows[b].points;
+        if (place_sum[a] != place_sum[b]) return place_sum[a] < place_sum[b];
+        return rows[a].id < rows[b].id;  // canonical tie-break across peers
     });
     std::vector<Row> ranked;
     ranked.reserve(rows.size());

@@ -629,6 +629,15 @@ if(BUILD_TESTING)
     target_link_libraries(vfs_dev_stream_on_test PRIVATE Threads::Threads)
   endif()
   add_test(NAME vfs_and_iso_142_dev_stream_on COMMAND vfs_dev_stream_on_test)
+  # Milestone 1.4.3a: Retail Cap Lifts (AC-40), Referee Parity (AC-51), Input Decoupling & Career Exit Event
+  add_executable(cap_lifts_143a_test tests/cap_lifts_143a_test.cpp)
+  target_include_directories(cap_lifts_143a_test PRIVATE src runtime runtime/include)
+  add_test(NAME cap_lifts_143a COMMAND cap_lifts_143a_test)
+
+  add_executable(referee_parity_143a_test tests/referee_parity_143a_test.cpp
+                 src/eve_tracker.cpp src/netplay_car.cpp)
+  target_include_directories(referee_parity_143a_test PRIVATE src runtime runtime/include)
+  add_test(NAME referee_parity_143a COMMAND referee_parity_143a_test)
   add_executable(moved_tables_test tests/moved_tables_test.cpp)
   add_test(NAME moved_tables COMMAND moved_tables_test ${CMAKE_SOURCE_DIR}/src/decomp)
   set_tests_properties(observability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")

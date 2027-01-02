@@ -20,7 +20,7 @@ static void decomp_00307B90(void) {
     Frame frame(0x90);
     const int32_t self = arg(0);
     const int32_t b = arg(1);
-    int32_t v13 = car_lights::on_screen_count() < 8;
+    int32_t v13 = car_lights::on_screen_count() < car_lights::kMaxOnScreen;
     if (v13 != 0) {
         v13 = call(f_001326F8, 0x307BD8, i32(0x3DBFC8));
         if (v13 != 0) {
@@ -56,7 +56,7 @@ static void decomp_00307B90(void) {
                     i32(v43 + 0x20) = call_at(v115, 0x307D20, v52, 0x4215C0 /* "min_lap" */, v112);
                 }
                 int32_t v120 = car_lights::on_screen_count();
-                i32(v35 * 4 + 0x3DC028) = v43;
+                car_lights::set_on_screen(v35, v43);
                 car_lights::on_screen_count() = v120 + 1;
             }
             v13 = call(f_00134D60, 0x307D50, v23);
@@ -83,7 +83,7 @@ static void decomp_00307DA8(void) {
     if (v1 > 0) {
         v1 = 0x3DBFD8;
         for (;;) {
-            int32_t v6 = i32(v2 * 8 + v1);
+            int32_t v6 = car_lights::get_set_ptr(v2);
             int32_t i = 0;
             if (i32(v6 + 0x1B0) <= 0) {
                 ++v2;
@@ -119,7 +119,7 @@ static void decomp_00307E38(void) {
     int32_t i = 0;
     if (car_lights::set_count() > 0) {
         for (;;) {
-            int32_t v15 = i32(i * 8 + 0x3DBFD8);
+            int32_t v15 = car_lights::get_set_ptr(i);
             int32_t v16 = car_lights::set_count();
             if (v15 != 0) {
                 call(f_003081C0, 0x307E8C, v15, 3);
@@ -131,10 +131,11 @@ static void decomp_00307E38(void) {
     }
     int32_t j = 0;
     int32_t v27 = call(f_003A5FD0, 0x307EC4, 0x3DBFD8, 0, 0x50);
+    car_lights::clear_extra_sets();
     car_lights::set_count() = 0;
     if (car_lights::on_screen_count() > 0) {
         for (;;) {
-            int32_t v35 = i32(j * 4 + 0x3DC028);
+            int32_t v35 = car_lights::get_on_screen(j);
             int32_t v36 = car_lights::on_screen_count();
             if (v35 != 0) {
                 call(f_00308170, 0x307EF4, v35, 3);
@@ -145,6 +146,7 @@ static void decomp_00307E38(void) {
             if (v27 == 0) break;
         }
     }
+    car_lights::clear_extra_on_screen();
     car_lights::on_screen_count() = 0;
     return ret(v27);
 }
@@ -154,6 +156,7 @@ DECOMP_PORT(00307E38, kDiffNoResult)
 static void decomp_00307F28(void) {
     Frame frame(0x10);
     int32_t v7 = call(f_003A5FD0, 0x307F44, 0x3DC028, 0, 0x20);
+    car_lights::clear_extra_on_screen();
     car_lights::on_screen_count() = 0;
     return ret(v7);
 }
@@ -166,7 +169,7 @@ static void decomp_00307F58(void) {
     int32_t i = 0;
     if (v5 > 0) {
         for (;;) {
-            int32_t v13 = i32(i * 4 + 0x3DC028);
+            int32_t v13 = car_lights::get_on_screen(i);
             int32_t v14 = car_lights::on_screen_count();
             if (v13 != 0) {
                 call(f_00308170, 0x307FA4, v13, 3);
@@ -177,6 +180,7 @@ static void decomp_00307F58(void) {
             if (v5 == 0) break;
         }
     }
+    car_lights::clear_extra_on_screen();
     car_lights::on_screen_count() = 0;
     return ret(v5);
 }
@@ -190,7 +194,7 @@ static void decomp_00307FD8(void) {
     if (v1 > 0) {
         v1 = 0x3DBFD8;
         for (;;) {
-            int32_t v6 = i32(v2 * 8 + v1);
+            int32_t v6 = car_lights::get_set_ptr(v2);
             int32_t i = 0;
             if (i32(v6 + 0x1B0) <= 0) {
                 ++v2;
@@ -226,7 +230,7 @@ static void decomp_00308068(void) {
     int32_t i = 0;
     if (car_lights::set_count() > 0) {
         for (;;) {
-            int32_t v13 = i32(i * 8 + 0x3DBFD8);
+            int32_t v13 = car_lights::get_set_ptr(i);
             int32_t v14 = car_lights::set_count();
             if (v13 != 0) {
                 call(f_003081C0, 0x3080B4, v13, 3);
@@ -237,6 +241,7 @@ static void decomp_00308068(void) {
         }
     }
     int32_t v24 = call(f_003A5FD0, 0x3080E4, 0x3DBFD8, 0, 0x50);
+    car_lights::clear_extra_sets();
     car_lights::set_count() = 0;
     return ret(v24);
 }

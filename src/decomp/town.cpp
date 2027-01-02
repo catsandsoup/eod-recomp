@@ -692,6 +692,9 @@ L36A4E0:
         v37 = 1;
         if (v81 != 0) continue;
 L36A4CC:
+#ifndef DECOMP_PARITY_TEST
+        if (v35 < 0) break;  // Negative cancel/exit mode (e.g. -2): unwind cleanly to L36A504
+#endif
         call(f_00331DF0, 0x36A4DC, 0x42AF60 /* "MainMenu: Wasn't expecting MainMenuID mode %d here" */, v35);
         goto L36A4DC;
     }

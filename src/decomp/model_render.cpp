@@ -269,7 +269,7 @@ static void decomp_0034B818(void) {
         }
         v8 = v23;
 L34B928:
-        v62 = v8 < 0x4000;
+        v62 = v8 < model::kCount;
         if (v62 == 0) return ret(v62);
     }
 }
@@ -446,13 +446,13 @@ L34BC08:
         } else {
             v9 += 5;
             if (model::scene(v29) == c) {
-                v44 = v9 < 0x4000;
+                v44 = v9 < model::kCount;
                 if (model::file(v29) != b) goto L34BC48;
                 v33 = model::shares(v29);
                 goto L34BC30;
             }
         }
-        v44 = v9 < 0x4000;
+        v44 = v9 < model::kCount;
 L34BC48:
         v17 += 0x64;
         if (v44 != 0) continue;
@@ -463,7 +463,7 @@ L34BC48:
             if (i32(v52) != 0) {
                 ++i;
                 v49 += 0x14;
-                if (i >= 0x4000) {
+                if (i >= model::kCount) {
                     call(f_00331DF0, 0x34BD68, 0x428688 /* "Can't build model! (Increase MAX_MODELS)" */, v17, v30, v9, 0x4D0000);
                     v26 = -1;
                     return ret(v26);
@@ -616,6 +616,13 @@ static void decomp_0034CA70(void) {
             if (v5 != 0) i32(v5) = -1;
             int32_t v7 = texture_swap::count();
             --b;
+#ifndef DECOMP_PARITY_TEST
+            if ((uint32_t)v7 >= (uint32_t)texture_swap::kCapacity) {
+                v1 += 0x2C;
+                if (b <= 0) break;
+                continue;
+            }
+#endif
             v14 = v7 * 0x2C + 0xBB000;
             uint64_t v16 = u64(v1 + 8);
             uint64_t v17 = u64(v1 + 0x10);
@@ -920,7 +927,7 @@ static void decomp_0034D088(void) {
         int32_t v72 = v12 + 7;
         if (i32(v10 + model::table() + 0x8C) != 0) call(f_00331E48, 0x34D198, 0x428548 /* "mrModelEnd: model %d not destroyed" */, v72);
         v12 += 8;
-        v77 = v12 < 0x4000;
+        v77 = v12 < model::kCount;
         v10 += 0xA0;
         if (v77 == 0) {
             int32_t v78 = model::surface_nodes();
@@ -943,9 +950,9 @@ DECOMP_PORT_INSIDE(0034D088, kDiffNoResult)
 // ModelTableBegin
 static void decomp_0034D1F8(void) {
     Frame frame(0x30);
-    model::table() = call(f_0012E7D0, 0x34D21C, 0x50000, 0x428528 /* "model_node" */);
+    model::table() = call(f_0012E7D0, 0x34D21C, model::kCount * model::kSize, 0x428528 /* "model_node" */);
     model::surface_nodes() = call(f_0012E7D0, 0x34D230, 0xF000, 0x428538 /* "surf_node" */);
-    call(f_003A5FD0, 0x34D24C, model::table(), 0, 0x50000);
+    call(f_003A5FD0, 0x34D24C, model::table(), 0, model::kCount * model::kSize);
     call(f_003A5FD0, 0x34D260, 0x4C96D0, 0, 0x1000);
     i32(frame.sp) = 0;
     f32(frame.sp + 4) = -1.0f;
