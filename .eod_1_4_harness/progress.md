@@ -15,9 +15,10 @@
 | `1.4.3a` | Retail Cap Lifts, Referee & Input Fixes (`AC-40`, `AC-51`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3b` | Native Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync (`AC-31`–`AC-39`, `AC-57`, `AC-58`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3c` | Eve Barrier, Paint/Cosmetics Busy-State, Proximity Voice, MOTD, `ops.sql` & HUD (`AC-18`–`AC-23`, `AC-41`–`AC-56`, `AC-59`, `AC-60`, `AC-68`, `AC-71`) | `PENDING` | — | `PENDING` | — |
+| `1.4.3c (SQL)` | Cloud Worker Task 1: `tools/crash_server/ops.sql` + `tests/ops_sql_test.sh` (`AC-71` + Online Save Auth) | `UNVERIFIED_ENV` (`LOCAL_CI` PASS) | Cloud Worker (Task 1) | `APPROVE_MILESTONE` | `milestone(1.4.3-ops)` |
 | `v1.4 Release` | Delete `.eod_1_4_harness/`, bump `VERSION` `1.3` → `1.4`, Final Gate & Human Sign-Off | `PENDING` | — | `PENDING` | — |
 
-## Phase 0 Notes & Dead Ends
-- 10 `MISMATCH` items logged verbatim in `.eod_1_4_harness/phase0_audit.md` (Section 1).
-- Live Supabase (`eod-crash-reports`) inspected read-only: identified `ucrtbase.dll!strlen+0x10` receiving inline SSO `"Opponent"` (`0x746e656e6f70704f`) in `eod.exe+0x38e69a0`, OBS/RTSS Vulkan layer crash in `eod.exe+0x3e91211`, Paint Studio `0xC00` stride copy AV in `eod.exe+0x1d4db02`, confirmed `GarageAskRepair` (`0x003761E8`) `-1` panic on disk, and pinpointed macOS `MVKImagePlane::initSubresources` `SIGABRT` to `gs::hw::draw_overlay` → `vkgs::Context::CreateTexture2D`.
-- No source, CMake, SQL, or doc files modified; no builds or MCP runs attempted in headless cloud sandbox.
+## Phase 0 & Cloud Worker Notes
+- **Phase 0:** 10 `MISMATCH` items logged verbatim in `.eod_1_4_harness/phase0_audit.md` (Section 1); 9 Pre-Implementation Grill decisions signed off in Section 6; pushed on `v1.4` (`961a83c`).
+- **Cloud Worker Task 1 (`ops.sql`, `AC-71`):** Authored idempotent `tools/crash_server/ops.sql` and pure-bash throwaway Postgres 16 test `tests/ops_sql_test.sh`. All 7 checks + 2-pass idempotency passed (exit code 0, verbatim output in `.eod_1_4_harness/logs/AC-71.log`). Fresh read-only Evaluator returned `APPROVE_MILESTONE` (0 blocking defects; 2 optional hardening notes logged). Status remains `UNVERIFIED_ENV` until owner applies `ops.sql` to live Supabase.
+
