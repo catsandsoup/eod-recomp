@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <array>
 #include <cctype>
 #include <chrono>
@@ -640,4 +641,45 @@ DiscResult disc_import(const std::string &source0, const std::string &dest, cons
     return DiscResult();
 } catch (const fs::filesystem_error &e) {
     return result(DiscStatus::IoError, "Could not access the selected disc or installation folder: " + e.code().message());
+}
+
+namespace {
+std::mutex g_drop_mtx;
+std::string g_pending_drop_path;
+}  // namespace
+
+bool disc_is_drop_candidate(const char *path) {
+    if (!path || !*path) return false;
+    std::string s(path);
+    // Reject URLs (handled by join_link::receive).
+    if (s.find("://") != std::string::npos) return false;
+    std::string low = s;
+    for (char &c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (low.ends_with(".iso") || low.ends_with(".bin") || low.ends_with(".cue")) return true;
+    std::error_code ec;
+    const fs::path p = host_path(s);
+    if (fs::is_directory(p, ec)) {
+        for (const auto &entry : fs::directory_iterator(p, fs::directory_options::skip_permission_denied, ec)) {
+            if (ec) break;
+            std::string name = entry.path().filename().string();
+            for (char &c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (name == "slus_209.10") return true;
+        }
+    }
+    return false;
+}
+
+bool disc_drop_receive(const char *path) {
+    if (!disc_is_drop_candidate(path)) return false;
+    std::lock_guard<std::mutex> lk(g_drop_mtx);
+    g_pending_drop_path = path;
+    return true;
+}
+
+bool disc_drop_take(std::string &out_path) {
+    std::lock_guard<std::mutex> lk(g_drop_mtx);
+    if (g_pending_drop_path.empty()) return false;
+    out_path.swap(g_pending_drop_path);
+    g_pending_drop_path.clear();
+    return true;
 }

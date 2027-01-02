@@ -336,10 +336,10 @@ bool AsyncFile::read(std::uint64_t offset, std::span<std::byte> dst, ReadCallbac
 std::string app_data_dir() {
     if (const char* o = std::getenv("EOD_APP_SUPPORT"); o && *o) return o;
 #if defined(__APPLE__)
-    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/Library/Application Support/TDEODRecomp";
+    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/Library/Application Support/EveOfDestruction";
 #else
-    if (const char* x = std::getenv("XDG_DATA_HOME"); x && *x) return std::string(x) + "/TDEODRecomp";
-    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/.local/share/TDEODRecomp";
+    if (const char* x = std::getenv("XDG_DATA_HOME"); x && *x) return std::string(x) + "/EveOfDestruction";
+    if (const char* h = std::getenv("HOME"); h && *h) return std::string(h) + "/.local/share/EveOfDestruction";
 #endif
     return {};
 }

@@ -268,7 +268,7 @@ std::string app_data_dir() {
         return s;
     };
     if (const wchar_t* o = _wgetenv(L"EOD_APP_SUPPORT"); o && *o) return utf8(o);
-    if (const wchar_t* l = _wgetenv(L"LOCALAPPDATA"); l && *l) return utf8(l) + "\\TDEODRecomp";
+    if (const wchar_t* l = _wgetenv(L"LOCALAPPDATA"); l && *l) return utf8(l) + "\\EveOfDestruction";
     return {};
 }
 

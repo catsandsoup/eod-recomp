@@ -1,0 +1,3 @@
+[AC-16] PASS EOD_DEV_ASSET_STREAM=OFF compiled_out=100% retail_base_resolve=ok
+[AC-15] PASS disc_find=ok drag_drop_routing=ok
+vfs_and_iso_142_test: passed=24 failed=0

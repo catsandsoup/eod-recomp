@@ -34,7 +34,7 @@ static void error(const std::string &s) {
 std::string mac_app_support() {
     if (const char *p = getenv("EOD_APP_SUPPORT")) return p;
     NSString *p = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
-    return std::string(p.UTF8String) + "/TDEODRecomp";
+    return std::string(p.UTF8String) + "/EveOfDestruction";
 }
 
 // The one player-facing content root. It is composed offline by

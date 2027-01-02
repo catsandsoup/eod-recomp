@@ -1,0 +1,5 @@
+=== AC-17 Terminology & Missing-ISO Prompt Verification ===
+forbidden_hits=0
+runtime/main.cpp:512:    overlay_show_error(disc ? "Bring your game" : "Game content problem", problem, disc, disc ? install_disc : nullptr);
+runtime/ui/setup_screen.cpp:153:            return Words{.title = "Bring your game", .text = menu_->error_message(), .meta = "Needs 2 GB of free space"};
+ok

@@ -15,6 +15,7 @@
 #include "../../src/mutator_presets.h"
 #include "../../src/native_save.h"
 #include "../../src/special_events.h"
+#include "../../src/updater_service.h"
 #include "event_pictures.h"
 #include "menu_pictures.h"
 #include "page_kit.h"
@@ -131,6 +132,7 @@ std::string track_picture(const std::string &name) {
 }
 
 enum class View { Home, Race, Pick, Rules, Join };
+enum { AreaUpdaterUpdate = AreaRow + 1, AreaUpdaterLater, AreaMotdDismiss };
 
 struct Cell {
     std::string id;           // what it is, and its id in the accessibility tree
@@ -779,6 +781,55 @@ class Play final : public HubPage, page_kit::Kit {
     }
     void shelf_input(const Input &in) {
         if (tab_keys(in)) return;
+        if (view_ == View::Home && in.click) {
+            if (hit(in, AreaUpdaterUpdate)) {
+                sound_ = Sound::Select;
+                eod::updater::global_service().start_stage_download_async();
+                return;
+            }
+            if (hit(in, AreaUpdaterLater)) {
+                sound_ = Sound::Back;
+                eod::updater::global_service().defer_update_banner();
+                return;
+            }
+            if (hit(in, AreaMotdDismiss) && !active_motd_id_.empty()) {
+                sound_ = Sound::Back;
+                eod::updater::global_service().dismiss_motd(active_motd_id_);
+                active_motd_id_.clear();
+                return;
+            }
+        }
+        if (view_ == View::Home && in.details) {
+            const auto usnap = eod::updater::global_service().poll_snapshot(
+                menu_->over_race(), eod::updater::global_service().paint_shop_blocked());
+            if (usnap.show_update_banner && usnap.state == eod::updater::UpdateState::UpdateAvailable) {
+                sound_ = Sound::Select;
+                Dialog d{.title = "UPDATE " + usnap.available_version,
+                         .text = "Download the update in the background, or defer until later.",
+                         .focus = 0};
+                d.options.push_back({"Update", "Download now", [] {
+                    eod::updater::global_service().start_stage_download_async();
+                }});
+                d.options.push_back({"Later", "Remind me next time", [] {
+                    eod::updater::global_service().defer_update_banner();
+                }});
+                if (usnap.show_motd && usnap.active_motd.has_value()) {
+                    const std::string mid = usnap.active_motd->id;
+                    d.options.push_back({"Dismiss notice", usnap.active_motd->title, [this, mid] {
+                        eod::updater::global_service().dismiss_motd(mid);
+                        active_motd_id_.clear();
+                    }});
+                }
+                open(std::move(d));
+                return;
+            }
+            if (usnap.show_motd && usnap.active_motd.has_value()) {
+                sound_ = Sound::Back;
+                eod::updater::global_service().dismiss_motd(usnap.active_motd->id);
+                active_motd_id_.clear();
+                return;
+            }
+        }
         auto &p = place();
         bool accept = in.accept;
         const bool race = view_ == View::Race;
@@ -890,6 +941,7 @@ class Play final : public HubPage, page_kit::Kit {
     int line_ = 0, cols_ = 5;
     std::map<int, std::array<int, 2>> pos_;
     std::vector<Spot> spots_;
+    std::string active_motd_id_;
     bool areas_ok_ = false;
 
     std::string film_of_, words_key_ = "?";
@@ -1327,6 +1379,63 @@ void Play::draw(ImDrawList *dl, const Frame &f, Menu &menu) {
     if (dialog_open_) {  // only the dialog can be used while it is open
         spots_.clear();
         for (const Area &o : areas_) if (o.kind == AreaOption && o.a < int(dialog_.options.size())) spots_.push_back({"option:" + std::to_string(o.a), dialog_.options[size_t(o.a)].label, "button", o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, o.a == dialog_.focus});
+    }
+    if (view_ == View::Home && !dialog_open_) {
+        const auto usnap = eod::updater::global_service().poll_snapshot(
+            menu_->over_race(), eod::updater::global_service().paint_shop_blocked());
+        if (usnap.show_update_banner || usnap.show_motd || !usnap.status_notice.empty()) {
+            const float card_w = 460.0f;
+            const float x = W_ - 96.0f - card_w;
+            float y = 136.0f;
+
+            if (usnap.show_update_banner) {
+                const float h = 92.0f;
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x141820, 232), 10 * u_);
+                dl_->AddRect(P(x, y), P(x + card_w, y + h), kAccent, 10 * u_, 0, std::max(1.5f, u_));
+                const std::string hdr = usnap.state == eod::updater::UpdateState::Downloading
+                                            ? ("Downloading " + usnap.available_version + " (" +
+                                               std::to_string(int(usnap.download_progress * 100.0f)) + "%)")
+                                            : ("Update " + usnap.available_version);
+                put(kStrong, x + 16, y + 12, kText, crisp::ellipsis(kStrong, hdr, (card_w - 32) * u_));
+                if (usnap.state == eod::updater::UpdateState::UpdateAvailable) {
+                    put(kState, x + 16, y + 48, rgb(0xc6ccd6), "Update  |  Later");
+                    const float ux0 = X(x + 16), uy0 = Y(y + 44), ux1 = ux0 + 100 * u_, uy1 = uy0 + 32 * u_;
+                    const float lx0 = X(x + 128), ly0 = Y(y + 44), lx1 = lx0 + 90 * u_, ly1 = ly0 + 32 * u_;
+                    areas_.push_back({ux0, uy0, ux1, uy1, AreaUpdaterUpdate, 0, 0});
+                    areas_.push_back({lx0, ly0, lx1, ly1, AreaUpdaterLater, 0, 0});
+                    spots_.push_back({"updater:update", "Update", "button", ux0, uy0, ux1 - ux0, uy1 - uy0, false});
+                    spots_.push_back({"updater:later", "Later", "button", lx0, ly0, lx1 - lx0, ly1 - ly0, false});
+                } else if (usnap.state == eod::updater::UpdateState::Downloading) {
+                    const float bar_w = card_w - 32;
+                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w, y + 68), rgb(0xffffff, 36), 4 * u_);
+                    dl_->AddRectFilled(P(x + 16, y + 58), P(x + 16 + bar_w * usnap.download_progress, y + 68), kAccent, 4 * u_);
+                }
+                y += h + 12.0f;
+            }
+
+            if (usnap.show_motd && usnap.active_motd.has_value()) {
+                const auto &m = *usnap.active_motd;
+                active_motd_id_ = m.id;
+                const float h = 112.0f;
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x141820, 224), 10 * u_);
+                dl_->AddRect(P(x, y), P(x + card_w, y + h), rgb(0x4a5567), 10 * u_, 0, std::max(1.0f, u_));
+                put(kTabSmall, x + 16, y + 10, kAccent, "Notice");
+                put(kStrong, x + 16, y + 32, kText, crisp::ellipsis(kStrong, m.title, (card_w - 32) * u_));
+                put(kState, x + 16, y + 64, rgb(0xc6ccd6), crisp::ellipsis(kState, m.body, (card_w - 32) * u_));
+                const float mx0 = X(x), my0 = Y(y), mx1 = mx0 + card_w * u_, my1 = my0 + h * u_;
+                areas_.push_back({mx0, my0, mx1, my1, AreaMotdDismiss, 0, 0});
+                spots_.push_back({"motd:dismiss", "Notice", "card", mx0, my0, mx1 - mx0, my1 - my0, false});
+                y += h + 12.0f;
+            } else {
+                active_motd_id_.clear();
+            }
+
+            if (!usnap.status_notice.empty()) {
+                const float h = 44.0f;
+                dl_->AddRectFilled(P(x, y), P(x + card_w, y + h), rgb(0x2a1c0c, 232), 8 * u_);
+                put(kState, x + 16, y + 12, kText, crisp::ellipsis(kState, usnap.status_notice, (card_w - 32) * u_));
+            }
+        }
     }
     draw_hints();  // over the dimmed screen: the buttons always say what they do now
     draw_toast();

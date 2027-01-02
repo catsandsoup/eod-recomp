@@ -64,7 +64,7 @@ bool resolve(const char *ps2path, std::string &host, bool for_write) {
     std::string rel = strip_device(ps2path, nullptr);
     char found[1024];
 
-    // Live hot-mountable VFS overlay layers (EphemeralPie > ServerSession > ActiveProfile)
+    // Live hot-mountable VFS overlay layers (EphemeralPie > ServerSessionCars > ServerSession > ActiveProfile)
     // take precedence over legacy EOD_MOD_DIR while remaining strictly read-only.
     if (!for_write && eod::vfs::global_vfs().resolve_overlay_only(rel, host)) {
         return true;
@@ -76,6 +76,11 @@ bool resolve(const char *ps2path, std::string &host, bool for_write) {
     if (!for_write && env_mod && *env_mod &&
         platform_find_file(env_mod, rel.c_str(), found, sizeof found)) {
         host = found;
+        return true;
+    }
+
+    // Layer::RetailBase (and optional EOD_DEV_ASSET_STREAM lazy cache when enabled).
+    if (!for_write && eod::vfs::global_vfs().resolve(rel, host)) {
         return true;
     }
 

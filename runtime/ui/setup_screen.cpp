@@ -1,5 +1,6 @@
 // setup_screen.cpp - see setup_screen.h. The words and the order are docs/mockups/first_run/current/index.html.
 #include "setup_screen.h"
+#include "../app/disc_import.h"
 
 #include <chrono>
 #include <filesystem>
@@ -89,6 +90,13 @@ class SetupPage final : public ScreenPage {
 
     // What other threads have answered.
     void work() {
+        if (at_ != At::Copy && at_ != At::Ready) {
+            std::string dropped;
+            if (disc_drop_take(dropped)) {
+                copy(dropped);
+                return;
+            }
+        }
         if (!looked_ && !search_.valid() && g_host.find_now) look(false);
         if (ready(search_)) {
             found_ = search_.get();

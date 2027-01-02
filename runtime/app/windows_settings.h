@@ -13,7 +13,7 @@ inline std::filesystem::path windows_support_folder() {
         return override_dir;
     wchar_t local[MAX_PATH];
     if (SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, local) == S_OK)
-        return std::filesystem::path(local) / L"TDEODRecomp";
+        return std::filesystem::path(local) / L"EveOfDestruction";
     return {};
 }
 

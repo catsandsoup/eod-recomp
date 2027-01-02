@@ -1,0 +1,2 @@
+[AC-10] PASS migrated=6 verified=6 backup=ok symlink_skipped=1 idempotent=ok interrupted_resume=ok
+updater_motd_chaos_test: passed=19 failed=0

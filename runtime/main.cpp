@@ -14,10 +14,13 @@
 #include "../src/workshop_service.h"
 #include "../src/crash_report_upload.h"
 #include "vfs/custom_map.h"
+#include "vfs/layered_vfs.h"
 #include "mods/mod_library.h"
 #include "mods/mod_worker.h"
 #include "ui/overlay.h"  // overlay_platform_mods_root
 #include "app/online_profile.h"
+#include "app/appdata_migration.h"
+#include "../src/updater_service.h"
 #include "core/r7_audit.h"
 #include "core/frame_pacing.h"
 #include "core/eod_tracy.h"
@@ -192,6 +195,7 @@ static bool g_game_started = false;
     }).detach();
     gs_shutdown();  // drains and joins the GS worker BEFORE engine::shutdown unmaps TrackWorld
     eod::engine::shutdown();  // cancels a running cook (cooked/ stays intact) and joins engine jobs
+    eod::updater::global_service().shutdown();
     if (const char *path = getenv("EOD_DUMP_RAM")) {  // EE main memory at exit (debugging)
         if (FILE *f = host_fopen(path, "wb")) {
             std::vector<uint8_t> buf(32u << 20);
@@ -584,6 +588,7 @@ int main(int argc, char **argv) {
         return test_ribbon_strip(argv[2]);
 #endif
     eod_profile::init();
+    eod::appdata::ensure_migrated();
 #ifdef _WIN32
     windows_utf8_arguments(argc, argv);
 #endif
@@ -764,8 +769,19 @@ int main(int argc, char **argv) {
     }
     log_write_startup_header(g_config, EOD_VERSION, argv[0], config_path.c_str(),
                              data_dir.c_str(), crash_dir.c_str());
-    if (!cfg.headless && !replay && !vu_bench_file && !import_card)
+    if (!cfg.headless && !replay && !vu_bench_file && !import_card) {
         crash_reports::start(crash_dir, log_file_path(), config_path, EOD_VERSION, argv[0]);
+        eod::updater::Config ucfg;
+        ucfg.app_data_root = eod::appdata::canonical_app_data_root();
+        ucfg.current_version = EOD_VERSION;
+        ucfg.live_install_path = eod::updater::resolve_live_install_path(argv[0]);
+        ucfg.check_timeout_ms = 5000;
+        eod::updater::global_service().initialize(ucfg);
+        eod::updater::global_service().start_async_check();
+    }
+    struct UpdaterShutdownGuard {
+        ~UpdaterShutdownGuard() { eod::updater::global_service().shutdown(); }
+    } updater_shutdown_guard;
 #ifndef _WIN32
     if (list_pads || watch_pads > 0) return platform_list_pads(watch_pads);
 #endif
@@ -864,7 +880,9 @@ int main(int argc, char **argv) {
               "(crc %08x, expected %08x). Only the NTSC-U v1.00 release is supported.",
               crc, ee_elf_crc32);
     g_game_root = root;
+    eod::vfs::global_vfs().mount(eod::vfs::Layer::RetailBase, root, "retail_base");
     play_stats::count("boot:ok");
+    eod::updater::global_service().mark_boot_ok();
     crash_flight_record(FlightEventKind::General, 1, "boot:ok");
     // Online paint is checked against the car files in every lobby, not only once a Paint Shop has opened.
     paint_studio::Studio::instance().set_game_data_root(root);

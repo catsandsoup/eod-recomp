@@ -1,0 +1,2 @@
+[AC-12] PASS double_crash_rollback=ok notice="Previous version restored after startup error."
+updater_motd_chaos_test: passed=7 failed=0

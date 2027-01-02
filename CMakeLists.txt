@@ -64,6 +64,7 @@ endif()
 # (e.g. Hampton Battle with the Postal car). Force it ON only once R7ReleaseGate passes its live scenes.
 option(EOD_R7_RELEASE "R7 release build: physically exclude VU0/VU1 interpreters and legacy GS rasterizer" OFF)
 option(EOD_PUBLIC_VU_INTERPRETER "Use the interpreter without embedding captured VU instruction tables" OFF)
+option(EOD_DEV_ASSET_STREAM "Enable dev lazy single-file VFS cache" OFF)
 if(Python3_FOUND AND NOT EOD_R7_RELEASE AND NOT EOD_PUBLIC_VU_INTERPRETER AND NOT EXISTS ${GEN_DIR}/vu_rec.inc)
   execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/vurecomp.py
                   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
@@ -93,7 +94,7 @@ list(REMOVE_ITEM RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/render/plume_scene.
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX " [0-9]+\\.c(pp)?$")
 # Engine libraries under src/ are their own targets (src/core, src/cooker, src/editor); eod links them.
 list(FILTER RUNTIME_SOURCES EXCLUDE REGEX "/src/(core|cooker|editor|platform|assets)/")
-list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_DIR}/runtime/app/online_profile.cpp)
+list(APPEND RUNTIME_SOURCES ${CMAKE_SOURCE_DIR}/runtime/main.cpp ${CMAKE_SOURCE_DIR}/runtime/app/online_profile.cpp ${CMAKE_SOURCE_DIR}/runtime/app/appdata_migration.cpp)
 if(WIN32)
   file(GLOB PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/runtime/platform/win32/*.cpp ${CMAKE_SOURCE_DIR}/runtime/gs/d3d11/*.cpp
        ${CMAKE_SOURCE_DIR}/runtime/ui/*.cpp)
@@ -356,7 +357,10 @@ set_property(SOURCE src/netplay_relay.cpp APPEND PROPERTY COMPILE_DEFINITIONS EO
 if(EOD_PUBLIC_VU_INTERPRETER)
   target_compile_definitions(eod PRIVATE EOD_PUBLIC_VU_INTERPRETER=1)
 endif()
-target_include_directories(eod PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${CMAKE_SOURCE_DIR}/runtime ${GEN_DIR})
+if(EOD_DEV_ASSET_STREAM)
+  target_compile_definitions(eod PRIVATE EOD_DEV_ASSET_STREAM=1)
+endif()
+target_include_directories(eod PRIVATE ${CMAKE_SOURCE_DIR}/runtime/include ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/third_party/monocypher ${GEN_DIR})
 # Engine services (src/core/engine.h) and in-engine World Editor (src/editor/).
 target_link_libraries(eod PRIVATE eod_core eod_cooker eod_editor)
 if(WIN32 AND EOD_WIN_SDL_PADS)
@@ -537,11 +541,13 @@ if(BUILD_TESTING)
   add_executable(frontend_menu_test tests/frontend_menu_test.cpp runtime/ui/frontend.cpp runtime/ui/results_screen.cpp runtime/ui/local_play.cpp runtime/ui/mod_manager.cpp
                  runtime/ui/menu_screens.cpp runtime/ui/race_screens.cpp runtime/ui/online_screens.cpp runtime/ui/play_ui.cpp runtime/ui/quick_eve.cpp
                  runtime/ui/board.cpp runtime/ui/page_kit.cpp runtime/ui/crisp.cpp runtime/ui/menu_pictures.cpp
-                 runtime/core/crash_handler.cpp
+                 runtime/core/crash_handler.cpp runtime/app/appdata_migration.cpp
+                 src/updater_service.cpp src/update_manifest.cpp src/dev_notice.cpp
+                 third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c
                  third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
                  ${MOD_LIBRARY_SOURCES} runtime/core/config.cpp
                  src/join_link.cpp src/netplay_mod_stream.cpp runtime/vfs/custom_map.cpp runtime/vfs/layered_vfs.cpp src/custom_map_collision.cpp)
-  target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src)
+  target_include_directories(frontend_menu_test PRIVATE runtime runtime/include src third_party/monocypher)
   target_link_libraries(frontend_menu_test PRIVATE Threads::Threads)
   if(WIN32)
     target_link_libraries(frontend_menu_test PRIVATE bcrypt)
@@ -590,6 +596,39 @@ if(BUILD_TESTING)
     target_link_libraries(relay_promotion_test PRIVATE Threads::Threads)
     add_test(NAME relay_promotion COMMAND relay_promotion_test)
   endif()
+  # Milestone 1.4.2: Signed Updater, MOTD, App-Data Migration, VFS RetailBase & Seeded Chaos QA
+  add_executable(update_and_motd_core_test tests/update_and_motd_core_test.cpp
+                 src/update_manifest.cpp src/dev_notice.cpp
+                 third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
+  target_include_directories(update_and_motd_core_test PRIVATE src third_party/monocypher tools/editor/third_party)
+  add_test(NAME update_and_motd_core COMMAND update_and_motd_core_test)
+
+  add_executable(updater_motd_chaos_test tests/updater_motd_chaos_test.cpp
+                 src/updater_service.cpp src/update_manifest.cpp src/dev_notice.cpp
+                 runtime/app/appdata_migration.cpp
+                 third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
+  target_include_directories(updater_motd_chaos_test PRIVATE src runtime runtime/include third_party/monocypher tools/editor/third_party)
+  if(NOT WIN32)
+    target_link_libraries(updater_motd_chaos_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME updater_motd_chaos COMMAND updater_motd_chaos_test)
+
+  add_executable(vfs_and_iso_142_test tests/vfs_and_iso_142_test.cpp
+                 runtime/vfs/layered_vfs.cpp runtime/app/disc_import.cpp runtime/app/iso9660.cpp)
+  target_include_directories(vfs_and_iso_142_test PRIVATE src runtime runtime/include)
+  if(NOT WIN32)
+    target_link_libraries(vfs_and_iso_142_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME vfs_and_iso_142 COMMAND vfs_and_iso_142_test)
+
+  add_executable(vfs_dev_stream_on_test tests/vfs_and_iso_142_test.cpp
+                 runtime/vfs/layered_vfs.cpp runtime/app/disc_import.cpp runtime/app/iso9660.cpp)
+  target_compile_definitions(vfs_dev_stream_on_test PRIVATE EOD_DEV_ASSET_STREAM=1)
+  target_include_directories(vfs_dev_stream_on_test PRIVATE src runtime runtime/include)
+  if(NOT WIN32)
+    target_link_libraries(vfs_dev_stream_on_test PRIVATE Threads::Threads)
+  endif()
+  add_test(NAME vfs_and_iso_142_dev_stream_on COMMAND vfs_dev_stream_on_test)
   add_executable(moved_tables_test tests/moved_tables_test.cpp)
   add_test(NAME moved_tables COMMAND moved_tables_test ${CMAKE_SOURCE_DIR}/src/decomp)
   set_tests_properties(observability PROPERTIES ENVIRONMENT "EOD_HEADLESS=1;EOD_MUTE=1")
@@ -1321,7 +1360,7 @@ if(APPLE)
   endif()
   option(EOD_MAC_APP "Build a local, ad-hoc signed macOS application bundle" OFF)
   if(EOD_MAC_APP)
-    set(EOD_APP_OUTPUT "$ENV{HOME}/Library/Application Support/TDEODRecomp/local-build"
+    set(EOD_APP_OUTPUT "$ENV{HOME}/Library/Application Support/EveOfDestruction/local-build"
       CACHE PATH "Local app output directory (use a non-cloud-synced directory for codesign)")
     # Optional owner-only package: a directory containing integrated/ (output of
     # tools/build_integrated_profile.py). Empty keeps the bundle free of disc data.
@@ -1427,7 +1466,7 @@ endif()
 if(BUILD_TESTING AND NOT WIN32)
   add_executable(display_composition_test tests/display_composition_test.cpp runtime/core/config.cpp)
   if(APPLE AND SDL3_FOUND)
-    target_sources(display_composition_test PRIVATE runtime/platform/sdl3/platform_sdl3.cpp runtime/platform/sdl3/sdl_input.cpp src/join_link.cpp)
+    target_sources(display_composition_test PRIVATE runtime/platform/sdl3/platform_sdl3.cpp runtime/platform/sdl3/sdl_input.cpp src/join_link.cpp runtime/app/disc_import.cpp runtime/app/iso9660.cpp)
     target_link_libraries(display_composition_test PRIVATE SDL3::SDL3 "$<$<PLATFORM_ID:Darwin>:-framework Security>")
     target_compile_definitions(display_composition_test PRIVATE EOD_DISPLAY_BACKEND_TEST)
     target_include_directories(display_composition_test PRIVATE runtime/include runtime ${GEN_DIR})

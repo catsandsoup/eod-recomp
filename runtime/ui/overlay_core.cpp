@@ -92,6 +92,7 @@
 #include "../../src/netplay_session.h"
 #include "../../src/mutator_hooks.h"
 #include "../../src/paint_studio.h"
+#include "../../src/updater_service.h"
 #include "../../src/paint_sheet.h"
 #include "../../src/vinyl_packs.h"
 #include "../../src/paint_projection.h"
@@ -5067,6 +5068,7 @@ void overlay_frame() {
         ~FrameClock() { if (on && platform_time_us() - t0 > 50000) fprintf(stderr, "[menu] STALL: menu frame took %llu ms\n", (unsigned long long)((platform_time_us() - t0) / 1000)); }
     } frame_clock{poll_t0, menu_trace};
     netplay::session().poll();   // network pump: every vblank, also with the menu closed or headless
+    eod::updater::global_service().set_paint_shop_blocked(paint_studio::Studio::instance().is_open());
     session_unwind_watchdog_tick();
     career_saves::autosave_tick();
     native_garage::tick();

@@ -1,0 +1,2 @@
+[AC-13] PASS offline_timeout_ms=50.05 modal_blockers=0
+updater_motd_chaos_test: passed=3 failed=0

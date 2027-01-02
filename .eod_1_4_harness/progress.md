@@ -2,15 +2,15 @@
 
 - **Repository**: `catsandsoup/eod-recomp` (baseline commit `50cdf6e`, `VERSION: 1.3`)
 - **Active Branch**: `v1.4`
-- **Current Gate**: **MILESTONE 1.4.1 COMPLETE — STARTING MILESTONE 1.4.2**
+- **Current Gate**: **MILESTONE 1.4.2 APPROVED — STARTING MILESTONE 1.4.3-trace (AC-72)**
 
 ## Milestone Status
 
 | Slice | Scope | Status | Worker | Evaluator Verdict | Checkpoint Commit |
 |---|---|---|---|---|---|
 | `Phase 0` | Read-Only Audit, Seam Map, `MISMATCH` Register, Locked Schemas, `contract.json`, Pre-Impl Grill | `APPROVED_BY_OWNER` | Cloud Phase 0 Initializer | `APPROVED_BY_OWNER` (2027-01-02) | `961a83c` |
-| `1.4.1` | Stability, Crash Fixes, Relay Promotion, Flight Recorder, Funnel Telemetry (`AC-01`–`AC-08`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.1 Worker + Retry 1 | `APPROVE_MILESTONE` (soak capped at 10.5m per owner) | `milestone(1.4.1)` |
-| `1.4.2` | Signed Auto-Updater, Delta `content_files[]`, Dev VFS Stream, Branding, Chaos QA (`AC-09`–`AC-17`, `AC-67`) | `PENDING` | — | `PENDING` | — |
+| `1.4.1` | Stability, Crash Fixes, Relay Promotion, Flight Recorder, Funnel Telemetry (`AC-01`–`AC-08`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.1 Worker + Retry 1 | `APPROVE_MILESTONE` (soak capped at 10.5m per owner) | `50daeae` |
+| `1.4.2` | Signed Auto-Updater, Delta `content_files[]`, Dev VFS Stream, Branding, Chaos QA (`AC-09`–`AC-17`, `AC-67`, `AC-68`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.2 Worker + Retry 1 | `APPROVE_MILESTONE` | `milestone(1.4.2)` |
 | `1.4.3-trace` | Live MCP Offline Career Playthrough & Call-Graph Trace (`AC-72`) | `PENDING` | — | `PENDING` (Owner Gate) | — |
 | `1.4.3a` | Retail Cap Lifts, Referee & Input Fixes (`AC-40`, `AC-51`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3b` | Native Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync (`AC-31`–`AC-39`, `AC-57`, `AC-58`) | `PENDING` | — | `PENDING` | — |

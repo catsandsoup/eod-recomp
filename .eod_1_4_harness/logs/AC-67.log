@@ -1,0 +1,2 @@
+[AC-67] PASS runs=60 swaps=30 rollbacks=7 tampers=11 resumes=17 offlines=12 migrations=20 orphan_locks=0 max_tick_ms=0.003
+updater_motd_chaos_test: passed=333 failed=0

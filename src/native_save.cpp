@@ -387,14 +387,14 @@ std::string user_data_root() {
     }
 #elif defined(__APPLE__)
     if (const char *home = std::getenv("HOME"); home && *home) {
-        return host_path_utf8(host_path(home) / "Library" / "Application Support" / "TDEODRecomp");
+        return host_path_utf8(host_path(home) / "Library" / "Application Support" / "EveOfDestruction");
     }
 #else
     if (const char *xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) {
-        return host_path_utf8(host_path(xdg) / "eod-recomp");
+        return host_path_utf8(host_path(xdg) / "EveOfDestruction");
     }
     if (const char *home = std::getenv("HOME"); home && *home) {
-        return host_path_utf8(host_path(home) / ".local" / "share" / "eod-recomp");
+        return host_path_utf8(host_path(home) / ".local" / "share" / "EveOfDestruction");
     }
 #endif
     std::error_code ec;

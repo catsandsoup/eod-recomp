@@ -1,0 +1,2 @@
+[AC-09] PASS boot_impact_ms=0.014 macos_app_swap=ok frameworks_resources_preserved=1 lock_exclusive=ok delta_files=1 retail_base_untouched=1
+updater_motd_chaos_test: passed=19 failed=0

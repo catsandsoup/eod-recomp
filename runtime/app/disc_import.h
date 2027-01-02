@@ -62,3 +62,8 @@ using DiscProgress = std::function<bool(uint64_t done, uint64_t total, const std
 // files goes on from there. disc_recover_install drops both once an installed copy exists.
 DiscResult disc_import(const std::string &source, const std::string &dest, const DiscId &id,
                        const DiscProgress &progress = nullptr);
+
+// Drag-and-drop ISO/folder routing (SDL_EVENT_DROP_FILE -> SetupPage / UI).
+bool disc_is_drop_candidate(const char *path);
+bool disc_drop_receive(const char *path);
+bool disc_drop_take(std::string &out_path);

@@ -694,11 +694,11 @@ namespace {
 fs::path reader_folder() {
     const std::string home = environment("EOD_APP_SUPPORT");
 #ifdef __APPLE__
-    return host_path(home.empty() ? environment("HOME") + "/Library/Application Support/TDEODRecomp" : home) / "crash_reader";
+    return host_path(home.empty() ? environment("HOME") + "/Library/Application Support/EveOfDestruction" : home) / "crash_reader";
 #elif defined(_WIN32)
-    return host_path(home.empty() ? environment("LOCALAPPDATA") + "/EODRecomp" : home) / "crash_reader";
+    return host_path(home.empty() ? environment("LOCALAPPDATA") + "/EveOfDestruction" : home) / "crash_reader";
 #else
-    return host_path(home.empty() ? environment("HOME") + "/.local/share/eod" : home) / "crash_reader";
+    return host_path(home.empty() ? environment("HOME") + "/.local/share/EveOfDestruction" : home) / "crash_reader";
 #endif
 }
 std::string reader_token(bool make) {

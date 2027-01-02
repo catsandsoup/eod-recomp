@@ -1,7 +1,8 @@
-// layered_vfs.h - Live hot-mountable 4-layer virtual filesystem for Eve of Destruction.
+// layered_vfs.h - Live hot-mountable 5-layer virtual filesystem for Eve of Destruction.
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <cstdint>
 #include <shared_mutex>
@@ -51,12 +52,24 @@ class LayeredVfs {
     std::string layer_root(Layer layer) const;  // highest-priority root of the layer
     std::string layer_tag(Layer layer) const;
 
-    // Case-insensitive resolution from EphemeralPie (3) down to RetailBase (0).
+    // Case-insensitive resolution from EphemeralPie (4) down to RetailBase (0).
     // Rejects path traversal (".."), absolute paths, drive prefixes, and root escapes.
     bool resolve(const std::string &rel_path, std::string &out_host_path) const;
 
-    // Case-insensitive resolution across overlay layers only: EphemeralPie (3) -> ActiveProfile (1).
+    // Case-insensitive resolution across overlay layers only: EphemeralPie (4) -> ActiveProfile (1).
     bool resolve_overlay_only(const std::string &rel_path, std::string &out_host_path) const;
+
+    // Case-insensitive resolution against RetailBase (0) only.
+    bool resolve_retail_base(const std::string &rel_path, std::string &out_host_path) const;
+
+#ifdef EOD_DEV_ASSET_STREAM
+    // Dev-only lazy single-file VFS cache hook (compiled out 100% when EOD_DEV_ASSET_STREAM=OFF).
+    // Never fetches retail ISOs, never shows password menus, and fails open on missing .PSS/music.
+    using DevAssetFetchFn = std::function<bool(const std::string &rel_path, const std::string &dest_host_path)>;
+    void set_dev_asset_stream(const std::string &cache_dir, DevAssetFetchFn fetcher);
+    void clear_dev_asset_stream();
+    static bool is_dev_stream_fail_open_media(const std::string &rel_path);
+#endif
 
   private:
     bool mount_roots(Layer layer, const std::vector<std::string> &roots, const std::string &tag,
@@ -75,6 +88,10 @@ class LayeredVfs {
 
     mutable std::shared_mutex mutex_;
     std::array<MountSlot, kLayerCount> layers_{};
+#ifdef EOD_DEV_ASSET_STREAM
+    std::string dev_stream_cache_dir_;
+    DevAssetFetchFn dev_stream_fetcher_;
+#endif
 };
 
 // Process-wide hot-mountable VFS singleton used by IOP FILEIO and editor/netplay hooks.

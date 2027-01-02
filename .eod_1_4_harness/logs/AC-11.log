@@ -1,0 +1,15 @@
+[TEST 1] Valid Ed25519-signed manifest + deterministic delta diffing
+[TEST 2] 1-byte tampered manifest payload rejected
+[TEST 3] Unsigned / missing-signature / null-verifier manifest rejected
+[TEST 4] Path traversal, non-HTTPS URLs, bad SHA-256, and zero size rejected
+[TEST 5] Valid signed MOTD, dismissal persistence, and fail-closed cache preservation
+[TEST 6] Expired, future-window, wrong-OS, numeric semver (1.10 > 1.9), and >280-char MOTDs
+[TEST 7] HTML tags, %n/%s, control chars, http:// CTA URL, and unknown cta_action rejected
+[TEST 8] Anti-downgrade / replay protection & version >= min_required_version
+[TEST 9] Pre-parse byte-size caps, JSON nesting-depth limits, and array length caps
+[TEST 10] Windows reserved device names, forbidden chars, >240 path, case collisions, uint64_t overflow
+[TEST 11] MOTD ImGui ## injection, Bidi/C1/UTF-8 controls, and strict per-action cta_target
+
+=== SUMMARY: passed=186 failed=0 ===
+[AC-11] PASS bad_sig=rejected tampered_byte=rejected staged_deleted=1 current_untouched=1
+updater_motd_chaos_test: passed=6 failed=0

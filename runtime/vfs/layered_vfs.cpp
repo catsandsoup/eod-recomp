@@ -1,4 +1,4 @@
-// layered_vfs.cpp - Thread-safe live hot-mountable 4-layer VFS implementation.
+// layered_vfs.cpp - Thread-safe live hot-mountable 5-layer VFS implementation.
 #include "layered_vfs.h"
 
 #include <cctype>
@@ -186,8 +186,45 @@ std::string LayeredVfs::layer_tag(Layer layer) const {
 }
 
 bool LayeredVfs::resolve(const std::string &rel_path, std::string &out_host_path) const {
-    return resolve_range(rel_path, static_cast<int>(Layer::EphemeralPie),
-                         static_cast<int>(Layer::RetailBase), out_host_path);
+    if (resolve_range(rel_path, static_cast<int>(Layer::EphemeralPie),
+                      static_cast<int>(Layer::RetailBase), out_host_path)) {
+        return true;
+    }
+#ifdef EOD_DEV_ASSET_STREAM
+    std::vector<std::string> parts;
+    if (!split_safe_rel_path(rel_path, parts)) return false;
+    if (is_dev_stream_fail_open_media(rel_path)) return false;
+
+    std::string cache_dir;
+    DevAssetFetchFn fetcher;
+    {
+        std::shared_lock<std::shared_mutex> lock(mutex_);
+        cache_dir = dev_stream_cache_dir_;
+        fetcher = dev_stream_fetcher_;
+    }
+    if (cache_dir.empty() || !fetcher) return false;
+
+    fs::path cache_root(cache_dir);
+    std::error_code ec;
+    fs::create_directories(cache_root, ec);
+    if (ec) return false;
+    const fs::path canon_cache = fs::weakly_canonical(cache_root, ec);
+    if (ec) return false;
+
+    if (find_case_insensitive_file(cache_root, canon_cache, parts, out_host_path)) {
+        return true;
+    }
+
+    fs::path dst = cache_root;
+    for (const auto &p : parts) dst /= p;
+    fs::create_directories(dst.parent_path(), ec);
+    if (ec) return false;
+    if (fetcher(rel_path, dst.string()) && fs::is_regular_file(dst, ec)) {
+        out_host_path = dst.string();
+        return true;
+    }
+#endif
+    return false;
 }
 
 bool LayeredVfs::resolve_overlay_only(const std::string &rel_path,
@@ -195,6 +232,45 @@ bool LayeredVfs::resolve_overlay_only(const std::string &rel_path,
     return resolve_range(rel_path, static_cast<int>(Layer::EphemeralPie),
                          static_cast<int>(Layer::ActiveProfile), out_host_path);
 }
+
+bool LayeredVfs::resolve_retail_base(const std::string &rel_path,
+                                     std::string &out_host_path) const {
+    return resolve_range(rel_path, static_cast<int>(Layer::RetailBase),
+                         static_cast<int>(Layer::RetailBase), out_host_path);
+}
+
+#ifdef EOD_DEV_ASSET_STREAM
+void LayeredVfs::set_dev_asset_stream(const std::string &cache_dir, DevAssetFetchFn fetcher) {
+    std::unique_lock<std::shared_mutex> lock(mutex_);
+    dev_stream_cache_dir_ = cache_dir;
+    dev_stream_fetcher_ = std::move(fetcher);
+}
+
+void LayeredVfs::clear_dev_asset_stream() {
+    std::unique_lock<std::shared_mutex> lock(mutex_);
+    dev_stream_cache_dir_.clear();
+    dev_stream_fetcher_ = nullptr;
+}
+
+bool LayeredVfs::is_dev_stream_fail_open_media(const std::string &rel_path) {
+    std::string low;
+    low.reserve(rel_path.size());
+    for (unsigned char c : rel_path) {
+        low.push_back(c == '\\' ? '/' : static_cast<char>(std::tolower(c)));
+    }
+    auto ends = [&](std::string_view suf) {
+        return low.size() >= suf.size() && low.compare(low.size() - suf.size(), suf.size(), suf) == 0;
+    };
+    if (ends(".pss") || ends(".vag") || ends(".adx") || ends(".ogg") || ends(".mp3") || ends(".wav")) {
+        return true;
+    }
+    if (low.find("/music/") != std::string::npos || low.starts_with("music/") ||
+        low.find("/movies/") != std::string::npos || low.starts_with("movies/")) {
+        return true;
+    }
+    return false;
+}
+#endif
 
 bool LayeredVfs::resolve_range(const std::string &rel_path, int top_layer, int bottom_layer,
                                std::string &out_host_path) const {

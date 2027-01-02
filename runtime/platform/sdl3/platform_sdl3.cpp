@@ -2,6 +2,7 @@
 #include "../display_rect.h"
 #include "../trigger_driving_map.h"
 #include "../../../src/join_link.h"
+#include "../../app/disc_import.h"
 #include "../presentation.h"
 #include "../editor_test_startup.h"
 #include "../../gs/gs.h"
@@ -548,9 +549,10 @@ bool platform_pump() {
             overlay_focus_lost();
             for (int p = 0; p < kPorts; ++p) sdl_input::rumble(p, 0, 0);
             break;
-        case SDL_EVENT_DROP_FILE:   // a Mac delivers an opened link this way
+        case SDL_EVENT_DROP_FILE:   // a Mac delivers an opened link or dropped disc ISO this way
         case SDL_EVENT_DROP_TEXT:
-            if (e.drop.data && join_link::receive(e.drop.data) && g_window) SDL_RaiseWindow(g_window);
+            if (e.drop.data && (join_link::receive(e.drop.data) || disc_drop_receive(e.drop.data)) && g_window)
+                SDL_RaiseWindow(g_window);
             break;
         case SDL_EVENT_QUIT:
             return false;

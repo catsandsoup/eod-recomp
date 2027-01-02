@@ -46,10 +46,10 @@ fs::path support_dir() {
     return host_path(mac_app_support());
 #elif defined(_WIN32)
     const auto local = env_utf8("LOCALAPPDATA");
-    if (!local.empty()) return host_path(local) / "TDEODRecomp";
+    if (!local.empty()) return host_path(local) / "EveOfDestruction";
 #else
-    if (const char *p = std::getenv("XDG_DATA_HOME"); p && *p) return host_path(p) / "TDEODRecomp";
-    if (const char *p = std::getenv("HOME"); p && *p) return host_path(p) / ".local/share/TDEODRecomp";
+    if (const char *p = std::getenv("XDG_DATA_HOME"); p && *p) return host_path(p) / "EveOfDestruction";
+    if (const char *p = std::getenv("HOME"); p && *p) return host_path(p) / ".local/share/EveOfDestruction";
 #endif
     return {};
 }
