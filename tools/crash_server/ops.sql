@@ -492,6 +492,9 @@ begin
     if new_status = 'in_progress' and cur.status not in ('unresolved', 'in_progress') then
       raise sqlstate 'PT403' using message = 'agent can only claim unresolved or active issues';
     end if;
+    if new_status = 'pending' and cur.status not in ('unresolved', 'in_progress', 'pending') then
+      raise sqlstate 'PT403' using message = 'agent cannot reopen closed issues';
+    end if;
     if new_status = 'pending' and (coalesce(patch->>'fix_commit', cur.fix_commit, '') = ''
                                    or coalesce(patch->>'fixed_in_version', cur.fixed_in_version, '') = '') then
       raise sqlstate 'PT400' using message = 'pending requires fix_commit and fixed_in_version';

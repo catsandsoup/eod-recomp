@@ -24,9 +24,9 @@ psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:80: NOTICE:  relati
 PASS: Idempotent schema application (2 passes, 0 errors)
 === [4/4] Running AC-71 + Online Save Auth verification suite ===
 NOTICE:  PASS [Check 1]: Auto-created unresolved ops.issues #1 at 2 distinct installs (0 at 1 install)
-NOTICE:  PASS [Check 2]: submit_glitch accepted 5/5 valid (<200KB JPEG), rejected >200KB (PT413) and 6th call (PT429)
+NOTICE:  PASS [Check 2]: submit_glitch accepted 5/5 valid (<200KB JPEG), rejected >200KB (PT413), non-JPEG (PT400), and 6th call (PT429)
 NOTICE:  PASS [Check 3]: agent token allowed triage/pending/stage_release; denied completed/publish_release/publish_motd (PT403)
-NOTICE:  PASS [Check 4]: owner publish_release flipped issue #1 -> completed + generated changelog_md; MOTD active & pinged
+NOTICE:  PASS [Check 4]: owner publish_release flipped issue #1 -> completed + generated changelog_md; MOTD active & pinged; agent blocked from completed->pending (PT403)
 NOTICE:  PASS [Check 5]: semver regression verified (1.8 ignored; 1.10 > 1.9 reopened completed -> unresolved, reopened_count=1)
 NOTICE:  PASS [Check 6]: online_saves bound SHA-256 secret (zero plaintext), rejected wrong secret (PT403), stale seq (PT409), bad sha256 (PT400), and fetched seq=2
 NOTICE:  PASS [Check 7]: Direct anon SELECT/INSERT on ops.* and crash.readers denied (SQLSTATE 42501)

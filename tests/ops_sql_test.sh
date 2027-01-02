@@ -132,6 +132,20 @@ BEGIN
     RAISE EXCEPTION 'CHECK 2 FAILED: >200KB JPEG expected PT413, got %', got_code;
   END IF;
 
+  -- Non-JPEG image must fail with PT400 (before rate-limit debit)
+  got_code := '';
+  BEGIN
+    PERFORM public.submit_glitch(
+      jsonb_build_object('title', 'PNG pic rejected', 'version', '1.4.0'),
+      encode('\x89504e470d0a1a0a'::bytea, 'base64')
+    );
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT400' THEN
+    RAISE EXCEPTION 'CHECK 2 FAILED: non-JPEG expected PT400, got %', got_code;
+  END IF;
+
   -- 5 valid glitches succeed
   FOR i IN 1..5 LOOP
     glitch_id := public.submit_glitch(
@@ -153,7 +167,7 @@ BEGIN
   IF got_code <> 'PT429' THEN
     RAISE EXCEPTION 'CHECK 2 FAILED: 6th submit_glitch expected PT429, got %', got_code;
   END IF;
-  RAISE NOTICE 'PASS [Check 2]: submit_glitch accepted 5/5 valid (<200KB JPEG), rejected >200KB (PT413) and 6th call (PT429)';
+  RAISE NOTICE 'PASS [Check 2]: submit_glitch accepted 5/5 valid (<200KB JPEG), rejected >200KB (PT413), non-JPEG (PT400), and 6th call (PT429)';
 
   -- -------------------------------------------------------------------------
   -- CHECK 3: agent role (claim/pending/stage ok; completed/publish_release/publish_motd -> PT403)
@@ -250,7 +264,22 @@ BEGIN
   IF row_status <> 'completed' THEN
     RAISE EXCEPTION 'CHECK 4 FAILED: linked issue #% expected completed, got %', issue_id, row_status;
   END IF;
-  RAISE NOTICE 'PASS [Check 4]: owner publish_release flipped issue #% -> completed + generated changelog_md; MOTD active & pinged', issue_id;
+
+  -- agent MUST get PT403 trying to transition a completed issue back to pending
+  PERFORM set_config('role', 'anon', true);
+  got_code := '';
+  BEGIN
+    PERFORM public.update_issue(agent_tok, jsonb_build_object(
+      'id', issue_id, 'status', 'pending', 'fix_commit', 'deadbeef1234', 'fixed_in_version', '1.9.1'
+    ));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT403' THEN
+    RAISE EXCEPTION 'CHECK 4 FAILED: agent completed->pending expected PT403, got %', got_code;
+  END IF;
+  RESET ROLE;
+  RAISE NOTICE 'PASS [Check 4]: owner publish_release flipped issue #% -> completed + generated changelog_md; MOTD active & pinged; agent blocked from completed->pending (PT403)', issue_id;
 
   -- -------------------------------------------------------------------------
   -- CHECK 5: Semver regression reopen (1.8 does NOT reopen; 1.10 > 1.9 DOES reopen)
