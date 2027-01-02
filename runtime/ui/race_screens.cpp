@@ -9,6 +9,9 @@
 #include <ctime>
 
 #include "../../src/career_saves.h"
+#include "../../src/native_save.h"
+#include "../../src/online_career_save.h"
+#include "../../src/online_career_state.h"
 #include "../../src/race_results.h"
 #include "menu_pictures.h"
 #include "results_screen.h"
@@ -735,6 +738,33 @@ class RacePages final : public ScreenPage {
                 out();
             };
             g.items.push_back(std::move(it));
+        }
+        if (online_career::is_active()) {
+            Item dl;
+            dl.id = "download_online_save";
+            dl.name = "Download Save";
+            dl.note = "Export verified online backup";
+            dl.picture = kTown[0].picture;
+            dl.scene = true;
+            dl.press = [this] {
+                const auto &prof = online_career::active_profile();
+                const auto &camp = online_career::active_campaign();
+                online_career::OnlineSaveEnvelope env{};
+                env.campaign_id = camp.campaign_id.empty() ? "online" : camp.campaign_id;
+                env.player_id = prof.player_id.empty() ? "local" : prof.player_id;
+                env.save_seq = prof.save_seq;
+                env.profile = prof;
+                const std::string out_path = online_career::default_backup_path(
+                    native_save::user_data_root(), env.campaign_id, env.save_seq);
+                std::string sha, err;
+                if (online_career::export_online_save_backup(env, out_path, sha, err)) {
+                    say("Online save exported");
+                } else {
+                    sound_ = Sound::Error;
+                    say(err.empty() ? "Export failed" : err);
+                }
+            };
+            g.items.push_back(std::move(dl));
         }
         s.columns = {{g}};
         s.hero = [all](const Item *it) {

@@ -29,6 +29,7 @@
 #include "hle_showroom.h"
 #include "mutator_hooks.h"
 #include "native_save.h"
+#include "online_career_state.h"
 #include "platform/platform.h"
 
 extern "C" {
@@ -492,7 +493,7 @@ bool eve_unplayed(uint32_t record) {
 extern "C" void f_002E5200(void) {
     const uint32_t record = g_ee.r[5].uw[0];
     decomp_career_check_eve_rank_gate();
-    if (!g_config.career_open || g_ee.r[2].sd[0]) return;
+    if (online_career::cheats_suppressed() || !g_config.career_open || g_ee.r[2].sd[0]) return;
     bool any_unplayed = false;
     for (uint32_t i = 0, n = ee_r32(0x4AB150); i < n && i < 64 && !any_unplayed; i++) any_unplayed = eve_unplayed(i);
     g_ee.r[2].sd[0] = !any_unplayed || eve_unplayed(record) ? 1 : 0;
@@ -503,7 +504,7 @@ extern "C" void f_002E5200(void) {
 extern "C" void f_002E5758(void) {
     const uint32_t count = g_ee.r[4].uw[0], base = g_ee.r[6].uw[0], max = g_ee.r[7].uw[0];
     port_002E5758();
-    if (!g_config.career_open || !sane(count, 4) || !sane(base, 0x44)) return;
+    if (online_career::cheats_suppressed() || !g_config.career_open || !sane(count, 4) || !sane(base, 0x44)) return;
     const uint32_t n = ee_r32(count);
     if (n > max || n > 256) return;
     for (uint32_t i = 0; i < n; i++) ee_w32(base + 0x44 * i + 0x2C, 0);
@@ -515,7 +516,7 @@ extern "C" void f_002E5758(void) {
 extern "C" void f_002E6C78(void) {
     decomp_career_update_rank_after_eve();
     const uint32_t res = ee_r32(kCDBRes);
-    if (!g_config.career_rank || !sane(res, 4) || (int32_t)ee_r32(res) < 1) return;
+    if (online_career::cheats_suppressed() || !g_config.career_rank || !sane(res, 4) || (int32_t)ee_r32(res) < 1) return;
     if ((int32_t)g_ee.r[2].sd[0] < 1) g_ee.r[2].sd[0] = 1;
 }
 
@@ -547,7 +548,7 @@ extern "C" void f_002E0F10(void) {
     static const bool probe = std::getenv("EOD_CAREER_TRACE") != nullptr;
     if (probe && g_ee.r[31].uw[0] == 0x170DDC) can_damage_probe();
     port_002E0F10();
-    if (!g_config.career_rank || (int32_t)g_ee.r[2].sd[0] != 1) return;
+    if (online_career::cheats_suppressed() || !g_config.career_rank || (int32_t)g_ee.r[2].sd[0] != 1) return;
     static const uint32_t kDisplay[] = {0x36A7AC, 0x36A7B4, 0x36AD54, 0x36AD5C, 0x36B11C, 0x36B124, 0x36B780, 0x36B788,
                                         0x36BC7C, 0x36BC84, 0x36C858, 0x36C860, 0x382DA8, 0x382DB0, 0x383164, 0x38316C,
                                         0x170DDC /* the free-roam HUD */, 0x372CB4 /* "You are ranked" */, 0x3716B0 /* Eve list */};
@@ -559,7 +560,7 @@ extern "C" void f_002E0F10(void) {
 // ---- cars -------------------------------------------------------------------------------------
 // Depreciation of a car being sold or traded in. With FreeSwap there is none (full refund).
 extern "C" void f_002E3BC8(void) {
-    if (g_config.career_free_swap) {
+    if (!online_career::cheats_suppressed() && g_config.career_free_swap) {
         g_ee.r[2].sd[0] = 0;
         return;
     }
@@ -570,7 +571,7 @@ extern "C" void f_002E3BC8(void) {
 // (record + 8 of the owned-car list at 0x4AB0E0, 0x14 bytes each). FreeSwap pays the whole price.
 extern "C" void f_002E3E70(void) {
     const uint32_t slot = g_ee.r[4].uw[0];
-    if (g_config.career_free_swap && slot < 8) {
+    if (!online_career::cheats_suppressed() && g_config.career_free_swap && slot < 8) {
         g_ee.r[2].sd[0] = (int32_t)ee_r32(0x4AB0E0 + 0x14 * slot + 8);
         return;
     }
@@ -763,12 +764,13 @@ void career_vblank(uint16_t pressed) {
     // Upgrades and the Time Challenges ask for rank 80th, the dealer's full stock and Highway for
     // 50th, the champion lock-out for 1st. All open with OpenCareer; the champion entry stays 0.
     static const uint32_t kNative[2] = {79, 49}, kOpen[2] = {99, 99};
-    const uint32_t *want = g_config.career_open ? kOpen : kNative;
+    const bool allow_cheats = !online_career::cheats_suppressed();
+    const uint32_t *want = (allow_cheats && g_config.career_open) ? kOpen : kNative;
     if (ee_r32(kRankGates) != want[0]) ee_w32(kRankGates, want[0]);
     if (ee_r32(kRankGates + 4) != want[1]) ee_w32(kRankGates + 4, want[1]);
 
     if (!idle) return;
-    if (g_config.career_killable) {
+    if (allow_cheats && g_config.career_killable) {
         // If the active Highway challenger (0x3CDA78 -> entry+8 = car_idx) is wrecked while the
         // challenge prompt is waiting or showing (state 0 or 1 at 0x3CDA24), retire the prompt
         // (state 6) so a wrecked car never offers a race.
@@ -784,11 +786,11 @@ void career_vblank(uint16_t pressed) {
     }
     const uint32_t save = ee_r32(kCareerSave);
     if (!sane(save, 4) || !ee_r32(save)) return;  // no Career active
-    if (g_config.career_money) {
+    if (allow_cheats && g_config.career_money) {
         const uint32_t up = ee_r32(kCDBupgr);
         if (sane(up, 0x10) && (int32_t)ee_r32(up + 4) < kMoneyFloor) ee_w32(up + 4, (uint32_t)kMoneyFloor);
     }
-    if (g_config.career_rank) {
+    if (allow_cheats && g_config.career_rank) {
         const uint32_t res = ee_r32(kCDBRes);
         if (sane(res, 4) && (int32_t)ee_r32(res) > 1) ee_w32(res, 1);
     }
@@ -902,6 +904,10 @@ uint32_t guest_call_buf(void (*fn)(void), uint32_t a0, uint32_t bytes, uint32_t 
 }  // namespace
 
 bool career_save_now(std::string &message) {
+    if (online_career::is_active()) {
+        message = "Online Career saves to the server.";
+        return false;
+    }
     if (!ee_r32(kCareer)) { message = "No Career is running."; return false; }
     // Guard against saving during CareerEve (race loop active or Eve chosen outside free roam).
     if (ee_r32(0x003CDA04) == 0 && ee_r32(0x003C4C04) == 0x130 &&

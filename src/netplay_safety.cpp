@@ -50,6 +50,10 @@ PacketAuditResult validate_v3_packet(uint8_t kind, const uint8_t *data, size_t l
         case v3::K_SCOREBOARD_V3:    { v3::ScoreboardV3Message p{}; decoded = v3::get_scoreboard_v3(r, p); break; }
         case v3::K_SPECTATE_SYNC:    { v3::SpectateSyncMessage p{}; decoded = v3::get_spectate_sync(r, p); break; }
         case v3::K_SESSION_ABORT:    { v3::SessionAbortMessage p{}; decoded = v3::get_session_abort(r, p); break; }
+        case v3::K_ONLINE_HOMEBASE_SYNC: { v3::OnlineHomeBaseSyncPacket p{}; decoded = v3::get_online_homebase_sync(r, p); break; }
+        case v3::K_VEHICLE_APPEARANCE:   { v3::VehicleAppearancePacket p{}; decoded = v3::get_vehicle_appearance(r, p); break; }
+        case v3::K_EVE_PROPOSAL:
+        case v3::K_EVE_BARRIER:          { v3::EveBarrierPacket p{}; decoded = v3::get_eve_barrier(r, p); break; }
         default:
             decoded = false;
             break;

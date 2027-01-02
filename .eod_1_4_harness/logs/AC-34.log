@@ -1,0 +1,2 @@
+[AC-34] PASS full="Room Full" invalid="Room Not Found" mismatch="Version Mismatch" returned_to_hub=1
+online_career_143b_test: passed=4 failed=0

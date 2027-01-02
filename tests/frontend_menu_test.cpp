@@ -54,7 +54,10 @@ namespace special_events { std::string plain_name(const std::string &e) { return
 namespace dares { int won_count() { return 0; } const Dare *next() { return nullptr; } }
 namespace native_garage { int design_slot(Origin, int) { return 0; } }
 namespace race_results { unified_results::RaceResults collect(uint32_t, bool, const std::string &, const std::string &) { return {}; } }
-namespace native_save { std::string take_load_problem() { return {}; } }
+namespace native_save {
+std::string take_load_problem() { return {}; }
+std::string user_data_root() { return {}; }
+}
 namespace career_saves {
 static std::vector<Save> saves{{.id = "a", .name = "Career 1", .current = true, .rank = 40, .played = 1700000000}};
 const std::vector<Save> &list() { return saves; }

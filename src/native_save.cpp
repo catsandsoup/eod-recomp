@@ -25,6 +25,7 @@
 #include "career_upgrades.h"
 #include "core/eodsave.h"
 #include "core/host_file.h"
+#include "online_career_state.h"
 
 #ifndef EOD_NATIVE_SAVE_HOST_ONLY
 #include "core/cpu.h"
@@ -885,6 +886,28 @@ bool deserialize_json(const std::string &json_text, ProfileData &out, std::strin
 }
 
 bool write_profile_file(const std::string &path, const ProfileData &profile, std::string &err) {
+    if (online_career::is_active()) {
+        std::error_code ec1, ec2;
+        fs::path target = fs::weakly_canonical(host_path(path), ec1);
+        if (ec1) target = fs::absolute(host_path(path), ec1).lexically_normal();
+        else target = target.lexically_normal();
+        fs::path saves_root = fs::weakly_canonical(host_path(user_data_root()) / "saves", ec2);
+        if (ec2) saves_root = fs::absolute(host_path(user_data_root()) / "saves", ec2).lexically_normal();
+        else saves_root = saves_root.lexically_normal();
+
+        const std::string t_str = host_path_utf8(target);
+        std::string s_str = host_path_utf8(saves_root);
+        while (s_str.size() > 1 && (s_str.back() == '/' || s_str.back() == '\\')) {
+            s_str.pop_back();
+        }
+        if (!s_str.empty() &&
+            (t_str == s_str ||
+             (t_str.size() > s_str.size() && t_str.rfind(s_str, 0) == 0 &&
+              (t_str[s_str.size()] == '/' || t_str[s_str.size()] == '\\')))) {
+            err = "Offline save writes blocked while Online Career is active.";
+            return false;
+        }
+    }
     const std::string text = serialize_json(profile, err);
     if (text.empty()) return false;
     return write_atomic_bytes(path, text.data(), text.size(), err);
@@ -1057,6 +1080,9 @@ bool load_into_ee() {
 #ifdef EOD_NATIVE_SAVE_HOST_ONLY
     return false;
 #else
+    if (online_career::is_active()) {
+        return false;
+    }
     const uint32_t count = ee_r32(kSectionCount);
     if (count == 0 || count > kSaveMaxSections) return false;
 
@@ -1111,7 +1137,7 @@ bool load_into_ee() {
     }
 
     // Restore extended garage slots via career_upgrades companion loader using a temporary bridge file.
-    if (!profile.extended_garage.slots.empty()) {
+    if (!online_career::is_active() && !profile.extended_garage.slots.empty()) {
         eod::CDBGarageExtSave ext{};
         encode_ext_struct(profile.extended_garage, ext);
         const std::string saves_dir = host_path_utf8(host_path(profile_path()).parent_path());
@@ -1124,7 +1150,7 @@ bool load_into_ee() {
         }
     }
 
-    if (!profile.paint_bindings_json.empty()) {
+    if (!online_career::is_active() && !profile.paint_bindings_json.empty()) {
         auto saved=Json::parse(profile.paint_bindings_json,nullptr,false);
         auto bindings=read_bindings();
         if (saved.is_object()) {
@@ -1150,6 +1176,9 @@ bool save_from_ee() {
 #ifdef EOD_NATIVE_SAVE_HOST_ONLY
     return false;
 #else
+    if (online_career::is_active()) {
+        return false;
+    }
     const uint32_t count = ee_r32(kSectionCount);
     if (count == 0 || count > kSaveMaxSections) return false;
 

@@ -25,7 +25,7 @@ namespace netplay::v3 {
 
 constexpr uint32_t kProtocolV3Revision = 1;
 constexpr uint8_t kV3KindMin = 0x40;
-constexpr uint8_t kV3KindMax = 0x5B;
+constexpr uint8_t kV3KindMax = 0x5F;
 
 constexpr uint32_t kMaxModChunkBytes = 1024;
 constexpr uint32_t kMaxManifestItems = 32;
@@ -74,9 +74,15 @@ enum KindV3 : uint8_t {
     K_SCOREBOARD_V3      = 0x59,
     K_SPECTATE_SYNC      = 0x5A,
     K_SESSION_ABORT      = 0x5B,
+
+    // Online Co-op Career Home Base, Appearance & Eve Barrier (0x5C..0x5F)
+    K_ONLINE_HOMEBASE_SYNC = 0x5C,
+    K_VEHICLE_APPEARANCE   = 0x5D,
+    K_EVE_PROPOSAL         = 0x5E,
+    K_EVE_BARRIER          = 0x5F,
 };
 
-constexpr std::array<uint8_t, 28> kAllKindV3 = {
+constexpr std::array<uint8_t, 32> kAllKindV3 = {
     K_MOD_MANIFEST, K_MOD_OFFER, K_MOD_REQUEST, K_MOD_CHUNK, K_MOD_STATUS,
     K_PRESET_SYNC, K_PRESET_ACK, K_CONTENT_FALLBACK,
     K_IMPACT_BILATERAL, K_DAMAGE_SYNC, K_KILL_CREDIT, K_CHICKEN_RECONCILE, K_CAR_SWAP_SYNC,
@@ -84,6 +90,7 @@ constexpr std::array<uint8_t, 28> kAllKindV3 = {
     K_FIESTA_MODIFIER, K_LIVE_TRAITS,
     K_LOBBY_V3, K_SPLIT_JOIN_P2, K_SPLIT_JOIN_P2_ACK, K_EVENT_PHASE, K_EVENT_PHASE_ACK,
     K_SCOREBOARD_V3, K_SPECTATE_SYNC, K_SESSION_ABORT,
+    K_ONLINE_HOMEBASE_SYNC, K_VEHICLE_APPEARANCE, K_EVE_PROPOSAL, K_EVE_BARRIER,
 };
 
 constexpr bool validate_v3_kinds() {
@@ -1560,6 +1567,151 @@ inline bool get_session_abort(Reader &r, SessionAbortMessage &out) {
     m.reason = r.str();
     if (!r.ok || r.p != r.e || m.reason.empty() || m.reason.size() > kMaxReasonLen) return false;
     out = std::move(m);
+    return true;
+}
+
+// ---------------------------------------------------------------------------- Online Co-op Career Packets (0x5C..0x5F)
+
+struct OnlineHomeBaseSyncPacket {
+    uint16_t world_epoch = 0;
+    uint8_t peer_slot = 0;
+    uint8_t phase = 0;
+    uint32_t ghost_mask = 0;
+    uint8_t control_mode = 0;
+    uint32_t tick = 0;
+    float pos[3] = {0.0f, 0.0f, 0.0f};
+    float vel[3] = {0.0f, 0.0f, 0.0f};
+    float yaw = 0.0f;
+    float speed = 0.0f;
+};
+
+struct VehicleAppearancePacket {
+    uint16_t world_epoch = 0;
+    uint8_t peer_slot = 0;
+    uint32_t vehicle_id = 0;
+    uint32_t cosmetic_flags = 0;
+    uint16_t arcade_skin_id = 0;
+    std::array<uint8_t, 32> livery_sha256{};
+    uint32_t body_rgba = 0;
+    uint32_t trim_rgba = 0;
+    uint32_t wheel_rgba = 0;
+};
+
+enum class EveBarrierAction : uint8_t {
+    Propose             = 0,
+    Accept              = 1,
+    Decline             = 2,
+    BusyInShop          = 3,
+    PeerBusyInEvent     = 4,
+    ProposalSuperseded  = 5,
+    BarrierCancelled    = 6,
+    EveLocked           = 7,
+    Launch              = 8,
+};
+
+struct EveBarrierPacket {
+    uint32_t proposal_id = 0;
+    uint16_t world_epoch = 0;
+    int32_t eve_id = 0;
+    uint64_t event_seed = 0;
+    uint64_t launch_utc_ms = 0;
+    EveBarrierAction action = EveBarrierAction::Propose;
+};
+
+inline void put_online_homebase_sync(Writer &w, const OnlineHomeBaseSyncPacket &m) {
+    w.u16(m.world_epoch);
+    w.u8(m.peer_slot);
+    w.u8(m.phase);
+    w.u32(m.ghost_mask);
+    w.u8(m.control_mode);
+    w.u32(m.tick);
+    for (int i = 0; i < 3; ++i) w.f32(m.pos[i]);
+    for (int i = 0; i < 3; ++i) w.f32(m.vel[i]);
+    w.f32(m.yaw);
+    w.f32(m.speed);
+}
+
+inline bool get_online_homebase_sync(Reader &r, OnlineHomeBaseSyncPacket &out) {
+    OnlineHomeBaseSyncPacket m;
+    m.world_epoch = static_cast<uint16_t>(r.u16());
+    m.peer_slot = static_cast<uint8_t>(r.u8());
+    m.phase = static_cast<uint8_t>(r.u8());
+    m.ghost_mask = r.u32();
+    m.control_mode = static_cast<uint8_t>(r.u8());
+    m.tick = r.u32();
+    for (int i = 0; i < 3; ++i) m.pos[i] = r.f32();
+    for (int i = 0; i < 3; ++i) m.vel[i] = r.f32();
+    m.yaw = r.f32();
+    m.speed = r.f32();
+    if (!r.ok || r.p != r.e || m.world_epoch == 0 || !detail::valid_slot(m.peer_slot) ||
+        m.phase > 4 || m.control_mode > 2) {
+        return false;
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (!detail::finite_f32(m.pos[i], 100000.f) || !detail::finite_f32(m.vel[i], 500.f)) return false;
+    }
+    if (!detail::finite_f32(m.yaw, 100.f) || !detail::finite_f32(m.speed, 500.f)) return false;
+    out = m;
+    return true;
+}
+
+inline void put_vehicle_appearance(Writer &w, const VehicleAppearancePacket &m) {
+    w.u16(m.world_epoch);
+    w.u8(m.peer_slot);
+    w.u32(m.vehicle_id);
+    w.u32(m.cosmetic_flags);
+    w.u16(m.arcade_skin_id);
+    for (uint8_t b : m.livery_sha256) w.u8(b);
+    w.u32(m.body_rgba);
+    w.u32(m.trim_rgba);
+    w.u32(m.wheel_rgba);
+}
+
+inline bool get_vehicle_appearance(Reader &r, VehicleAppearancePacket &out) {
+    VehicleAppearancePacket m;
+    m.world_epoch = static_cast<uint16_t>(r.u16());
+    m.peer_slot = static_cast<uint8_t>(r.u8());
+    m.vehicle_id = r.u32();
+    m.cosmetic_flags = r.u32();
+    m.arcade_skin_id = static_cast<uint16_t>(r.u16());
+    for (uint8_t &b : m.livery_sha256) b = static_cast<uint8_t>(r.u8());
+    m.body_rgba = r.u32();
+    m.trim_rgba = r.u32();
+    m.wheel_rgba = r.u32();
+    if (!r.ok || r.p != r.e || m.world_epoch == 0 || !detail::valid_slot(m.peer_slot)) return false;
+    out = m;
+    return true;
+}
+
+inline void put_eve_barrier(Writer &w, const EveBarrierPacket &m) {
+    w.u32(m.proposal_id);
+    w.u16(m.world_epoch);
+    w.u32(static_cast<uint32_t>(m.eve_id));
+    w.u32(static_cast<uint32_t>(m.event_seed >> 32));
+    w.u32(static_cast<uint32_t>(m.event_seed & 0xFFFFFFFFu));
+    w.u32(static_cast<uint32_t>(m.launch_utc_ms >> 32));
+    w.u32(static_cast<uint32_t>(m.launch_utc_ms & 0xFFFFFFFFu));
+    w.u8(static_cast<uint8_t>(m.action));
+}
+
+inline bool get_eve_barrier(Reader &r, EveBarrierPacket &out) {
+    EveBarrierPacket m;
+    m.proposal_id = r.u32();
+    m.world_epoch = static_cast<uint16_t>(r.u16());
+    m.eve_id = static_cast<int32_t>(r.u32());
+    const uint64_t seed_hi = r.u32();
+    const uint64_t seed_lo = r.u32();
+    m.event_seed = (seed_hi << 32) | seed_lo;
+    const uint64_t launch_hi = r.u32();
+    const uint64_t launch_lo = r.u32();
+    m.launch_utc_ms = (launch_hi << 32) | launch_lo;
+    const uint32_t action = r.u8();
+    if (!r.ok || r.p != r.e || m.world_epoch == 0 ||
+        action > static_cast<uint32_t>(EveBarrierAction::Launch)) {
+        return false;
+    }
+    m.action = static_cast<EveBarrierAction>(action);
+    out = m;
     return true;
 }
 

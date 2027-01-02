@@ -54,7 +54,8 @@ void test_packet_id_uniqueness_and_non_overlap() {
         assert(v2_ids.find(id) == v2_ids.end());
         assert(v3_ids.insert(id).second);
     }
-    assert(v3_ids.size() == 28);
+    assert(v3_ids.size() == kAllKindV3.size());
+    assert(v3_ids.size() == 32);
 }
 
 void test_mod_and_preset_streaming() {

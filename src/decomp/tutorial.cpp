@@ -9,6 +9,7 @@
 #include "layout/menus.h"
 #ifndef DECOMP_PARITY_TEST
 #include "../career_trace.h"
+#include "../online_career_state.h"
 #endif
 
 extern "C" {
@@ -361,6 +362,9 @@ static void decomp_00383A98(void) {
         v121 = 0;
     } else {
 #ifndef DECOMP_PARITY_TEST
+        if (online_career::should_suppress_tutorial(self)) {
+            return ret(0);
+        }
         career_trace::log_ee("InfoTextShowOnce", 0x00383A98u, "infotext_id=%d", self);
 #endif
         i = 0;

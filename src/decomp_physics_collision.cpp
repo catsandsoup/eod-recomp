@@ -36,6 +36,9 @@
 #include "vfs/custom_map.h"
 #include "core/memory.h"
 #include "ee.h"
+#ifndef DECOMP_PARITY_TEST
+#include "online_career_sync.h"
+#endif
 #include "physics_transfer.h"
 
 #include <cstdint>
@@ -974,6 +977,14 @@ void chassis_swept_box_collide_impl(void) {
             }
             eod_physics_interlock();
         }
+#ifndef DECOMP_PARITY_TEST
+        // Grill #7: Composable GhostPolicy evaluation inside chassis_swept_box_collide_impl.
+        // While Online Career is active, ghosted slots suppress car-to-car collision response
+        // while keeping ground/suspension sampling intact.
+        if (online_career::is_active() && online_career::is_slot_ghosted(static_cast<uint32_t>(i))) {
+            sw(body + 0x9Cu, 0u);  // clear transient car-to-car contact impulse flag
+        }
+#endif
 
         body += kBodyStride;
         wheel += kWheelStride;

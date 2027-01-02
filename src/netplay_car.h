@@ -23,6 +23,8 @@ struct State {
 };
 constexpr uint32_t kPose = 0x64, kVel = 0x104, kAngVel = 0x110, kSteer = 0x1B6C, kGas = 0x1B70,
                    kBrake = 0x1B74, kHandbrake = 0x1B7C, kGear = 0x1B90, kDamage = 0x1BEC, kType = 0x1E0;
+// Decomp compatibility mirror for native NetControlMode -> car + 0x1E0 ('P'=0x50, 'A'=0x41, 'S'=0x53).
+constexpr uint32_t kTypeHuman = 0x50u, kTypeAiHandoff = 0x41u, kTypeSpectator = 0x53u;
 constexpr uint32_t kParticipantTable = battle_layout::kParticipantTable;  // car by description slot (0x179A08; native 0x447458, relocated)
 uint32_t slot_count();
 uint32_t car_of_slot(uint32_t slot);        // 0 when absent

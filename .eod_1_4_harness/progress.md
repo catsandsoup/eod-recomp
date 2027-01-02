@@ -2,7 +2,7 @@
 
 - **Repository**: `catsandsoup/eod-recomp` (baseline commit `50cdf6e`, `VERSION: 1.3`)
 - **Active Branch**: `v1.4`
-- **Current Gate**: **MILESTONE 1.4.3a APPROVED — STARTING MILESTONE 1.4.3b**
+- **Current Gate**: **MILESTONE 1.4.3b APPROVED — STARTING FINAL v1.4 MILESTONE 1.4.3c**
 
 ## Milestone Status
 
@@ -12,8 +12,8 @@
 | `1.4.1` | Stability, Crash Fixes, Relay Promotion, Flight Recorder, Funnel Telemetry (`AC-01`–`AC-08`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.1 Worker + Retry 1 | `APPROVE_MILESTONE` (soak capped at 10.5m per owner) | `50daeae` |
 | `1.4.2` | Signed Auto-Updater, Delta `content_files[]`, Dev VFS Stream, Branding, Chaos QA (`AC-09`–`AC-17`, `AC-67`, `AC-68`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.2 Worker + Retry 1 | `APPROVE_MILESTONE` | `fdfdaa8` |
 | `1.4.3-trace` | Live MCP Offline Career Playthrough & Call-Graph Trace (`AC-72`) | `APPROVED_BY_OWNER` | Milestone 1.4.3-trace Worker + Owner 16m Eve Run | `APPROVE_MILESTONE` (Approved by Owner) | `b001e80` |
-| `1.4.3a` | Retail Cap Lifts, Referee & Input Fixes (`AC-40`, `AC-51`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.3a Worker + Retry 1 | `APPROVE_MILESTONE` | `milestone(1.4.3a)` |
-| `1.4.3b` | Native Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync (`AC-31`–`AC-39`, `AC-57`, `AC-58`) | `PENDING` | — | `PENDING` | — |
+| `1.4.3a` | Retail Cap Lifts, Referee & Input Fixes (`AC-40`, `AC-51`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.3a Worker + Retry 1 | `APPROVE_MILESTONE` | `3410320` |
+| `1.4.3b` | Native Career State, Server/Downloadable Saves, Offline Isolation & Home Base Sync (`AC-31`–`AC-39`, `AC-57`, `AC-58`) | `DONE (MACOS_VERIFIED)` | Milestone 1.4.3b Worker + Retry 1 | `APPROVE_MILESTONE` | `milestone(1.4.3b)` |
 | `1.4.3c` | Eve Barrier, Paint/Cosmetics Busy-State, Proximity Voice, MOTD, `ops.sql` & HUD (`AC-18`–`AC-23`, `AC-41`–`AC-56`, `AC-59`, `AC-60`, `AC-68`, `AC-71`) | `PENDING` | — | `PENDING` | — |
 | `1.4.3c (SQL)` | Cloud Worker Task 1: `tools/crash_server/ops.sql` + `tests/ops_sql_test.sh` (`AC-71` + Online Save Auth) | `UNVERIFIED_ENV` (`LOCAL_CI` PASS) | Cloud Worker (Task 1) | `APPROVE_MILESTONE` | `a69dd58` |
 | `1.4.3 (Relay)` | Cloud Worker Task 2: `tools/relay/relay_core.h` + `tests/garage_relay_test.cpp` (80m voice cull, appearance cache, PlayerID eviction, 3-tier QoS, 0-alloc proof) | `DONE (RELAY_SUBLAYER)` | Cloud Worker (Task 2) | `APPROVE_MILESTONE` | `967f6ca` |

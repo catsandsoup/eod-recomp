@@ -8,16 +8,19 @@
 #include <fstream>
 
 #include "../tools/editor/third_party/nlohmann/json.hpp"
-#include "career_upgrades.h"
 #include "core/host_file.h"
+#include "native_save.h"
+#include "online_career_state.h"
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
+#include "career_trace.h"
+#include "career_upgrades.h"
 #include "core/log.h"
 #include "core/memory.h"
 #include "hle_career.h"
 #include "mutator_hooks.h"
-#include "native_save.h"
 #include "platform/pad_script.h"
 #include "session_start.h"
-#include "career_trace.h"
+#endif
 
 namespace career_saves {
 namespace {
@@ -47,14 +50,22 @@ bool read_profile(const std::string &path, native_save::ProfileData &out, std::s
     if (!in) { why = "That save could not be opened"; return false; }
     const std::string text((std::istreambuf_iterator<char>(in)), {});
     std::string err;
-    if (!native_save::deserialize_json(text, out, err)) { why = "That save is damaged"; LOG(LOG_CORE, "[SAVE] %s: %s", path.c_str(), err.c_str()); return false; }
+    if (!native_save::deserialize_json(text, out, err)) {
+        why = "That save is damaged";
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
+        LOG(LOG_CORE, "[SAVE] %s: %s", path.c_str(), err.c_str());
+#endif
+        return false;
+    }
     return true;
 }
 bool write_profile(const std::string &path, const native_save::ProfileData &p, std::string &why) {
     std::string err;
     if (native_save::write_profile_file(path, p, err)) return true;
     why = "The save could not be written. Is the disk full?";
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
     LOG(LOG_CORE, "[SAVE] %s: %s", path.c_str(), err.c_str());
+#endif
     return false;
 }
 
@@ -82,6 +93,10 @@ void describe(Save &s) {
 }
 
 bool write_index(const std::vector<Save> &saves, std::string &why) {
+    if (online_career::is_active()) {
+        why = "Offline Career saves cannot be modified while Online Career is active";
+        return false;
+    }
     Json doc{{"careers", Json::array()}};
     for (const auto &s : saves) doc["careers"].push_back({{"id", s.id}, {"name", s.name}, {"current", s.current}});
     std::error_code ec;
@@ -148,6 +163,10 @@ std::string free_name(const std::string &want) {
 // Puts `next` (null: an empty Career) into the profile being played and its memory. The old one is on disk before
 // anything is replaced.
 bool put_in(const native_save::ProfileData *next, const std::vector<Save> &after, std::string &why) {
+    if (online_career::is_active()) {
+        why = "Offline Career saves cannot be modified while Online Career is active";
+        return false;
+    }
     const std::string profile = native_save::profile_path();
     native_save::ProfileData now;
     std::error_code ec;
@@ -172,13 +191,16 @@ bool put_in(const native_save::ProfileData *next, const std::vector<Save> &after
         if (had) write_profile(profile, now, again);
         return false;
     }
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
     if (had || next) native_save::load_into_ee();
     // Without cars past the fourth, loading leaves those of the Career before in place.
     if (to.extended_garage.slots.empty()) eod::Garage_LoadExtendedSlots(host_path_utf8(host_path(profile).parent_path()));
+#endif
     g_read = false;
     return true;
 }
 
+#ifndef EOD_NATIVE_SAVE_HOST_ONLY
 // What the player would miss after closing the window: money, cars, parts, rank and Eves. Wear is left out, it changes with every bump.
 uint64_t career_owned() {
     const uint32_t garage = ee_r32(0x003D9398), results = ee_r32(0x003D9394);  // the live blocks, decomp/layout/career_save.h
@@ -190,6 +212,7 @@ uint64_t career_owned() {
     for (uint32_t at = 0x118; at < 0x170; at += 4) add(ee_r32(results + at));                                // Eves and challenges
     return h;
 }
+#endif
 
 }  // namespace
 
@@ -203,19 +226,30 @@ const Save &current() {
 }
 
 int money() {
+#ifdef EOD_NATIVE_SAVE_HOST_ONLY
+    return current().money;
+#else
     const uint32_t bank = g_ram ? ee_r32(0x3D9398) : 0;  // {?, money} of the Career in memory
     return bank && !(bank & 3) && bank < EE_RAM_SIZE - 8 ? int(ee_r32(bank + 4)) : current().money;
+#endif
 }
 
-int shown_rank(const Save &save) { return g_config.career_rank && save.rank == 2 ? 1 : save.rank; }  // the Top rank cheat (hle_career.cpp)
+int shown_rank(const Save &save) {
+    return (g_config.career_rank && !online_career::cheats_suppressed()) && save.rank == 2 ? 1 : save.rank;
+}  // the Top rank cheat (hle_career.cpp)
 
 int rank() {
+#ifdef EOD_NATIVE_SAVE_HOST_ONLY
+    const int r = current().rank;
+#else
     const uint32_t at = g_ram ? ee_r32(0x3D9394) : 0;
     const int r = at && !(at & 3) && at < EE_RAM_SIZE - 8 ? int(ee_r32(at)) + 1 : current().rank;
+#endif
     return shown_rank({.rank = r});
 }
 
 bool load(const std::string &id, std::string &why) {
+    if (online_career::is_active()) { why = "Offline Career saves cannot be loaded while Online Career is active"; return false; }
     const Save *s = find(id);
     if (!s) { why = "That save is gone"; return false; }
     if (s->current) return true;
@@ -229,6 +263,7 @@ bool load(const std::string &id, std::string &why) {
 }
 
 bool start_new(std::string &why) {
+    if (online_career::is_active()) { why = "Offline Career saves cannot be created while Online Career is active"; return false; }
     if (list().size() >= kMost) { why = "There is room for 32 Careers. Delete one first"; return false; }
     if (current().fresh) return true;  // an untouched one is waiting already
     auto after = g_list;
@@ -239,6 +274,7 @@ bool start_new(std::string &why) {
 }
 
 bool copy(const std::string &id, std::string &why) {
+    if (online_career::is_active()) { why = "Offline Career saves cannot be copied while Online Career is active"; return false; }
     const Save *s = find(id);
     if (!s || s->fresh) { why = "There is nothing in it to copy yet"; return false; }
     if (g_list.size() >= kMost) { why = "There is room for 32 Careers. Delete one first"; return false; }
@@ -252,6 +288,7 @@ bool copy(const std::string &id, std::string &why) {
 }
 
 bool rename(const std::string &id, const std::string &name, std::string &why) {
+    if (online_career::is_active()) { why = "Offline Career saves cannot be renamed while Online Career is active"; return false; }
     if (!find(id) || name.empty()) return false;
     auto after = g_list;
     for (auto &s : after) if (s.id == id) s.name = name.substr(0, 24);
@@ -260,6 +297,7 @@ bool rename(const std::string &id, const std::string &name, std::string &why) {
 }
 
 bool remove(const std::string &id, std::string &why) {
+    if (online_career::is_active()) { why = "Offline Career saves cannot be deleted while Online Career is active"; return false; }
     const Save *s = find(id);
     if (!s) return false;
     if (g_list.size() < 2) { why = "This is your only Career. Start a new one first"; return false; }
@@ -274,6 +312,10 @@ bool remove(const std::string &id, std::string &why) {
 }
 
 void autosave_tick() {
+#ifdef EOD_NATIVE_SAVE_HOST_ONLY
+    return;
+#else
+    if (online_career::is_active()) return;
     static uint64_t saved = 0, seen = 0;
     static int still = 0;
     static bool known = false;
@@ -295,6 +337,7 @@ void autosave_tick() {
                          static_cast<unsigned long long>(now));
     std::string message;
     if (!career_save_now(message)) mutator_hooks::queue_banner("YOUR CAREER COULD NOT BE SAVED. IS THE DISK FULL?", 6000);
+#endif
 }
 
 }  // namespace career_saves

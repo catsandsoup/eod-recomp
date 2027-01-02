@@ -3,6 +3,7 @@
 #include "../../src/added_car_files.h"
 #include "../../src/mod_tracks.h"
 #include "../../src/career_saves.h"
+#include "../../src/online_career_state.h"
 #include "../../src/hle_career.h"
 // overlay_core.cpp - the platform-independent half of the in-game front end
 // (see overlay.h): ImGui context, fonts, textures, controller/keyboard/mouse
@@ -5070,7 +5071,7 @@ void overlay_frame() {
     netplay::session().poll();   // network pump: every vblank, also with the menu closed or headless
     eod::updater::global_service().set_paint_shop_blocked(paint_studio::Studio::instance().is_open());
     session_unwind_watchdog_tick();
-    career_saves::autosave_tick();
+    if (!online_career::is_active()) career_saves::autosave_tick();
     native_garage::tick();
     {
         std::string banner_text;
