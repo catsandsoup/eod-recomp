@@ -1,0 +1,44 @@
+=== 1. Removed terms & EOD_RECOMP_VERSION grep (expect 0 hits) ===
+(0 hits)
+count=0
+
+=== 2. catsandsoup/eod-recomp URLs in README.md (expect intact) ===
+README.md:11:[**⬇ Download for Windows & Mac**](https://github.com/catsandsoup/eod-recomp/releases) · [**▶ Watch on YouTube**](https://www.youtube.com/channel/UCrovx7vY4cOyPUpiOdQCm8A)
+README.md:114:1. **Download** the [latest release](https://github.com/catsandsoup/eod-recomp/releases) and unzip it.
+count=2
+
+=== 3. PlayStation controller glyph strings in runtime/ui/menu_screens.cpp (expect intact) ===
+runtime/ui/menu_screens.cpp:498:                                                choice("pictures", "Button pictures", "Which buttons the game draws on screen.", {"Automatic", "Xbox", "PlayStation"}, pics,
+count=1
+
+=== 4. EOD_VERSION hits across touched files ===
+CMakeLists.txt:2:file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" EOD_VERSION LIMIT_COUNT 1)
+CMakeLists.txt:5:project(eod VERSION ${EOD_VERSION} LANGUAGES C CXX)
+CMakeLists.txt:10:set_source_files_properties(runtime/ui/overlay_core.cpp runtime/main.cpp PROPERTIES COMPILE_DEFINITIONS "EOD_VERSION=\"${PROJECT_VERSION}\"")
+runtime/main.cpp:310:    if (!getenv("EOD_NETPLAY_NO_INTERNET")) workshop::service().start(EOD_VERSION);
+runtime/main.cpp:746:#ifndef EOD_VERSION
+runtime/main.cpp:747:#define EOD_VERSION "dev"
+runtime/main.cpp:753:        ccfg.app_version = EOD_VERSION;
+runtime/main.cpp:758:    log_write_startup_header(g_config, EOD_VERSION, argv[0], config_path.c_str(),
+runtime/main.cpp:761:        crash_reports::start(crash_dir, log_file_path(), config_path, EOD_VERSION, argv[0]);
+runtime/ui/overlay_core.cpp:130:#ifndef EOD_VERSION
+runtime/ui/overlay_core.cpp:131:#define EOD_VERSION "0.1.0"
+runtime/ui/overlay_core.cpp:4123:    g_menu->set_workshop(workshop_ui::create(EOD_VERSION, [](const std::string &mod_id) {
+runtime/ui/overlay_core.cpp:4127:    g_menu->set_hub(play_ui::create(EOD_VERSION));
+runtime/ui/overlay_core.cpp:4148:    hi.version = EOD_VERSION;
+
+=== 5. git diff --stat ===
+ CMakeLists.txt              |  2 +-
+ README.md                   |  7 +++----
+ runtime/main.cpp            | 12 ++++++------
+ runtime/ui/menu_screens.cpp |  8 ++++----
+ runtime/ui/overlay_core.cpp | 10 +++++-----
+ 5 files changed, 19 insertions(+), 20 deletions(-)
+
+=== 6. git status --short ===
+ M CMakeLists.txt
+ M README.md
+ M runtime/main.cpp
+ M runtime/ui/menu_screens.cpp
+ M runtime/ui/overlay_core.cpp
+?? .eod_1_4_harness/logs/terminology_cleanup.log

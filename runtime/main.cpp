@@ -307,7 +307,7 @@ void open_local_mods(bool headless) {
     eod::mods::apply_local_mounts(eod::mods::global_library(), profile_overlay);
     overlay_sync_music_packs();
     // From the start, not from the first visit to its page: installed mods update, and lobby guests can use the mod host.
-    if (!getenv("EOD_NETPLAY_NO_INTERNET")) workshop::service().start(EOD_RECOMP_VERSION);
+    if (!getenv("EOD_NETPLAY_NO_INTERNET")) workshop::service().start(EOD_VERSION);
     // Relaunched straight into an online session: the host decides mods.
     if (online_profile::selected_for_session()) eod::mods::set_online_session_active(true);
     LOG(LOG_CORE, "mods: %zu installed, %zu mounted locally", eod::mods::global_library().list().size(),
@@ -743,22 +743,22 @@ int main(int argc, char **argv) {
     }
     log_init(log_spec);
     if (g_config.verbose_logging) log_set_verbose(true);
-#ifndef EOD_RECOMP_VERSION
-#define EOD_RECOMP_VERSION "dev"
+#ifndef EOD_VERSION
+#define EOD_VERSION "dev"
 #endif
     {
         CrashHandlerConfig ccfg;
         ccfg.crash_dir = crash_dir;
         ccfg.log_path = log_file_path();
-        ccfg.app_version = EOD_RECOMP_VERSION;
+        ccfg.app_version = EOD_VERSION;
         ccfg.max_dumps = 10;
         ccfg.ee_state_callback = dump_ee_state_to_file;
         crash_handler_init(ccfg);
     }
-    log_write_startup_header(g_config, EOD_RECOMP_VERSION, argv[0], config_path.c_str(),
+    log_write_startup_header(g_config, EOD_VERSION, argv[0], config_path.c_str(),
                              data_dir.c_str(), crash_dir.c_str());
     if (!cfg.headless && !replay && !vu_bench_file && !import_card)
-        crash_reports::start(crash_dir, log_file_path(), config_path, EOD_RECOMP_VERSION, argv[0]);
+        crash_reports::start(crash_dir, log_file_path(), config_path, EOD_VERSION, argv[0]);
 #ifndef _WIN32
     if (list_pads || watch_pads > 0) return platform_list_pads(watch_pads);
 #endif

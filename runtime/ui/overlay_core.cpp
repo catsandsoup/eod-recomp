@@ -127,8 +127,8 @@ void gs_overlay_redraw();
 void gs_notify_display_change();
 extern std::string g_game_root;
 
-#ifndef EOD_RECOMP_VERSION
-#define EOD_RECOMP_VERSION "0.1.0"
+#ifndef EOD_VERSION
+#define EOD_VERSION "0.1.0"
 #endif
 
 namespace {
@@ -4120,11 +4120,11 @@ void ensure_context() {
     g_font_gen++;
     g_menu = std::make_unique<frontend::Menu>(g_config);
     g_menu->set_music(std::make_shared<MusicAdapter>());
-    g_menu->set_workshop(workshop_ui::create(EOD_RECOMP_VERSION, [](const std::string &mod_id) {
+    g_menu->set_workshop(workshop_ui::create(EOD_VERSION, [](const std::string &mod_id) {
         for (const auto &t : mod_tracks::list()) if (t.mod_id == mod_id) return t.name;
         return std::string();
     }));
-    g_menu->set_hub(play_ui::create(EOD_RECOMP_VERSION));
+    g_menu->set_hub(play_ui::create(EOD_VERSION));
     g_menu->set_dares_page(dares_page::create());
     g_menu->set_screens(menu_screens::create());
     g_menu->set_race_pages(race_screens::create());
@@ -4145,7 +4145,7 @@ void display_size(int &w, int &h) {
 
 void refresh_host() {
     frontend::HostInfo hi;
-    hi.version = EOD_RECOMP_VERSION;
+    hi.version = EOD_VERSION;
     for (int p = 0; p < 4; p++) {
         bool xbox = false;
         hi.device[p] = overlay_platform_device(p, &xbox);

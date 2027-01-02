@@ -7,7 +7,7 @@ if(NOT DEFINED PROJECT_VERSION_PATCH OR PROJECT_VERSION_PATCH STREQUAL "")
   set(PROJECT_VERSION_PATCH 0)
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
-set_source_files_properties(runtime/ui/overlay_core.cpp runtime/main.cpp PROPERTIES COMPILE_DEFINITIONS "EOD_RECOMP_VERSION=\"${PROJECT_VERSION}\"")
+set_source_files_properties(runtime/ui/overlay_core.cpp runtime/main.cpp PROPERTIES COMPILE_DEFINITIONS "EOD_VERSION=\"${PROJECT_VERSION}\"")
 # Enable Objective-C++ at the parent scope before SDL enables it in subdirs.
 if(APPLE)
   enable_language(OBJCXX)

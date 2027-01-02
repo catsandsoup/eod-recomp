@@ -911,7 +911,7 @@ class Screens final : public screen_kit::ScreenPage {
         s.kind = Screen::Kind::Menu; s.name = "credits"; s.title.clear();
         s.picture = "menu:Dundas";
         s.head = "Credits";
-        s.text = "Remaster by Monty Giovenco / catsandsoup.\n\nAlso here: the people who made the original game.";
+        s.text = "Eve of Destruction PC Remaster by Monty Giovenco / catsandsoup.\n\nAlso here: the people who made the original game.";
         Group g;
         g.items.push_back(action("back", "Back", "", [this] { out(); }));
         s.columns = {{g}};
@@ -923,7 +923,7 @@ class Screens final : public screen_kit::ScreenPage {
     void roll(const Box &b) {
         std::vector<std::pair<std::string, bool>> all = extras::credits();
         if (all.empty()) roll_t_ = now_;
-        else for (const auto &l : {std::pair{"", false}, {"", false}, {"Remaster by", true}, {"Monty Giovenco / catsandsoup", false}, {"", false}, {"This version", true}, {"An unofficial, non-commercial project by fans", false}, {"Built on eod-recomp by pareidolico", false}, {"Inspired by N64Recomp and Zelda64Recomp", false},
+        else for (const auto &l : {std::pair{"", false}, {"", false}, {"Eve of Destruction PC Remaster", true}, {"Monty Giovenco / catsandsoup", false}, {"", false}, {"This version", true}, {"An unofficial, non-commercial fan project", false},
                                    {"", false}, {"Made with", true}, {"Plume", false}, {"SDL", false}, {"Dear ImGui", false}, {"Opus", false}}) all.push_back({l.first, l.second});
         const float row = 12 + 34 * text_, length = row * float(all.size()) + b.h, t = still_ ? std::floor((now_ - roll_t_) / 5) * 5 : now_ - roll_t_, up = std::fmod(t * 56 * text_, std::max(1.0f, length)) - b.h * 0.8f;
         dl_->PushClipRect(P(b.x, b.y), P(b.x + b.w, b.y + b.h), true);
@@ -967,7 +967,7 @@ class Screens final : public screen_kit::ScreenPage {
             in.read(t.data(), take);
             return t;
         };
-        std::string text = "Eve of Destruction " + version + "\n\n--- What the game wrote down ---\n" + tail(log.has_extension() ? log : newest(folder, ".log", {}));
+        std::string text = "Eve of Destruction PC " + version + "\n\n--- What the game wrote down ---\n" + tail(log.has_extension() ? log : newest(folder, ".log", {}));
         if (const auto crash = newest(crash_dir, ".txt", {}); !crash.empty()) text += "\n\n--- The newest crash ---\n" + tail(crash);
         static const std::regex home(R"((/Users/|/home/|\\Users\\)[^/\\\s"']+)"), address(R"(\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b)"), code(R"(((code|join|lobby|token|name|player|driver)["' ]*[=:] *)["']?[^\s"',]+)", std::regex::icase);
         text = std::regex_replace(text, home, "$1me");
@@ -999,7 +999,7 @@ class Screens final : public screen_kit::ScreenPage {
                                                        action("crash_dir", "Crash folder", "Crash files are saved here.", folder(h.crash_dir), crashes_ ? std::to_string(crashes_) + (crashes_ == 1 ? " file" : " files") : "Empty")}}},
                      {{"About", "", {action("version", "Version", "The version you are playing.", [this] { say("This is version " + menu_->host().version); }, h.version),
                                       action("first", "First setup", "Text size, contrast and controller.", [this] { if (!busy()) menu_->first_start_again(); }),
-                                      action("made_by", "Credits", "Remaster by Monty Giovenco / catsandsoup.", [this] { open({.title = "Credits", .text = "Remaster by Monty Giovenco / catsandsoup.", .options = {{"Back", "", {}}}, .back = "Back"}); }),
+                                      action("made_by", "Credits", "Eve of Destruction PC Remaster by Monty Giovenco / catsandsoup.", [this] { open({.title = "Credits", .text = "Eve of Destruction PC Remaster by Monty Giovenco / catsandsoup.", .options = {{"Back", "", {}}}, .back = "Back"}); }),
                                       action("legal", "Legal", "Legal notice.", [this] { open({.title = "Legal", .text = "This is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by Atari, Monster Games or the owners of any trademarks. All names belong to their owners. You need your own copy of the game to play.", .options = {{"Back", "", {}}}, .back = "Back"}); })}}}};
         return foot(s, home());
     }
