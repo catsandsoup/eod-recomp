@@ -1,0 +1,9 @@
+[TEST 1] Valid Ed25519-signed manifest + deterministic delta diffing
+[TEST 2] 1-byte tampered manifest payload rejected
+[TEST 3] Unsigned / missing-signature / null-verifier manifest rejected
+[TEST 4] Path traversal, non-HTTPS URLs, bad SHA-256, and zero size rejected
+[TEST 5] Valid signed MOTD, dismissal persistence, and fail-closed cache preservation
+[TEST 6] Expired, future-window, wrong-OS, numeric semver (1.10 > 1.9), and >280-char MOTDs
+[TEST 7] HTML tags, %n/%s, control chars, http:// CTA URL, and unknown cta_action rejected
+
+=== SUMMARY: passed=84 failed=0 ===
