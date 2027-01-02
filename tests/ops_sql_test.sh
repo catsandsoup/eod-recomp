@@ -55,9 +55,11 @@ DECLARE
   good_sha    constant text := repeat('a', 64);
   bad_sha     constant text := 'not-a-valid-sha256';
   fp          constant text := '1122334455667788';
+  fp2         constant text := 'aabbccddeeff0011';
   small_jpg   text;
   huge_jpg    text;
   issue_id    int;
+  issue_id2   int;
   glitch_id   int;
   cnt         int;
   res         jsonb;
@@ -66,6 +68,10 @@ DECLARE
   row_lastv   text;
   row_secret  text;
   got_code    text;
+  got_msg     text;
+  got_msg2    text;
+  del_ok      boolean;
+  fn_def      text;
   i           int;
 BEGIN
   -- Seed hashed agent & owner tokens into crash.readers (superuser setup)
@@ -282,7 +288,7 @@ BEGIN
   RAISE NOTICE 'PASS [Check 4]: owner publish_release flipped issue #% -> completed + generated changelog_md; MOTD active & pinged; agent blocked from completed->pending (PT403)', issue_id;
 
   -- -------------------------------------------------------------------------
-  -- CHECK 5: Semver regression reopen (1.8 does NOT reopen; 1.10 > 1.9 DOES reopen)
+  -- CHECK 5: Semver regression reopen (1.8 ignored; 1 report at 1.10 ignored; 2 distinct installs at 1.10 reopen)
   -- -------------------------------------------------------------------------
   PERFORM set_config('role', 'anon', true);
 
@@ -301,7 +307,7 @@ BEGIN
     RAISE EXCEPTION 'CHECK 5 FAILED: older version 1.8 reopened issue! status=% reopened=%', row_status, row_reopen;
   END IF;
 
-  -- Newer semver 1.10 (> 1.9) MUST reopen completed -> unresolved and increment reopened_count
+  -- Single crash report at newer semver 1.10 (> 1.9) must NOT reopen completed issue
   PERFORM set_config('role', 'anon', true);
   PERFORM public.submit_crash(
     jsonb_build_object(
@@ -312,11 +318,27 @@ BEGIN
   );
 
   RESET ROLE;
+  SELECT status, reopened_count INTO row_status, row_reopen FROM ops.issues WHERE id = issue_id;
+  IF row_status <> 'completed' OR row_reopen <> 0 THEN
+    RAISE EXCEPTION 'CHECK 5 FAILED: single crash report at 1.10 should NOT reopen! status=% reopened=%', row_status, row_reopen;
+  END IF;
+
+  -- 2nd distinct install at 1.10 (> 1.9) MUST reopen completed -> unresolved and increment reopened_count
+  PERFORM set_config('role', 'anon', true);
+  PERFORM public.submit_crash(
+    jsonb_build_object(
+      'id', repeat('5', 32), 'install', repeat('e', 32), 'fingerprint', fp,
+      'kind', 'crash', 'version', '1.10', 'build_id', '00001100',
+      'title', 'Menu strlen AV in home_hub'
+    ), '{}'::jsonb, '', ''
+  );
+
+  RESET ROLE;
   SELECT status, reopened_count, last_version INTO row_status, row_reopen, row_lastv FROM ops.issues WHERE id = issue_id;
   IF row_status <> 'unresolved' OR row_reopen <> 1 OR row_lastv <> '1.10' THEN
-    RAISE EXCEPTION 'CHECK 5 FAILED: semver 1.10 did not reopen! status=% reopened=% last_version=%', row_status, row_reopen, row_lastv;
+    RAISE EXCEPTION 'CHECK 5 FAILED: 2 distinct installs at 1.10 did not reopen! status=% reopened=% last_version=%', row_status, row_reopen, row_lastv;
   END IF;
-  RAISE NOTICE 'PASS [Check 5]: semver regression verified (1.8 ignored; 1.10 > 1.9 reopened completed -> unresolved, reopened_count=1)';
+  RAISE NOTICE 'PASS [Check 5]: semver regression verified (1.8 ignored; single 1.10 report ignored; 2 distinct installs at 1.10 > 1.9 reopened completed -> unresolved, reopened_count=1)';
 
   -- -------------------------------------------------------------------------
   -- CHECK 6: upsert_online_save & fetch_online_save (SHA-256 secret, monotonic seq)
@@ -445,7 +467,238 @@ BEGIN
 
   RESET ROLE;
   RAISE NOTICE 'PASS [Check 7]: Direct anon SELECT/INSERT on ops.* and crash.readers denied (SQLSTATE 42501)';
+
+  -- -------------------------------------------------------------------------
+  -- CHECK 8: delete_crashes requires owner role (agent -> PT403, owner -> ok)
+  -- -------------------------------------------------------------------------
+  PERFORM set_config('role', 'anon', true);
+
+  got_code := '';
+  BEGIN
+    PERFORM public.delete_crashes(agent_tok, ARRAY[repeat('3', 32)]);
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT403' THEN
+    RAISE EXCEPTION 'CHECK 8 FAILED: agent delete_crashes expected PT403, got %', got_code;
+  END IF;
+
+  cnt := public.delete_crashes(owner_tok, ARRAY[repeat('3', 32)]);
+  IF cnt <> 1 THEN
+    RAISE EXCEPTION 'CHECK 8 FAILED: owner delete_crashes expected 1 deleted row, got %', cnt;
+  END IF;
+  RAISE NOTICE 'PASS [Check 8]: delete_crashes denied for agent (PT403) and succeeded for owner (deleted % row)', cnt;
+
+  -- -------------------------------------------------------------------------
+  -- CHECK 9: fetch_online_save anti-oracle (PT403) & owner delete_online_save recovery
+  -- -------------------------------------------------------------------------
+  -- Non-existent row MUST return PT403 with identical message to wrong secret (no oracle)
+  got_code := '';
+  got_msg := '';
+  BEGIN
+    PERFORM public.fetch_online_save('camp-does-not-exist', 'player-ghost', save_secret);
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+    got_msg := SQLERRM;
+  END;
+  IF got_code <> 'PT403' THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: fetch_online_save on missing row expected PT403, got %', got_code;
+  END IF;
+
+  got_code := '';
+  got_msg2 := '';
+  BEGIN
+    PERFORM public.fetch_online_save('camp-01', 'player-01', wrong_sec);
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+    got_msg2 := SQLERRM;
+  END;
+  IF got_code <> 'PT403' OR got_msg <> got_msg2 THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: fetch_online_save oracle mismatch (missing=% vs wrong_secret=%)', got_msg, got_msg2;
+  END IF;
+
+  -- Squatter binds a save; agent cannot delete it (PT403); owner deletes it -> player binds new secret
+  PERFORM public.upsert_online_save('camp-squat', 'player-victim', wrong_sec, 1, 1, good_sha, '{"squatted":true}'::jsonb);
+
+  got_code := '';
+  BEGIN
+    PERFORM public.delete_online_save(agent_tok, 'camp-squat', 'player-victim');
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT403' THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: agent delete_online_save expected PT403, got %', got_code;
+  END IF;
+
+  del_ok := public.delete_online_save(owner_tok, 'camp-squat', 'player-victim');
+  IF NOT del_ok THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: owner delete_online_save expected true, got %', del_ok;
+  END IF;
+
+  -- Legitimate player can now bind their own secret
+  res := public.upsert_online_save('camp-squat', 'player-victim', save_secret, 1, 1, good_sha, '{"recovered":true}'::jsonb);
+  IF (res->>'status') <> 'ok' THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: re-bind after owner delete_online_save failed: %', res;
+  END IF;
+  res := public.fetch_online_save('camp-squat', 'player-victim', save_secret);
+  IF (res->'payload_json'->>'recovered')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION 'CHECK 9 FAILED: fetch after recovery returned unexpected payload: %', res;
+  END IF;
+  RAISE NOTICE 'PASS [Check 9]: fetch_online_save returns uniform PT403 (anti-oracle); delete_online_save blocks agent (PT403) and lets owner clear squatted saves';
+
+  -- -------------------------------------------------------------------------
+  -- CHECK 10: update_issue null guards, stage_release yanked guard, list_issues auth-first & bad limit
+  -- -------------------------------------------------------------------------
+  -- Move issue_id (currently unresolved after Check 5) to pending with valid commit/version
+  res := public.update_issue(agent_tok, jsonb_build_object(
+    'id', issue_id, 'status', 'pending', 'fix_commit', 'cafebabe1234', 'fixed_in_version', '1.10.1'
+  ));
+  IF res->>'status' <> 'pending' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: setup pending failed: %', res;
+  END IF;
+
+  -- Passing {"fix_commit": null} on a pending issue MUST raise PT400 and NOT wipe fix_commit
+  got_code := '';
+  BEGIN
+    PERFORM public.update_issue(agent_tok, jsonb_build_object(
+      'id', issue_id, 'status', 'pending', 'fix_commit', NULL
+    ));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT400' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: pending with fix_commit=null expected PT400, got %', got_code;
+  END IF;
+
+  -- Passing {"title": null} or {"notes": null} MUST raise PT400 (not unhandled 23502)
+  got_code := '';
+  BEGIN
+    PERFORM public.update_issue(agent_tok, jsonb_build_object('id', issue_id, 'title', NULL));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT400' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: title=null expected PT400, got %', got_code;
+  END IF;
+
+  got_code := '';
+  BEGIN
+    PERFORM public.update_issue(agent_tok, jsonb_build_object('id', issue_id, 'notes', NULL));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT400' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: notes=null expected PT400, got %', got_code;
+  END IF;
+
+  -- stage_release on a yanked release MUST fail with PT409
+  RESET ROLE;
+  INSERT INTO ops.releases (version, status, manifest_json)
+  VALUES ('1.9.9-yanked', 'yanked', '{"version":"1.9.9-yanked"}'::jsonb);
+  PERFORM set_config('role', 'anon', true);
+
+  got_code := '';
+  BEGIN
+    PERFORM public.stage_release(agent_tok, '1.9.9-yanked', '{"version":"1.9.9-yanked","tampered":true}'::jsonb, '{}');
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT409' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: stage_release on yanked release expected PT409, got %', got_code;
+  END IF;
+
+  -- list_issues with invalid token + bad limit:"abc" MUST return PT403 (auth checked BEFORE limit parse)
+  got_code := '';
+  BEGIN
+    PERFORM public.list_issues('invalid-token-0000', jsonb_build_object('limit', 'abc'));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT403' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: list_issues invalid token + bad limit expected PT403, got %', got_code;
+  END IF;
+
+  -- list_issues with valid agent token + bad limit:"abc" MUST return PT400
+  got_code := '';
+  BEGIN
+    PERFORM public.list_issues(agent_tok, jsonb_build_object('limit', 'abc'));
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT400' THEN
+    RAISE EXCEPTION 'CHECK 10 FAILED: list_issues valid token + bad limit expected PT400, got %', got_code;
+  END IF;
+  RAISE NOTICE 'PASS [Check 10]: update_issue rejects null fix_commit/title/notes (PT400); stage_release blocks yanked overwrite (PT409); list_issues checks auth before limit (PT403 vs PT400)';
+
+  -- -------------------------------------------------------------------------
+  -- CHECK 11: Pre-release SemVer 2.0 (1.10.0-alpha < 1.10.0) & storage guards (>128KB PT413 + pg_total_relation_size)
+  -- -------------------------------------------------------------------------
+  RESET ROLE;
+  IF ops.semver_gte('1.10.0-alpha', '1.10.0') THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: ops.semver_gte(1.10.0-alpha, 1.10.0) must be false';
+  END IF;
+  IF NOT ops.semver_gte('1.10.0', '1.10.0-alpha') THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: ops.semver_gte(1.10.0, 1.10.0-alpha) must be true';
+  END IF;
+  IF NOT ops.semver_gte('1.10.0-rc.2', '1.10.0-rc.1') OR ops.semver_gte('1.10.0-rc.1', '1.10.0-rc.2') THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: pre-release numeric ordering failed';
+  END IF;
+
+  -- Completed issue fixed_in_version = '1.10.0' must NOT be reopened by 2 distinct installs on '1.10.0-alpha'
+  INSERT INTO ops.issues (fingerprint, kind, status, severity, title, first_version, last_version, fixed_in_version, fix_commit)
+  VALUES (fp2, 'crash', 'completed', 'p1', 'Pre-release test crash', '1.9.0', '1.9.0', '1.10.0', 'feedface1234')
+  RETURNING id INTO issue_id2;
+
+  PERFORM set_config('role', 'anon', true);
+  PERFORM public.submit_crash(
+    jsonb_build_object(
+      'id', repeat('6', 32), 'install', repeat('f', 32), 'fingerprint', fp2,
+      'kind', 'crash', 'version', '1.10.0-alpha', 'build_id', '0001100a',
+      'title', 'Pre-release test crash'
+    ), '{}'::jsonb, '', ''
+  );
+  PERFORM public.submit_crash(
+    jsonb_build_object(
+      'id', repeat('7', 32), 'install', '0123456789abcdef0123456789abcdef', 'fingerprint', fp2,
+      'kind', 'crash', 'version', '1.10.0-alpha', 'build_id', '0001100a',
+      'title', 'Pre-release test crash'
+    ), '{}'::jsonb, '', ''
+  );
+
+  RESET ROLE;
+  SELECT status, reopened_count INTO row_status, row_reopen FROM ops.issues WHERE id = issue_id2;
+  IF row_status <> 'completed' OR row_reopen <> 0 THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: 1.10.0-alpha reopened fixed_in_version=1.10.0! status=% reopened=%', row_status, row_reopen;
+  END IF;
+
+  -- upsert_online_save must reject > 128 KB (131072 bytes) payload with PT413
+  PERFORM set_config('role', 'anon', true);
+  got_code := '';
+  BEGIN
+    PERFORM public.upsert_online_save(
+      'camp-big', 'player-big', save_secret, 1, 1, good_sha,
+      jsonb_build_object('pad', repeat('x', 132000))
+    );
+  EXCEPTION WHEN OTHERS THEN
+    got_code := SQLSTATE;
+  END;
+  IF got_code <> 'PT413' THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: >128KB online save expected PT413, got %', got_code;
+  END IF;
+
+  -- Verify pg_total_relation_size storage ceiling guards exist in both upsert_online_save and submit_glitch
+  RESET ROLE;
+  SELECT pg_get_functiondef('public.upsert_online_save(text,text,text,integer,bigint,text,jsonb)'::regprocedure) INTO fn_def;
+  IF position('pg_total_relation_size' in fn_def) = 0 OR position('80000000' in fn_def) = 0 THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: upsert_online_save missing pg_total_relation_size 80MB guard';
+  END IF;
+  SELECT pg_get_functiondef('public.submit_glitch(jsonb,text)'::regprocedure) INTO fn_def;
+  IF position('pg_total_relation_size' in fn_def) = 0 OR position('40000000' in fn_def) = 0 OR position('20000000' in fn_def) = 0 THEN
+    RAISE EXCEPTION 'CHECK 11 FAILED: submit_glitch missing pg_total_relation_size 20MB/40MB guards';
+  END IF;
+
+  RAISE NOTICE 'PASS [Check 11]: SemVer 2.0 pre-release (1.10.0-alpha < 1.10.0) verified; >128KB online save rejected (PT413); pg_total_relation_size guards verified';
 END $$;
 SQL
 
-echo "=== ALL 7 AC-71 + ONLINE SAVE AUTH CHECKS PASSED ==="
+echo "=== ALL 11 AC-71 + ADVERSARIAL HARDENING CHECKS PASSED ==="

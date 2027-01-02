@@ -38,6 +38,23 @@ struct SemVer {
 // Parses "MAJOR.MINOR" (patch=0) or "MAJOR.MINOR.PATCH" with strict numeric digits.
 std::optional<SemVer> parse_semver(std::string_view s);
 
+// Pre-parse resource limits (enforced BEFORE nlohmann::json::parse()).
+constexpr size_t kMaxManifestBytes = 256u * 1024u;
+constexpr size_t kMaxJsonNestingDepth = 16u;
+constexpr size_t kMaxBinaries = 64u;
+constexpr size_t kMaxContentFiles = 512u;
+constexpr size_t kMaxHighlights = 64u;
+
+enum class JsonLimitError {
+    Ok = 0,
+    PayloadTooLarge,
+    JsonDepthExceeded,
+};
+
+// Fast, zero-allocation pre-parse guard enforcing raw byte size and JSON
+// container nesting depth while properly ignoring brackets inside string literals.
+JsonLimitError check_json_limits(std::string_view raw, size_t max_bytes, size_t max_depth);
+
 // Validation helpers (fail-closed).
 bool is_valid_sha256_hex(std::string_view s);
 bool is_valid_https_url(std::string_view url);
@@ -81,6 +98,8 @@ struct ReleaseManifest {
 enum class ManifestError {
     Ok = 0,
     NullVerifier,
+    PayloadTooLarge,
+    JsonDepthExceeded,
     MissingSignature,
     InvalidSignatureFormat,
     SignatureVerificationFailed,
@@ -88,6 +107,8 @@ enum class ManifestError {
     InvalidJson,
     InvalidVersion,
     InvalidMinRequiredVersion,
+    InvalidVersionOrder,
+    DowngradeRejected,
     MissingOrInvalidBinaries,
     InvalidBinaryEntry,
     InvalidContentFiles,
@@ -108,23 +129,36 @@ struct ManifestResult {
     bool ok() const { return error == ManifestError::Ok && manifest.has_value(); }
 };
 
+// Strictly verifies that `manifest.version >= manifest.min_required_version`
+// and `manifest.version > current_version` (preventing downgrade/replay attacks).
+ManifestError verify_upgrade_allowed(const ReleaseManifest &manifest,
+                                     const SemVer &current_version);
+ManifestError verify_upgrade_allowed(const ReleaseManifest &manifest,
+                                     std::string_view current_version);
+
 // Verifies `ed25519_sig` over the exact bytes of `payload_json` BEFORE parsing
 // `payload_json` as a ReleaseManifest. Fails closed on any error.
+// If `current_version` is supplied, strictly rejects `manifest.version <= *current_version`.
 ManifestResult parse_and_verify_manifest(
     std::string_view payload_json,
     std::string_view ed25519_sig,
     const std::array<uint8_t, 32> &pubkey,
-    Ed25519VerifyFn verify_fn = default_ed25519_verify);
+    Ed25519VerifyFn verify_fn = default_ed25519_verify,
+    std::optional<SemVer> current_version = std::nullopt);
 
 // Parses a signed JSON envelope `{ "payload_json": "<exact json>", "ed25519_sig": "<hex|b64>" }`,
 // verifies the Ed25519 signature over the exact bytes of `payload_json`, and then
 // parses and validates the inner ReleaseManifest. Fails closed on any error.
+// If `current_version` is supplied, strictly rejects `manifest.version <= *current_version`.
 ManifestResult parse_and_verify_manifest_envelope(
     std::string_view envelope_json,
     const std::array<uint8_t, 32> &pubkey,
-    Ed25519VerifyFn verify_fn = default_ed25519_verify);
+    Ed25519VerifyFn verify_fn = default_ed25519_verify,
+    std::optional<SemVer> current_version = std::nullopt);
 
 struct DeltaPlan {
+    bool rejected = false;
+    ManifestError error = ManifestError::Ok;
     bool binary_found = false;
     std::optional<BinaryArtifact> binary_to_download;
     std::vector<ContentFileEntry> content_files_to_download;
@@ -140,6 +174,18 @@ DeltaPlan compute_delta(
     const ReleaseManifest &manifest,
     std::string_view target_os,
     std::string_view target_arch,
+    std::string_view local_binary_sha256,
+    const std::map<std::string, std::string> &local_content_sha256);
+
+// Anti-downgrade delta computation: strictly verifies `manifest.version > current_version`
+// (and `manifest.version >= manifest.min_required_version`). On rejection, returns an
+// empty plan with `rejected == true` and `error == ManifestError::DowngradeRejected`
+// (or `InvalidVersion` / `InvalidVersionOrder`).
+DeltaPlan compute_delta(
+    const ReleaseManifest &manifest,
+    std::string_view target_os,
+    std::string_view target_arch,
+    std::string_view current_version,
     std::string_view local_binary_sha256,
     const std::map<std::string, std::string> &local_content_sha256);
 

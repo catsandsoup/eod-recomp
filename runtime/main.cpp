@@ -70,6 +70,10 @@
 #include "vu/vif.h"
 #include "vu.h"
 
+#ifndef EOD_VERSION
+#define EOD_VERSION "dev"
+#endif
+
 void vu_init();
 int vu_bench(const char *path, int repeat);
 void gs_sync();
@@ -743,9 +747,6 @@ int main(int argc, char **argv) {
     }
     log_init(log_spec);
     if (g_config.verbose_logging) log_set_verbose(true);
-#ifndef EOD_VERSION
-#define EOD_VERSION "dev"
-#endif
     {
         CrashHandlerConfig ccfg;
         ccfg.crash_dir = crash_dir;

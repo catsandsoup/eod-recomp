@@ -8,6 +8,7 @@
 #include "../src/netplay_wire.h"
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <new>
 
 static bool g_forbid_allocs = false;
@@ -48,11 +49,12 @@ struct Bench {
         relay.handle((const uint8_t *)p.data(), p.size(), address(who), now);
         return out;
     }
-    std::vector<Sent> admit(int who, char kind, const std::string &key, uint64_t player_id = 0, bool send_id = false) {
+    std::vector<Sent> admit(int who, char kind, const std::string &key, uint64_t player_id = 0, bool send_id = false, const Token *secret = nullptr) {
         std::string tail;
         if (send_id) {
             tail.resize(8);
             for (int i = 0; i < 8; ++i) tail[i] = char((player_id >> (56 - 8 * i)) & 0xFF);
+            if (secret) tail.append(reinterpret_cast<const char *>(secret->data()), secret->size());
         }
         const auto first = packet(who, kind, key + std::string(16, '\0') + tail);
         require(first.size() == 1 && first[0].kind() == 'C', "address is challenged first");
@@ -199,6 +201,7 @@ int main() {
         Bench b; Key key; key.fill('r');
         const auto gen = b.admit(1, 'H', room)[0].body();
         b.admit(2, 'j', room);
+        b.packet(2, 'F');
         const std::string voice_pkt = std::string("\x7d\x3e", 2) + char(netplay::K_VOICE) + '\x00' + std::string(80, 'v');
         // Set host at (0,0,0) and guest at (85.0, 0, 0) via 'S' packet
         b.packet(1, 'S', pos_body(0.0f, 0.0f, 0.0f));
@@ -274,7 +277,7 @@ int main() {
         Bench b(false);
         const auto gen = b.admit(1, 'H', room)[0].body();
         constexpr uint64_t kTargetPlayerId = 0xDEADBEEFCAFE1234ull;
-        // Fill room to kMaxMembers (256 guests)
+        // Fill room to kMaxMembers (256 unadmitted guests)
         for (int i = 0; i < int(kMaxMembers); ++i) {
             const uint64_t pid = (i == 42) ? kTargetPlayerId : uint64_t(1000 + i);
             const auto res = b.admit(10 + i, 'j', room, pid, true);
@@ -283,17 +286,23 @@ int main() {
         // Anonymous (pid=0) and unrelated pid are refused with 'F'
         require(b.admit(900, 'j', room)[0].body() == "F", "full room refuses anonymous guest");
         require(b.admit(901, 'j', room, 0x9999999999999999ull, true)[0].body() == "F", "full room refuses unknown player_id");
-        // Reconnecting client with kTargetPlayerId from a NEW address evicts stale lease (10+42) and succeeds!
+        // While active (< kStaleEvict), unauthenticated reclaim with kTargetPlayerId is REJECTED
+        const auto active_hijack = b.admit(902, 'j', room, kTargetPlayerId, true);
+        require(active_hijack.size() == 1 && active_hijack[0].kind() == 'E' && active_hijack[0].body() == "C",
+                "active guest cannot be evicted without reconnect_secret");
+        require(b.packet(10 + 42, 'D', route(gen, 1, game)).size() == 1, "active guest still forwards after rejected hijack");
+        // Once genuinely stale (>= kStaleEvict), unauthenticated reclaim succeeds when no secret was bound
+        b.now += kStaleEvict;
         const auto evicted_join = b.admit(902, 'j', room, kTargetPlayerId, true);
         bool got_registered = false;
         for (const auto &pkt : evicted_join) {
             if (pkt.to == Bench::address(902) && pkt.kind() == 'R') got_registered = true;
         }
-        require(got_registered, "matching PlayerID evicts stale lease in full room");
+        require(got_registered, "matching PlayerID evicts stale lease in full room after kStaleEvict");
         require(b.relay.member_player_id(Bench::address(902)) == kTargetPlayerId, "new address holds PlayerID");
         require(b.packet(10 + 42, 'D', route(gen, 1, game)).empty(), "evicted stale address cannot forward");
         require(b.packet(902, 'D', route(gen, 1, game)).size() == 1, "reconnected client forwards immediately");
-        std::printf("[AC-35/53 player_id_evict] room_capacity=%zu evicted_stale=1 reconnected_ok=1\n", kMaxMembers);
+        std::printf("[AC-35/53 player_id_evict] room_capacity=%zu active_rejected=1 evicted_stale=1 reconnected_ok=1\n", kMaxMembers);
     }
     {   // v1.4 3-tier QoS drop order: Tier 3 drops first -> Tier 2 drops next -> Tier 1 survives longest
         Bench b;
@@ -323,14 +332,184 @@ int main() {
         require(b.packet(1, 'D', route(gen, 2, t2_voice)).empty(), "Tier 2 still dropped");
         std::printf("[3-tier QoS] tier3_passed=%d tier2_passed_after_t3=%d tier1_passed_after_t2=%d\n", t3_pass, t2_pass, t1_pass);
     }
-    {   // v1.4 AC-63: 0-alloc proof across 1,000+ Tier 1/2/3 forwards, pos/cull checks, appearance updates, and 30-client disconnect spike
+    {   // Security Audit [CRITICAL 2.1]: Host & Guest PlayerID hijacking protection + authenticated 16B reconnect_secret
+        Bench b(false);
+        constexpr uint64_t kHostPid = 0x1111222233334444ull;
+        constexpr uint64_t kGuestPid = 0x5555666677778888ull;
+        Token host_secret{}; host_secret.fill(0xAA);
+        Token wrong_secret{}; wrong_secret.fill(0xBB);
+        Token guest_secret{}; guest_secret.fill(0xCC);
+
+        // Host 1 enrolls with player_id + 16B reconnect_secret; guest 2 joins and admits
+        const auto gen = b.admit(1, 'H', room, kHostPid, true, &host_secret)[0].body();
+        b.admit(2, 'j', room);
+        b.packet(2, 'F');
+        // Active host hijack without secret -> REJECTED; room and guest 2 remain alive
+        const auto h_nosec = b.admit(50, 'H', room, kHostPid, true);
+        require(h_nosec.size() == 1 && h_nosec[0].kind() == 'E' && h_nosec[0].body() == "C", "active host hijack (no secret) rejected");
+        require(b.relay.hosting(Bench::address(1)) && b.relay.members() == 2, "host and guest survive no-secret hijack");
+        // Active host hijack with wrong secret -> REJECTED
+        const auto h_wrong = b.admit(51, 'H', room, kHostPid, true, &wrong_secret);
+        require(h_wrong.size() == 1 && h_wrong[0].kind() == 'E' && h_wrong[0].body() == "C", "active host hijack (wrong secret) rejected");
+        require(b.packet(2, 'D', route(gen, 1, game)).size() == 1, "guest still reaches host after hijack attempts");
+        // Even after >= kStaleEvict (stale), bound secret STILL blocks wrong/no secret
+        b.now += kStaleEvict + 1.0;
+        const auto h_stale_wrong = b.admit(52, 'H', room, kHostPid, true, &wrong_secret);
+        const auto h_stale_nosec = b.admit(53, 'H', room, kHostPid, true);
+        require(h_stale_wrong[0].kind() == 'E' && h_stale_nosec[0].kind() == 'E', "bound host secret blocks wrong/no secret even when stale");
+        require(b.relay.hosting(Bench::address(1)), "original host still owns room");
+        // Authenticated reclaim with matching 16B reconnect_secret succeeds immediately!
+        b.packet(1, 'K'); // refresh host 1 so it is active right now
+        const auto h_auth = b.admit(60, 'H', room, kHostPid, true, &host_secret);
+        require(h_auth.size() == 1 && h_auth[0].kind() == 'R', "authenticated host reclaim with matching secret succeeds");
+        require(b.relay.hosting(Bench::address(60)) && !b.relay.hosting(Bench::address(1)), "new host address took over");
+
+        // Unbound host (44B, no secret): rejected while active (< 5s), allowed once stale (>= 5s)
+        const std::string room2(20, 'q');
+        b.admit(70, 'H', room2, kHostPid, true);
+        b.now += 2.0;
+        require(b.admit(71, 'H', room2, kHostPid, true)[0].kind() == 'E', "unbound active host (<5s) protected from hijack");
+        require(b.relay.hosting(Bench::address(70)), "unbound host remains active");
+        b.now += kStaleEvict;
+        require(b.admit(71, 'H', room2, kHostPid, true)[0].kind() == 'R', "unbound stale host (>=5s) evicted cleanly");
+        require(b.relay.hosting(Bench::address(71)), "stale unbound host reclaimed");
+
+        // Guest hijack protection + authenticated reclaim in a FULL 128-player room
+        Bench full(false);
+        const auto fgen = full.admit(1, 'H', room)[0].body();
+        for (int i = 0; i < int(kMaxPlayers - 1); ++i) {
+            const uint64_t pid = (i == 42) ? kGuestPid : uint64_t(5000 + i);
+            const Token *sec = (i == 42) ? &guest_secret : nullptr;
+            const auto r = full.admit(10 + i, 'j', room, pid, true, sec);
+            require(!r.empty() && r[0].kind() == 'R', "guest enrolls in 128-player room");
+            full.packet(10 + i, 'F');
+            require(full.relay.member_slot(Bench::address(10 + i)) < kMaxPlayers, "admitted guest has valid slot");
+        }
+        // Active guest hijack (no secret and wrong secret) REJECTED
+        require(full.admit(300, 'j', room, kGuestPid, true)[0].kind() == 'E', "active guest hijack (no secret) rejected");
+        require(full.admit(301, 'j', room, kGuestPid, true, &wrong_secret)[0].kind() == 'E', "active guest hijack (wrong secret) rejected");
+        require(full.packet(10 + 42, 'D', route(fgen, 1, game)).size() == 1, "active guest still forwards");
+        // Authenticated guest reclaim with matching secret succeeds EVEN WHILE ACTIVE AND ROOM FULL (128/128)!
+        const auto g_auth = full.admit(302, 'j', room, kGuestPid, true, &guest_secret);
+        require(!g_auth.empty() && g_auth[0].kind() == 'R', "authenticated guest reclaim succeeds in full 128-player room");
+        full.packet(302, 'F');
+        require(full.relay.member_slot(Bench::address(302)) < kMaxPlayers, "reclaimed guest receives valid slot");
+        require(full.packet(10 + 42, 'D', route(fgen, 1, game)).empty(), "evicted guest address blocked");
+        require(full.packet(302, 'D', route(fgen, 1, game)).size() == 1, "reclaimed guest forwards immediately");
+        std::printf("[SEC 2.1 hijack_protect] host_blocked=4 host_auth_ok=1 host_stale_ok=1 guest_full128_auth_ok=1\n");
+    }
+    {   // Security Audit [HIGH 2.2]: Appearance replay amplification, kMonthlyBytes, Tier 3 budget, burst cap, single replay
         Bench b(false);
         const auto gen = b.admit(1, 'H', room)[0].body();
-        // Enroll 60 guests (30 will disconnect via 'X', 30 will expire via expire(now))
+        std::array<uint8_t, kSha256Bytes> sha{}; sha.fill(0x77);
+        const std::string max_app(kMaxAppearanceBytes, 'A');
+        b.packet(1, 'U', appearance_body(sha, uint16_t(max_app.size()), max_app));
+        // Commit 79 more appearances (total 80 > kMaxReplayBurst=64)
+        for (int i = 2; i <= 80; ++i) {
+            b.admit(i, 'j', room);
+            b.packet(i, 'F');
+            b.packet(i, 'U', appearance_body(sha, uint16_t(max_app.size()), max_app));
+        }
+        // 1) Burst cap: late-joiner 90 receives at most kMaxReplayBurst (64) 'U' packets, and second 'F' sends 0
+        b.now += 10.0; // ensure full buckets
+        b.admit(90, 'j', room);
+        const auto burst_out = b.packet(90, 'F');
+        size_t u_burst = 0;
+        for (const auto &pkt : burst_out) if (pkt.kind() == 'U') ++u_burst;
+        require(u_burst == kMaxReplayBurst, "replay capped at kMaxReplayBurst (64)");
+        require(b.packet(90, 'F').empty(), "duplicate 'F' replays 0 packets");
+
+        // 2) Tier 3 budget exhausted: 0 replay packets forwarded
+        const std::string t3_bulk = std::string("\x7d\x3e", 2) + char(netplay::livery::kChunkMessage) + '\x00' + std::string(1000, 'b');
+        const std::string t3_small = std::string("\x7d\x3e", 2) + char(netplay::livery::kChunkMessage) + '\x00' + std::string(16, 'b');
+        while (!b.packet(1, 'D', route(gen, 2, t3_bulk)).empty()) {}
+        while (!b.packet(1, 'D', route(gen, 2, t3_small)).empty()) {}
+        b.admit(91, 'j', room);
+        const auto budget_out = b.packet(91, 'F');
+        size_t u_budget = 0;
+        for (const auto &pkt : budget_out) if (pkt.kind() == 'U') ++u_budget;
+        require(u_budget == 0, "exhausted Tier 3 room.budget forwards 0 replay packets");
+
+        // 3) kMonthlyBytes exhausted: 0 replay packets forwarded
+        b.now += 10.0; // refill token buckets
+        b.relay.month_bytes = kMonthlyBytes;
+        b.admit(92, 'j', room);
+        const auto monthly_out = b.packet(92, 'F');
+        size_t u_monthly = 0;
+        for (const auto &pkt : monthly_out) if (pkt.kind() == 'U') ++u_monthly;
+        require(u_monthly == 0, "exhausted kMonthlyBytes forwards 0 replay packets");
+        std::printf("[SEC 2.2 replay_cap] burst=%zu/%zu budget_exhausted=%zu monthly_exhausted=%zu\n",
+                    u_burst, kMaxReplayBurst, u_budget, u_monthly);
+    }
+    {   // Security Audit [HIGH 2.3]: 128-player slot cap & unadmitted probe non-starvation
+        Bench b(false);
+        b.admit(1, 'H', room);
+        require(b.relay.member_slot(Bench::address(1)) == 0, "host occupies slot 0");
+        // 50 unadmitted probes enroll without sending 'F' -> must hold kNoSlot and never consume player slots
+        for (int i = 0; i < 50; ++i) {
+            const auto r = b.admit(500 + i, 'j', room);
+            require(!r.empty() && r[0].kind() == 'R', "unadmitted probe enrolls");
+            require(b.relay.member_slot(Bench::address(500 + i)) == kNoSlot, "unadmitted probe holds kNoSlot");
+        }
+        // 127 real guests enroll and complete admission ('F') -> all 127 must receive valid slots [1..127]
+        for (int i = 0; i < int(kMaxPlayers - 1); ++i) {
+            const auto r = b.admit(10 + i, 'j', room);
+            require(!r.empty() && r[0].kind() == 'R', "real guest enrolls despite 50 unadmitted probes");
+            require(b.relay.member_slot(Bench::address(10 + i)) == kNoSlot, "guest has kNoSlot before 'F'");
+            b.packet(10 + i, 'F');
+            const uint8_t sl = b.relay.member_slot(Bench::address(10 + i));
+            require(sl >= 1 && sl < kMaxPlayers, "admitted guest has valid slot [1..127]");
+        }
+        // 128th guest enroll is cleanly refused with 'F' (room full)
+        const auto over = b.admit(900, 'j', room);
+        require(over.size() == 1 && over[0].kind() == 'E' && over[0].body() == "F", "128th guest rejected with 'F'");
+        // Concurrent admission race: free 1 slot, enroll 2 guests (901 & 902), first 'F' wins, second 'F' refused & removed
+        b.packet(10, 'X');
+        require(b.admit(901, 'j', room)[0].kind() == 'R', "racer 1 enrolls");
+        require(b.admit(902, 'j', room)[0].kind() == 'R', "racer 2 enrolls");
+        b.packet(901, 'F');
+        require(b.relay.member_slot(Bench::address(901)) < kMaxPlayers, "racer 1 admitted with valid slot");
+        const auto r2_fail = b.packet(902, 'F');
+        bool r2_refused = false;
+        for (const auto &pkt : r2_fail) {
+            if (pkt.to == Bench::address(902) && pkt.kind() == 'E' && pkt.body() == "F") r2_refused = true;
+        }
+        require(r2_refused, "racer 2 rejected with 'F' on finish_admission when 128 slots are full");
+        require(b.relay.member_slot(Bench::address(902)) == kNoSlot, "rejected racer 2 removed cleanly");
+        std::printf("[SEC 2.3 slot_cap] probes=50 admitted=127/127 overflow_rejected=1 race_rejected=1\n");
+    }
+    {   // Security Audit [MEDIUM 2.4]: Extreme finite coordinates (1e20f), NaN, Inf rejected & double-precision voice culling
+        Bench b;
+        const auto gen = b.admit(1, 'H', room)[0].body();
+        b.admit(2, 'j', room);
+        b.packet(2, 'F');
+        const std::string voice_pkt = std::string("\x7d\x3e", 2) + char(netplay::K_VOICE) + '\x00' + std::string(80, 'v');
+        b.packet(1, 'S', pos_body(0.0f, 0.0f, 0.0f));
+        b.packet(2, 'S', pos_body(10.0f, 0.0f, 0.0f));
+        const float qnan = std::numeric_limits<float>::quiet_NaN();
+        const float inf = std::numeric_limits<float>::infinity();
+        for (float bad : {1e20f, -1e20f, 1e6f + 1.0f, -1e6f - 1.0f, qnan, inf, -inf}) {
+            b.packet(2, 'S', pos_body(bad, 0.0f, 0.0f));
+            require(!b.relay.set_member_position(Bench::address(2), bad, 0.0f, 0.0f), "set_member_position rejects extreme/non-finite coord");
+            const Pos3 p = b.relay.member_position(Bench::address(2));
+            require(p.valid && p.x == 10.0f && p.y == 0.0f && p.z == 0.0f, "'S' rejects extreme/non-finite coord without corrupting pos");
+        }
+        // Valid boundary coordinate (1e6f) is accepted and cleanly culled in double precision (no float overflow)
+        b.packet(2, 'S', pos_body(1e6f, 1e6f, 1e6f));
+        const Pos3 pmax = b.relay.member_position(Bench::address(2));
+        require(pmax.valid && pmax.x == 1e6f, "boundary 1e6f coordinate accepted");
+        require(b.packet(1, 'D', route(gen, 2, voice_pkt)).empty(), "1e6f voice packet cleanly culled in double precision");
+        std::printf("[SEC 2.4 coord_guard] bad_coords_rejected=7 boundary_1e6_culled=1\n");
+    }
+    {   // v1.4 AC-63: 0-alloc proof across 1,000+ Tier 1/2/3 forwards, S/U/V/K/F/X, and 30-client disconnect/expire spike
+        Bench b(false);
+        const auto gen = b.admit(1, 'H', room)[0].body();
+        // Enroll 60 admitted guests (30 will disconnect via 'X', 30 will expire via expire(now)) + 1 pending guest (62) for 'F'
         for (int i = 2; i <= 61; ++i) {
             b.admit(i, 'j', room);
             b.packet(i, 'F');
         }
+        b.admit(62, 'j', room); // stays pending until 'F' inside 0-alloc guard
         // Pre-build raw EOR1 packets on the stack before enabling g_forbid_allocs
         auto make_raw = [&](int who, char kind, const std::string &body) {
             std::array<uint8_t, kHeader + 6 + kMaxPayload> buf{};
@@ -346,11 +525,16 @@ int main() {
         const auto [pkt_pos_far, len_pos_far] = make_raw(2, 'S', pos_body(120.0f, 0.0f, 0.0f));
         std::array<uint8_t, kSha256Bytes> sha{}; sha.fill(0x55);
         const auto [pkt_app, len_app] = make_raw(2, 'U', appearance_body(sha, 96, std::string(96, 'a')));
+        const auto [pkt_keepalive, len_keepalive] = make_raw(1, 'K', "");
+        const auto [pkt_eve_on, len_eve_on] = make_raw(1, 'V', std::string(1, '\x01'));
+        const auto [pkt_eve_off, len_eve_off] = make_raw(1, 'V', std::string(1, '\x00'));
+        const auto [pkt_finish, len_finish] = make_raw(62, 'F', "");
         std::array<std::pair<std::array<uint8_t, kHeader + 6 + kMaxPayload>, size_t>, 30> pkt_leave{};
         for (int i = 0; i < 30; ++i) pkt_leave[i] = make_raw(2 + i, 'X', "");
 
         const Address host_addr = Bench::address(1);
         const Address g2_addr = Bench::address(2);
+        const Address g62_addr = Bench::address(62);
         std::array<Address, 30> leave_addrs{};
         for (int i = 0; i < 30; ++i) leave_addrs[i] = Bench::address(2 + i);
 
@@ -361,6 +545,11 @@ int main() {
 
         b.relay.handle(pkt_pos_host.data(), len_pos_host, host_addr, b.now);
         b.relay.handle(pkt_pos_near.data(), len_pos_near, g2_addr, b.now);
+        b.relay.handle(pkt_app.data(), len_app, g2_addr, b.now);
+        b.relay.handle(pkt_keepalive.data(), len_keepalive, host_addr, b.now);
+        b.relay.handle(pkt_eve_on.data(), len_eve_on, host_addr, b.now);
+        b.relay.handle(pkt_eve_off.data(), len_eve_off, host_addr, b.now);
+        b.relay.handle(pkt_finish.data(), len_finish, g62_addr, b.now);
         // 1,200 mixed Tier 1 / Tier 2 / Tier 3 forwards + position/culling + appearance updates
         for (int i = 0; i < 400; ++i) {
             b.now += 0.002;
@@ -378,14 +567,14 @@ int main() {
         for (int i = 0; i < 30; ++i) {
             b.relay.handle(pkt_leave[i].first.data(), pkt_leave[i].second, leave_addrs[i], b.now);
         }
-        // 30-client simultaneous lease expiration spike via expire()
+        // 31-client simultaneous lease expiration spike via expire()
         b.relay.expire(b.now + kLease + 1.0);
 
         g_forbid_allocs = false;
         const uint64_t allocs = g_alloc_count;
         require(allocs == 0, "0 heap allocations on hot path and 30-client disconnect spike");
         require(b.zero_alloc_sends >= 1200, "all 1200+ hot-path forwards executed");
-        require(b.relay.members() == 0 && b.relay.rooms() == 0, "all 60 guests + host cleaned up after spike");
+        require(b.relay.members() == 0 && b.relay.rooms() == 0, "all 61 guests + host cleaned up after spike");
         std::printf("[AC-63 zero_alloc] alloc_count=%llu hot_sends=%llu voice_culled=%llu\n",
                     (unsigned long long)allocs, (unsigned long long)b.zero_alloc_sends,
                     (unsigned long long)b.relay.stats.voice_culled);

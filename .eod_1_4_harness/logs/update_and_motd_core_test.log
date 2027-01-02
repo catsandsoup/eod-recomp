@@ -5,5 +5,9 @@
 [TEST 5] Valid signed MOTD, dismissal persistence, and fail-closed cache preservation
 [TEST 6] Expired, future-window, wrong-OS, numeric semver (1.10 > 1.9), and >280-char MOTDs
 [TEST 7] HTML tags, %n/%s, control chars, http:// CTA URL, and unknown cta_action rejected
+[TEST 8] Anti-downgrade / replay protection & version >= min_required_version
+[TEST 9] Pre-parse byte-size caps, JSON nesting-depth limits, and array length caps
+[TEST 10] Windows reserved device names, forbidden chars, >240 path, case collisions, uint64_t overflow
+[TEST 11] MOTD ImGui ## injection, Bidi/C1/UTF-8 controls, and strict per-action cta_target
 
-=== SUMMARY: passed=84 failed=0 ===
+=== SUMMARY: passed=186 failed=0 ===

@@ -20,6 +20,14 @@ constexpr size_t kMaxTitleLen = 64;
 constexpr size_t kMaxBodyLen = 280;
 constexpr size_t kMaxIdLen = 64;
 constexpr size_t kMaxCtaLabelLen = 48;
+constexpr size_t kMaxNoticeFeedBytes = 64u * 1024u;
+constexpr size_t kMaxNoticeJsonDepth = 16u;
+constexpr size_t kMaxNotices = 64u;
+constexpr size_t kMaxDismissedIds = 1024u;
+
+// Validates strict UTF-8 encoding and rejects C0/DEL, C1 control characters
+// (U+0080..U+009F), and Unicode Bidi override/isolate/mark characters.
+bool is_valid_safe_utf8(std::string_view s);
 
 enum class CtaAction {
     Update,
@@ -67,6 +75,9 @@ enum class NoticeRejectReason {
     TitleNotPrintableAscii,
     BodyEmptyOrTooLong,
     ControlCharDetected,
+    InvalidUtf8,
+    UnsafeUnicodeControl,
+    ImGuiInjectionDetected,
     HtmlTagDetected,
     FormatSpecifierDetected,
     UnknownCtaAction,
@@ -88,12 +99,15 @@ struct RejectedNoticeInfo {
 enum class FeedError {
     Ok = 0,
     NullVerifier,
+    PayloadTooLarge,
+    JsonDepthExceeded,
     MissingSignature,
     InvalidSignatureFormat,
     SignatureVerificationFailed,
     InvalidEnvelope,
     InvalidJson,
     MissingNoticesArray,
+    TooManyNotices,
 };
 
 struct FeedApplyResult {

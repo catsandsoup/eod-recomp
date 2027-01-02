@@ -144,11 +144,61 @@ bool is_safe_identifier(std::string_view s) {
     return s != "." && s != "..";
 }
 
+std::string ascii_to_lower(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (unsigned char c : s) {
+        if (c >= 'A' && c <= 'Z') {
+            out.push_back(static_cast<char>(c - 'A' + 'a'));
+        } else {
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    return out;
+}
+
+bool is_windows_reserved_device_name(std::string_view seg) {
+    const size_t dot = seg.find('.');
+    const std::string_view stem = (dot == std::string_view::npos) ? seg : seg.substr(0, dot);
+    if (stem.size() != 3 && stem.size() != 4) {
+        return false;
+    }
+    char up[4] = {0, 0, 0, 0};
+    for (size_t i = 0; i < stem.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(stem[i]);
+        up[i] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : static_cast<char>(c);
+    }
+    const std::string_view u(up, stem.size());
+    if (stem.size() == 3) {
+        return u == "CON" || u == "PRN" || u == "AUX" || u == "NUL";
+    }
+    // stem.size() == 4: COM1..COM9, LPT1..LPT9
+    const bool is_com_or_lpt = (u.substr(0, 3) == "COM" || u.substr(0, 3) == "LPT");
+    return is_com_or_lpt && (up[3] >= '1' && up[3] <= '9');
+}
+
+bool checked_add_u64(uint64_t a, uint64_t b, uint64_t &out) {
+    if (b > std::numeric_limits<uint64_t>::max() - a) {
+        return false;
+    }
+    out = a + b;
+    return true;
+}
+
 ManifestResult make_error(ManifestError err, std::string detail) {
     ManifestResult r;
     r.error = err;
     r.detail = std::move(detail);
     return r;
+}
+
+ManifestResult make_json_limit_error(JsonLimitError err, std::string_view context) {
+    if (err == JsonLimitError::PayloadTooLarge) {
+        return make_error(ManifestError::PayloadTooLarge,
+                          std::string(context) + " exceeds maximum allowed byte size");
+    }
+    return make_error(ManifestError::JsonDepthExceeded,
+                      std::string(context) + " exceeds maximum allowed JSON nesting depth");
 }
 
 ManifestResult validate_binary_entry(const json &entry,
@@ -207,7 +257,13 @@ ManifestResult validate_binary_entry(const json &entry,
     return ManifestResult{};
 }
 
-ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
+ManifestResult parse_verified_manifest_payload(std::string_view payload_json,
+                                               std::optional<SemVer> current_version) {
+    const JsonLimitError lim = check_json_limits(payload_json, kMaxManifestBytes, kMaxJsonNestingDepth);
+    if (lim != JsonLimitError::Ok) {
+        return make_json_limit_error(lim, "manifest payload");
+    }
+
     const json doc = json::parse(payload_json.begin(), payload_json.end(), nullptr, false);
     if (doc.is_discarded() || !doc.is_object()) {
         return make_error(ManifestError::InvalidJson, "manifest payload is not a valid JSON object");
@@ -229,6 +285,15 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
         return make_error(ManifestError::InvalidMinRequiredVersion, "min_required_version is not valid semver");
     }
 
+    if (*version < *min_req) {
+        return make_error(ManifestError::InvalidVersionOrder,
+                          "manifest version must be >= min_required_version");
+    }
+    if (current_version.has_value() && *version <= *current_version) {
+        return make_error(ManifestError::DowngradeRejected,
+                          "manifest version must be strictly greater than current client version");
+    }
+
     ReleaseManifest manifest;
     manifest.version = *version;
     manifest.min_required_version = *min_req;
@@ -240,8 +305,8 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
     std::set<std::pair<std::string, std::string>> seen_targets;
 
     if (bins.is_array()) {
-        if (bins.empty()) {
-            return make_error(ManifestError::MissingOrInvalidBinaries, "binaries array must not be empty");
+        if (bins.empty() || bins.size() > kMaxBinaries) {
+            return make_error(ManifestError::MissingOrInvalidBinaries, "binaries array is empty or exceeds max entries");
         }
         for (const auto &entry : bins) {
             BinaryArtifact art;
@@ -255,8 +320,8 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
             manifest.binaries.push_back(std::move(art));
         }
     } else if (bins.is_object()) {
-        if (bins.empty()) {
-            return make_error(ManifestError::MissingOrInvalidBinaries, "binaries object must not be empty");
+        if (bins.empty() || bins.size() > kMaxBinaries) {
+            return make_error(ManifestError::MissingOrInvalidBinaries, "binaries object is empty or exceeds max entries");
         }
         for (auto it = bins.begin(); it != bins.end(); ++it) {
             BinaryArtifact art;
@@ -273,13 +338,17 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
         return make_error(ManifestError::MissingOrInvalidBinaries, "binaries must be an array or object");
     }
 
+    uint64_t total_content_bytes = 0;
     if (doc.contains("content_files")) {
         const auto &cf = doc.at("content_files");
         if (!cf.is_array()) {
             return make_error(ManifestError::InvalidContentFiles, "content_files must be a JSON array");
         }
+        if (cf.size() > kMaxContentFiles) {
+            return make_error(ManifestError::InvalidContentFiles, "content_files exceeds maximum allowed entries");
+        }
         std::set<std::string> seen_ids;
-        std::set<std::string> seen_paths;
+        std::set<std::string> seen_paths_lower;
         for (const auto &entry : cf) {
             if (!entry.is_object()) {
                 return make_error(ManifestError::InvalidContentEntry, "content_files entry must be a JSON object");
@@ -314,10 +383,22 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
             if (!extract_positive_u64(entry, "size", cfe.size)) {
                 return make_error(ManifestError::InvalidSizeRejected, "content_files size must be a positive integer");
             }
-            if (!seen_ids.insert(cfe.id).second || !seen_paths.insert(cfe.rel_path).second) {
-                return make_error(ManifestError::DuplicateEntryRejected, "duplicate content_files id or rel_path");
+            if (!checked_add_u64(total_content_bytes, cfe.size, total_content_bytes)) {
+                return make_error(ManifestError::InvalidSizeRejected, "content_files total size overflows uint64_t");
+            }
+            if (!seen_ids.insert(cfe.id).second ||
+                !seen_paths_lower.insert(ascii_to_lower(cfe.rel_path)).second) {
+                return make_error(ManifestError::DuplicateEntryRejected, "duplicate content_files id or case-insensitive rel_path");
             }
             manifest.content_files.push_back(std::move(cfe));
+        }
+    }
+
+    // Verify that no binary + all content_files sum can overflow uint64_t.
+    for (const auto &bin : manifest.binaries) {
+        uint64_t combined = 0;
+        if (!checked_add_u64(bin.size, total_content_bytes, combined)) {
+            return make_error(ManifestError::InvalidSizeRejected, "manifest total download size overflows uint64_t");
         }
     }
 
@@ -325,6 +406,9 @@ ManifestResult parse_verified_manifest_payload(std::string_view payload_json) {
         const auto &hl = doc.at("highlights");
         if (!hl.is_array()) {
             return make_error(ManifestError::InvalidHighlights, "highlights must be a JSON array");
+        }
+        if (hl.size() > kMaxHighlights) {
+            return make_error(ManifestError::InvalidHighlights, "highlights exceeds maximum allowed entries");
         }
         for (const auto &item : hl) {
             if (!item.is_string()) {
@@ -449,15 +533,51 @@ bool is_valid_https_url(std::string_view url) {
     return true;
 }
 
+JsonLimitError check_json_limits(std::string_view raw, size_t max_bytes, size_t max_depth) {
+    if (raw.size() > max_bytes) {
+        return JsonLimitError::PayloadTooLarge;
+    }
+    bool in_string = false;
+    bool escaped = false;
+    size_t depth = 0;
+    for (char c : raw) {
+        if (in_string) {
+            if (escaped) {
+                escaped = false;
+            } else if (c == '\\') {
+                escaped = true;
+            } else if (c == '"') {
+                in_string = false;
+            }
+            continue;
+        }
+        if (c == '"') {
+            in_string = true;
+        } else if (c == '{' || c == '[') {
+            ++depth;
+            if (depth > max_depth) {
+                return JsonLimitError::JsonDepthExceeded;
+            }
+        } else if (c == '}' || c == ']') {
+            if (depth > 0) {
+                --depth;
+            }
+        }
+    }
+    return JsonLimitError::Ok;
+}
+
 bool is_safe_relative_path(std::string_view rel_path) {
-    if (rel_path.empty()) {
+    constexpr size_t kMaxRelativePathLen = 240u;
+    if (rel_path.empty() || rel_path.size() > kMaxRelativePathLen) {
         return false;
     }
     if (rel_path.front() == '/' || rel_path.back() == '/') {
         return false;
     }
     for (unsigned char c : rel_path) {
-        if (c < 0x20 || c >= 0x7F || c == '\\' || c == ':') {
+        if (c < 0x20 || c >= 0x7F || c == '\\' || c == ':' ||
+            c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') {
             return false;
         }
     }
@@ -467,6 +587,12 @@ bool is_safe_relative_path(std::string_view rel_path) {
         const std::string_view seg =
             (slash == std::string_view::npos) ? rel_path.substr(pos) : rel_path.substr(pos, slash - pos);
         if (seg.empty() || seg == "." || seg == "..") {
+            return false;
+        }
+        if (seg.back() == '.' || seg.back() == ' ') {
+            return false;
+        }
+        if (is_windows_reserved_device_name(seg)) {
             return false;
         }
         if (slash == std::string_view::npos) {
@@ -509,13 +635,38 @@ bool verify_ed25519_bytes(std::string_view payload,
     return verify_fn(msg_ptr, payload.size(), sig_bytes.data(), pubkey.data());
 }
 
+ManifestError verify_upgrade_allowed(const ReleaseManifest &manifest,
+                                     const SemVer &current_version) {
+    if (manifest.version < manifest.min_required_version) {
+        return ManifestError::InvalidVersionOrder;
+    }
+    if (manifest.version <= current_version) {
+        return ManifestError::DowngradeRejected;
+    }
+    return ManifestError::Ok;
+}
+
+ManifestError verify_upgrade_allowed(const ReleaseManifest &manifest,
+                                     std::string_view current_version) {
+    const auto parsed = parse_semver(current_version);
+    if (!parsed.has_value()) {
+        return ManifestError::InvalidVersion;
+    }
+    return verify_upgrade_allowed(manifest, *parsed);
+}
+
 ManifestResult parse_and_verify_manifest(
     std::string_view payload_json,
     std::string_view ed25519_sig,
     const std::array<uint8_t, 32> &pubkey,
-    Ed25519VerifyFn verify_fn) {
+    Ed25519VerifyFn verify_fn,
+    std::optional<SemVer> current_version) {
     if (verify_fn == nullptr) {
         return make_error(ManifestError::NullVerifier, "Ed25519 verifier callback is null");
+    }
+    const JsonLimitError lim = check_json_limits(payload_json, kMaxManifestBytes, kMaxJsonNestingDepth);
+    if (lim != JsonLimitError::Ok) {
+        return make_json_limit_error(lim, "manifest payload");
     }
     if (ed25519_sig.empty()) {
         return make_error(ManifestError::MissingSignature, "ed25519_sig is empty");
@@ -530,15 +681,20 @@ ManifestResult parse_and_verify_manifest(
     if (!verify_fn(msg_ptr, payload_json.size(), sig_bytes.data(), pubkey.data())) {
         return make_error(ManifestError::SignatureVerificationFailed, "Ed25519 signature verification failed");
     }
-    return parse_verified_manifest_payload(payload_json);
+    return parse_verified_manifest_payload(payload_json, current_version);
 }
 
 ManifestResult parse_and_verify_manifest_envelope(
     std::string_view envelope_json,
     const std::array<uint8_t, 32> &pubkey,
-    Ed25519VerifyFn verify_fn) {
+    Ed25519VerifyFn verify_fn,
+    std::optional<SemVer> current_version) {
     if (verify_fn == nullptr) {
         return make_error(ManifestError::NullVerifier, "Ed25519 verifier callback is null");
+    }
+    const JsonLimitError lim = check_json_limits(envelope_json, kMaxManifestBytes, kMaxJsonNestingDepth);
+    if (lim != JsonLimitError::Ok) {
+        return make_json_limit_error(lim, "manifest envelope");
     }
     const json env = json::parse(envelope_json.begin(), envelope_json.end(), nullptr, false);
     if (env.is_discarded() || !env.is_object()) {
@@ -555,7 +711,7 @@ ManifestResult parse_and_verify_manifest_envelope(
 
     const std::string &payload_json = env.at("payload_json").get_ref<const std::string &>();
     const std::string &sig = env.at("ed25519_sig").get_ref<const std::string &>();
-    return parse_and_verify_manifest(payload_json, sig, pubkey, verify_fn);
+    return parse_and_verify_manifest(payload_json, sig, pubkey, verify_fn, current_version);
 }
 
 DeltaPlan compute_delta(
@@ -566,12 +722,23 @@ DeltaPlan compute_delta(
     const std::map<std::string, std::string> &local_content_sha256) {
     DeltaPlan plan;
 
+    if (manifest.version < manifest.min_required_version) {
+        plan.rejected = true;
+        plan.error = ManifestError::InvalidVersionOrder;
+        return plan;
+    }
+
     for (const auto &bin : manifest.binaries) {
         if (bin.os == target_os && bin.arch == target_arch) {
             plan.binary_found = true;
             if (bin.sha256 != local_binary_sha256) {
+                if (!checked_add_u64(plan.total_download_bytes, bin.size, plan.total_download_bytes)) {
+                    DeltaPlan rejected;
+                    rejected.rejected = true;
+                    rejected.error = ManifestError::InvalidSizeRejected;
+                    return rejected;
+                }
                 plan.binary_to_download = bin;
-                plan.total_download_bytes += bin.size;
             }
             break;
         }
@@ -586,7 +753,12 @@ DeltaPlan compute_delta(
     for (const auto &cfe : sorted_content) {
         const auto it = local_content_sha256.find(cfe.rel_path);
         if (it == local_content_sha256.end() || it->second != cfe.sha256) {
-            plan.total_download_bytes += cfe.size;
+            if (!checked_add_u64(plan.total_download_bytes, cfe.size, plan.total_download_bytes)) {
+                DeltaPlan rejected;
+                rejected.rejected = true;
+                rejected.error = ManifestError::InvalidSizeRejected;
+                return rejected;
+            }
             plan.content_files_to_download.push_back(cfe);
         }
     }
@@ -594,10 +766,29 @@ DeltaPlan compute_delta(
     return plan;
 }
 
+DeltaPlan compute_delta(
+    const ReleaseManifest &manifest,
+    std::string_view target_os,
+    std::string_view target_arch,
+    std::string_view current_version,
+    std::string_view local_binary_sha256,
+    const std::map<std::string, std::string> &local_content_sha256) {
+    const ManifestError upgrade_err = verify_upgrade_allowed(manifest, current_version);
+    if (upgrade_err != ManifestError::Ok) {
+        DeltaPlan rejected;
+        rejected.rejected = true;
+        rejected.error = upgrade_err;
+        return rejected;
+    }
+    return compute_delta(manifest, target_os, target_arch, local_binary_sha256, local_content_sha256);
+}
+
 const char *manifest_error_name(ManifestError err) {
     switch (err) {
         case ManifestError::Ok: return "Ok";
         case ManifestError::NullVerifier: return "NullVerifier";
+        case ManifestError::PayloadTooLarge: return "PayloadTooLarge";
+        case ManifestError::JsonDepthExceeded: return "JsonDepthExceeded";
         case ManifestError::MissingSignature: return "MissingSignature";
         case ManifestError::InvalidSignatureFormat: return "InvalidSignatureFormat";
         case ManifestError::SignatureVerificationFailed: return "SignatureVerificationFailed";
@@ -605,6 +796,8 @@ const char *manifest_error_name(ManifestError err) {
         case ManifestError::InvalidJson: return "InvalidJson";
         case ManifestError::InvalidVersion: return "InvalidVersion";
         case ManifestError::InvalidMinRequiredVersion: return "InvalidMinRequiredVersion";
+        case ManifestError::InvalidVersionOrder: return "InvalidVersionOrder";
+        case ManifestError::DowngradeRejected: return "DowngradeRejected";
         case ManifestError::MissingOrInvalidBinaries: return "MissingOrInvalidBinaries";
         case ManifestError::InvalidBinaryEntry: return "InvalidBinaryEntry";
         case ManifestError::InvalidContentFiles: return "InvalidContentFiles";

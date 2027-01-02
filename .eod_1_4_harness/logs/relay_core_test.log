@@ -1,6 +1,10 @@
 [AC-59 voice_cull] home_85m=0/50 home_79m=50/50 eve_500m=50/50 culled=50
 [AC-31/32/44 appearance] replayed=2 rejected_invalid=5
-[AC-35/53 player_id_evict] room_capacity=256 evicted_stale=1 reconnected_ok=1
+[AC-35/53 player_id_evict] room_capacity=256 active_rejected=1 evicted_stale=1 reconnected_ok=1
 [3-tier QoS] tier3_passed=472 tier2_passed_after_t3=236 tier1_passed_after_t2=236
-[AC-63 zero_alloc] alloc_count=0 hot_sends=1200 voice_culled=13
+[SEC 2.1 hijack_protect] host_blocked=4 host_auth_ok=1 host_stale_ok=1 guest_full128_auth_ok=1
+[SEC 2.2 replay_cap] burst=64/64 budget_exhausted=0 monthly_exhausted=0
+[SEC 2.3 slot_cap] probes=50 admitted=127/127 overflow_rejected=1 race_rejected=1
+[SEC 2.4 coord_guard] bad_coords_rejected=7 boundary_1e6_culled=1
+[AC-63 zero_alloc] alloc_count=0 hot_sends=1203 voice_culled=13
 garage_relay_test ok

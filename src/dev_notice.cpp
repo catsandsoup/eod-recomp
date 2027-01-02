@@ -82,12 +82,110 @@ bool has_printf_specifier_char(std::string_view s) {
     return s.find('%') != std::string_view::npos;
 }
 
+bool has_imgui_id_separator(std::string_view s) {
+    return s.find("##") != std::string_view::npos;
+}
+
+enum class Utf8CheckResult {
+    Ok,
+    InvalidUtf8,
+    UnsafeControlOrBidi,
+};
+
+bool is_unsafe_unicode_codepoint(uint32_t cp) {
+    // C0 controls + DEL
+    if (cp < 0x20u || cp == 0x7Fu) {
+        return true;
+    }
+    // C1 control characters (U+0080..U+009F)
+    if (cp >= 0x80u && cp <= 0x9Fu) {
+        return true;
+    }
+    // Unicode Bidi override / isolate / mark characters
+    if (cp == 0x061Cu || cp == 0x200Eu || cp == 0x200Fu ||
+        (cp >= 0x202Au && cp <= 0x202Eu) ||
+        (cp >= 0x2066u && cp <= 0x2069u)) {
+        return true;
+    }
+    return false;
+}
+
+Utf8CheckResult validate_utf8_and_unicode_controls(std::string_view s) {
+    size_t i = 0;
+    const size_t n = s.size();
+    while (i < n) {
+        const uint8_t b0 = static_cast<uint8_t>(s[i]);
+        uint32_t cp = 0;
+        if (b0 < 0x80u) {
+            cp = b0;
+            i += 1;
+        } else if ((b0 & 0xE0u) == 0xC0u) {
+            if (i + 1 >= n) return Utf8CheckResult::InvalidUtf8;
+            const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            if ((b1 & 0xC0u) != 0x80u) return Utf8CheckResult::InvalidUtf8;
+            cp = (static_cast<uint32_t>(b0 & 0x1Fu) << 6) | static_cast<uint32_t>(b1 & 0x3Fu);
+            if (cp < 0x80u) return Utf8CheckResult::InvalidUtf8;  // overlong
+            i += 2;
+        } else if ((b0 & 0xF0u) == 0xE0u) {
+            if (i + 2 >= n) return Utf8CheckResult::InvalidUtf8;
+            const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u) {
+                return Utf8CheckResult::InvalidUtf8;
+            }
+            cp = (static_cast<uint32_t>(b0 & 0x0Fu) << 12) |
+                 (static_cast<uint32_t>(b1 & 0x3Fu) << 6) |
+                 static_cast<uint32_t>(b2 & 0x3Fu);
+            if (cp < 0x800u || (cp >= 0xD800u && cp <= 0xDFFFu)) {
+                return Utf8CheckResult::InvalidUtf8;  // overlong or UTF-16 surrogate
+            }
+            i += 3;
+        } else if ((b0 & 0xF8u) == 0xF0u) {
+            if (i + 3 >= n) return Utf8CheckResult::InvalidUtf8;
+            const uint8_t b1 = static_cast<uint8_t>(s[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(s[i + 2]);
+            const uint8_t b3 = static_cast<uint8_t>(s[i + 3]);
+            if ((b1 & 0xC0u) != 0x80u || (b2 & 0xC0u) != 0x80u || (b3 & 0xC0u) != 0x80u) {
+                return Utf8CheckResult::InvalidUtf8;
+            }
+            cp = (static_cast<uint32_t>(b0 & 0x07u) << 18) |
+                 (static_cast<uint32_t>(b1 & 0x3Fu) << 12) |
+                 (static_cast<uint32_t>(b2 & 0x3Fu) << 6) |
+                 static_cast<uint32_t>(b3 & 0x3Fu);
+            if (cp < 0x10000u || cp > 0x10FFFFu) {
+                return Utf8CheckResult::InvalidUtf8;  // overlong or > U+10FFFF
+            }
+            i += 4;
+        } else {
+            return Utf8CheckResult::InvalidUtf8;
+        }
+
+        if (is_unsafe_unicode_codepoint(cp)) {
+            return Utf8CheckResult::UnsafeControlOrBidi;
+        }
+    }
+    return Utf8CheckResult::Ok;
+}
+
 std::optional<NoticeRejectReason> check_text_safety(std::string_view s, bool require_printable_ascii) {
     if (has_control_chars(s)) {
         return NoticeRejectReason::ControlCharDetected;
     }
-    if (require_printable_ascii && !is_printable_ascii(s)) {
-        return NoticeRejectReason::TitleNotPrintableAscii;
+    if (require_printable_ascii) {
+        if (!is_printable_ascii(s)) {
+            return NoticeRejectReason::TitleNotPrintableAscii;
+        }
+    } else {
+        const Utf8CheckResult utf8_res = validate_utf8_and_unicode_controls(s);
+        if (utf8_res == Utf8CheckResult::InvalidUtf8) {
+            return NoticeRejectReason::InvalidUtf8;
+        }
+        if (utf8_res == Utf8CheckResult::UnsafeControlOrBidi) {
+            return NoticeRejectReason::UnsafeUnicodeControl;
+        }
+    }
+    if (has_imgui_id_separator(s)) {
+        return NoticeRejectReason::ImGuiInjectionDetected;
     }
     if (has_html_tag_chars(s)) {
         return NoticeRejectReason::HtmlTagDetected;
@@ -96,6 +194,51 @@ std::optional<NoticeRejectReason> check_text_safety(std::string_view s, bool req
         return NoticeRejectReason::FormatSpecifierDetected;
     }
     return std::nullopt;
+}
+
+bool is_join_code_token(std::string_view s) {
+    if (s.empty() || s.size() > 32) {
+        return false;
+    }
+    for (unsigned char c : s) {
+        const bool ok = (c >= 'A' && c <= 'Z') ||
+                        (c >= 'a' && c <= 'z') ||
+                        (c >= '0' && c <= '9') ||
+                        c == '_' || c == '-';
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool is_valid_join_code_target(std::string_view s) {
+    constexpr std::string_view kPrefix = "eod://join/";
+    if (s.size() > kPrefix.size() && s.substr(0, kPrefix.size()) == kPrefix) {
+        return is_join_code_token(s.substr(kPrefix.size()));
+    }
+    return is_join_code_token(s);
+}
+
+bool is_valid_open_tab_target(std::string_view s) {
+    return s == "play" || s == "online" || s == "career" || s == "paint" ||
+           s == "mods" || s == "settings" || s == "workshop";
+}
+
+bool is_valid_rsvp_target(std::string_view s) {
+    if (s.empty() || s.size() > 64) {
+        return false;
+    }
+    for (unsigned char c : s) {
+        const bool ok = (c >= 'A' && c <= 'Z') ||
+                        (c >= 'a' && c <= 'z') ||
+                        (c >= '0' && c <= '9') ||
+                        c == '.' || c == '_' || c == '-';
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool is_known_os(std::string_view os) {
@@ -107,6 +250,16 @@ FeedApplyResult make_feed_error(FeedError err, std::string detail) {
     r.error = err;
     r.detail = std::move(detail);
     return r;
+}
+
+FeedApplyResult make_json_limit_feed_error(update_manifest::JsonLimitError err,
+                                           std::string_view context) {
+    if (err == update_manifest::JsonLimitError::PayloadTooLarge) {
+        return make_feed_error(FeedError::PayloadTooLarge,
+                               std::string(context) + " exceeds maximum allowed byte size");
+    }
+    return make_feed_error(FeedError::JsonDepthExceeded,
+                           std::string(context) + " exceeds maximum allowed JSON nesting depth");
 }
 
 std::optional<RejectedNoticeInfo> validate_single_notice(
@@ -127,6 +280,9 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         return reject(NoticeRejectReason::InvalidId, "missing id string");
     }
     const std::string id = entry.at("id").get<std::string>();
+    if (has_imgui_id_separator(id)) {
+        return reject(NoticeRejectReason::ImGuiInjectionDetected, "id contains ImGui ## separator");
+    }
     if (id.empty() || id.size() > kMaxIdLen || !is_printable_ascii(id) ||
         has_html_tag_chars(id) || has_printf_specifier_char(id)) {
         return reject(NoticeRejectReason::InvalidId, "id is empty, too long, or contains unsafe chars");
@@ -143,12 +299,12 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         }
         kind = entry.at("kind").get<std::string>();
         if (kind.empty() || kind.size() > 32 || !is_printable_ascii(kind) ||
-            has_html_tag_chars(kind) || has_printf_specifier_char(kind)) {
+            has_imgui_id_separator(kind) || has_html_tag_chars(kind) || has_printf_specifier_char(kind)) {
             return reject(NoticeRejectReason::InvalidKind, "kind is invalid");
         }
     }
 
-    // title: <= 64 printable ASCII, no control chars, no HTML tags, no '%'
+    // title: <= 64 printable ASCII, no control chars, no ##, no HTML tags, no '%'
     if (!entry.contains("title") || !entry.at("title").is_string()) {
         return reject(NoticeRejectReason::TitleEmptyOrTooLong, "missing title string");
     }
@@ -160,7 +316,7 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         return reject(*bad, "title failed safety check");
     }
 
-    // body: <= 280 chars, no control chars, no HTML tags, no '%'
+    // body: <= 280 chars, valid UTF-8, no C0/C1/Bidi controls, no ##, no HTML tags, no '%'
     if (!entry.contains("body") || !entry.at("body").is_string()) {
         return reject(NoticeRejectReason::BodyEmptyOrTooLong, "missing body string");
     }
@@ -196,7 +352,7 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         }
     }
 
-    // cta_target / cta_url
+    // cta_target / cta_url (strict per-CtaAction validation)
     std::string cta_target;
     if (entry.contains("cta_target")) {
         if (!entry.at("cta_target").is_string()) {
@@ -210,17 +366,39 @@ std::optional<RejectedNoticeInfo> validate_single_notice(
         cta_target = entry.at("cta_url").get<std::string>();
     }
 
-    if (*cta_action == CtaAction::OpenUrlHttps) {
-        if (!update_manifest::is_valid_https_url(cta_target)) {
-            return reject(NoticeRejectReason::InvalidCtaUrl, "open_url_https requires a valid https:// URL");
-        }
-    } else if (!cta_target.empty()) {
-        if (cta_target.size() > 256) {
-            return reject(NoticeRejectReason::InvalidCtaTarget, "cta_target exceeds max length");
-        }
-        if (auto bad = check_text_safety(cta_target, true); bad.has_value()) {
-            return reject(*bad, "cta_target failed safety check");
-        }
+    switch (*cta_action) {
+        case CtaAction::OpenUrlHttps:
+            if (!update_manifest::is_valid_https_url(cta_target) ||
+                has_imgui_id_separator(cta_target)) {
+                return reject(NoticeRejectReason::InvalidCtaUrl,
+                              "open_url_https requires a valid https:// URL without ##");
+            }
+            break;
+        case CtaAction::JoinCode:
+            if (!is_valid_join_code_target(cta_target)) {
+                return reject(NoticeRejectReason::InvalidCtaTarget,
+                              "join_code requires [A-Za-z0-9_-]{1,32} or eod://join/[A-Za-z0-9_-]{1,32}");
+            }
+            break;
+        case CtaAction::OpenTab:
+            if (!is_valid_open_tab_target(cta_target)) {
+                return reject(NoticeRejectReason::InvalidCtaTarget,
+                              "open_tab target is not in strict tab allowlist");
+            }
+            break;
+        case CtaAction::Update:
+        case CtaAction::Dismiss:
+            if (!cta_target.empty()) {
+                return reject(NoticeRejectReason::InvalidCtaTarget,
+                              "update/dismiss cta_target must be empty");
+            }
+            break;
+        case CtaAction::Rsvp:
+            if (!is_valid_rsvp_target(cta_target)) {
+                return reject(NoticeRejectReason::InvalidCtaTarget,
+                              "rsvp requires event ID matching [A-Za-z0-9._-]{1,64}");
+            }
+            break;
     }
 
     // os targeting (optional: string or array of strings; "all" or omitted => all OSes)
@@ -373,6 +551,10 @@ std::optional<int64_t> parse_iso8601_utc(std::string_view s) {
            static_cast<int64_t>(minute) * 60LL + static_cast<int64_t>(second);
 }
 
+bool is_valid_safe_utf8(std::string_view s) {
+    return validate_utf8_and_unicode_controls(s) == Utf8CheckResult::Ok;
+}
+
 FeedApplyResult DevNoticeCache::apply_signed_feed(
     std::string_view payload_json,
     std::string_view ed25519_sig,
@@ -380,6 +562,11 @@ FeedApplyResult DevNoticeCache::apply_signed_feed(
     Ed25519VerifyFn verify_fn) {
     if (verify_fn == nullptr) {
         return make_feed_error(FeedError::NullVerifier, "Ed25519 verifier callback is null");
+    }
+    const update_manifest::JsonLimitError lim =
+        update_manifest::check_json_limits(payload_json, kMaxNoticeFeedBytes, kMaxNoticeJsonDepth);
+    if (lim != update_manifest::JsonLimitError::Ok) {
+        return make_json_limit_feed_error(lim, "notice feed payload");
     }
     if (ed25519_sig.empty()) {
         return make_feed_error(FeedError::MissingSignature, "ed25519_sig is empty");
@@ -403,12 +590,16 @@ FeedApplyResult DevNoticeCache::apply_signed_feed(
         return make_feed_error(FeedError::MissingNoticesArray, "feed payload missing notices array");
     }
 
+    const auto &arr = doc.at("notices");
+    if (arr.size() > kMaxNotices) {
+        return make_feed_error(FeedError::TooManyNotices, "notices array exceeds maximum allowed entries");
+    }
+
     std::vector<DevNotice> next_notices;
     std::set<std::string> seen_ids;
     FeedApplyResult result;
     result.error = FeedError::Ok;
 
-    const auto &arr = doc.at("notices");
     for (size_t i = 0; i < arr.size(); ++i) {
         DevNotice parsed;
         auto rej = validate_single_notice(arr[i], i, seen_ids, parsed);
@@ -436,6 +627,11 @@ FeedApplyResult DevNoticeCache::apply_signed_feed_envelope(
     Ed25519VerifyFn verify_fn) {
     if (verify_fn == nullptr) {
         return make_feed_error(FeedError::NullVerifier, "Ed25519 verifier callback is null");
+    }
+    const update_manifest::JsonLimitError lim =
+        update_manifest::check_json_limits(envelope_json, kMaxNoticeFeedBytes, kMaxNoticeJsonDepth);
+    if (lim != update_manifest::JsonLimitError::Ok) {
+        return make_json_limit_feed_error(lim, "notice feed envelope");
     }
     const json env = json::parse(envelope_json.begin(), envelope_json.end(), nullptr, false);
     if (env.is_discarded() || !env.is_object()) {
@@ -495,9 +691,15 @@ std::vector<DevNotice> DevNoticeCache::query_active_notices_epoch(
 }
 
 void DevNoticeCache::dismiss(std::string_view id) {
-    if (!id.empty() && id.size() <= kMaxIdLen) {
-        dismissed_ids_.emplace(id);
+    if (id.empty() || id.size() > kMaxIdLen || !is_printable_ascii(id) ||
+        has_imgui_id_separator(id) || has_html_tag_chars(id) || has_printf_specifier_char(id)) {
+        return;
     }
+    if (dismissed_ids_.size() >= kMaxDismissedIds &&
+        dismissed_ids_.find(std::string(id)) == dismissed_ids_.end()) {
+        return;
+    }
+    dismissed_ids_.emplace(id);
 }
 
 bool DevNoticeCache::is_dismissed(std::string_view id) const {
@@ -513,8 +715,13 @@ std::string DevNoticeCache::serialize_dismissed_json() const {
 }
 
 bool DevNoticeCache::load_dismissed_json(std::string_view json_str) {
+    const update_manifest::JsonLimitError lim =
+        update_manifest::check_json_limits(json_str, kMaxNoticeFeedBytes, kMaxNoticeJsonDepth);
+    if (lim != update_manifest::JsonLimitError::Ok) {
+        return false;
+    }
     const json j = json::parse(json_str.begin(), json_str.end(), nullptr, false);
-    if (j.is_discarded() || !j.is_array()) {
+    if (j.is_discarded() || !j.is_array() || j.size() > kMaxDismissedIds) {
         return false;
     }
     std::set<std::string> next;
@@ -523,7 +730,8 @@ bool DevNoticeCache::load_dismissed_json(std::string_view json_str) {
             return false;
         }
         const std::string id = item.get<std::string>();
-        if (id.empty() || id.size() > kMaxIdLen || !is_printable_ascii(id)) {
+        if (id.empty() || id.size() > kMaxIdLen || !is_printable_ascii(id) ||
+            has_imgui_id_separator(id) || has_html_tag_chars(id) || has_printf_specifier_char(id)) {
             return false;
         }
         next.insert(id);
@@ -536,12 +744,15 @@ const char *feed_error_name(FeedError err) {
     switch (err) {
         case FeedError::Ok: return "Ok";
         case FeedError::NullVerifier: return "NullVerifier";
+        case FeedError::PayloadTooLarge: return "PayloadTooLarge";
+        case FeedError::JsonDepthExceeded: return "JsonDepthExceeded";
         case FeedError::MissingSignature: return "MissingSignature";
         case FeedError::InvalidSignatureFormat: return "InvalidSignatureFormat";
         case FeedError::SignatureVerificationFailed: return "SignatureVerificationFailed";
         case FeedError::InvalidEnvelope: return "InvalidEnvelope";
         case FeedError::InvalidJson: return "InvalidJson";
         case FeedError::MissingNoticesArray: return "MissingNoticesArray";
+        case FeedError::TooManyNotices: return "TooManyNotices";
     }
     return "Unknown";
 }
@@ -555,6 +766,9 @@ const char *reject_reason_name(NoticeRejectReason reason) {
         case NoticeRejectReason::TitleNotPrintableAscii: return "TitleNotPrintableAscii";
         case NoticeRejectReason::BodyEmptyOrTooLong: return "BodyEmptyOrTooLong";
         case NoticeRejectReason::ControlCharDetected: return "ControlCharDetected";
+        case NoticeRejectReason::InvalidUtf8: return "InvalidUtf8";
+        case NoticeRejectReason::UnsafeUnicodeControl: return "UnsafeUnicodeControl";
+        case NoticeRejectReason::ImGuiInjectionDetected: return "ImGuiInjectionDetected";
         case NoticeRejectReason::HtmlTagDetected: return "HtmlTagDetected";
         case NoticeRejectReason::FormatSpecifierDetected: return "FormatSpecifierDetected";
         case NoticeRejectReason::UnknownCtaAction: return "UnknownCtaAction";

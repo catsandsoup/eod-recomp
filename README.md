@@ -155,4 +155,4 @@ This is an unofficial, non-commercial fan project. It is **not affiliated with o
 
 - **Eve of Destruction PC Remaster by Monty Giovenco / catsandsoup.**
 - Full PC & Mac remaster featuring the Plume renderer, online multiplayer, 128-car grids, new party modes, the Unified Play Hub, the mod library and the World Editor.
-- Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python) for the World Editor. Thanks to everyone who built them.
+- Uses [Plume](https://github.com/renderbag/plume), [SDL3](https://github.com/libsdl-org/SDL) (zlib licence), [Dear ImGui](https://github.com/ocornut/imgui) (MIT licence), [Opus](https://opus-codec.org/) (BSD-3-Clause licence), [Monocypher](https://monocypher.org/) (CC0-1.0 / BSD-2-Clause licence) and [PySide6 / Qt 6](https://wiki.qt.io/Qt_for_Python). Thanks to everyone who built them.

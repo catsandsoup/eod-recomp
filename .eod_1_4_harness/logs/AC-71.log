@@ -1,6 +1,6 @@
 === [1/4] Starting throwaway local Postgres cluster ===
 === [2/4] Applying schema.sql -> play_stats.sql -> ops.sql (Pass 1) ===
-psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:203: NOTICE:  trigger "crash_report_to_ops_issue" for relation "crash.reports" does not exist, skipping
+psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:259: NOTICE:  trigger "crash_report_to_ops_issue" for relation "crash.reports" does not exist, skipping
 === [3/4] Re-applying schema.sql -> play_stats.sql -> ops.sql (Pass 2: idempotency) ===
 psql:/home/antigravity/eod-recomp/tools/crash_server/schema.sql:6: NOTICE:  schema "crash" already exists, skipping
 psql:/home/antigravity/eod-recomp/tools/crash_server/schema.sql:14: NOTICE:  relation "reports" already exists, skipping
@@ -21,14 +21,19 @@ psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:46: NOTICE:  relati
 psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:56: NOTICE:  relation "releases" already exists, skipping
 psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:68: NOTICE:  relation "motd" already exists, skipping
 psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:80: NOTICE:  relation "online_saves" already exists, skipping
+psql:/home/antigravity/eod-recomp/tools/crash_server/ops.sql:81: NOTICE:  relation "online_saves_updated" already exists, skipping
 PASS: Idempotent schema application (2 passes, 0 errors)
 === [4/4] Running AC-71 + Online Save Auth verification suite ===
 NOTICE:  PASS [Check 1]: Auto-created unresolved ops.issues #1 at 2 distinct installs (0 at 1 install)
 NOTICE:  PASS [Check 2]: submit_glitch accepted 5/5 valid (<200KB JPEG), rejected >200KB (PT413), non-JPEG (PT400), and 6th call (PT429)
 NOTICE:  PASS [Check 3]: agent token allowed triage/pending/stage_release; denied completed/publish_release/publish_motd (PT403)
 NOTICE:  PASS [Check 4]: owner publish_release flipped issue #1 -> completed + generated changelog_md; MOTD active & pinged; agent blocked from completed->pending (PT403)
-NOTICE:  PASS [Check 5]: semver regression verified (1.8 ignored; 1.10 > 1.9 reopened completed -> unresolved, reopened_count=1)
+NOTICE:  PASS [Check 5]: semver regression verified (1.8 ignored; single 1.10 report ignored; 2 distinct installs at 1.10 > 1.9 reopened completed -> unresolved, reopened_count=1)
 NOTICE:  PASS [Check 6]: online_saves bound SHA-256 secret (zero plaintext), rejected wrong secret (PT403), stale seq (PT409), bad sha256 (PT400), and fetched seq=2
 NOTICE:  PASS [Check 7]: Direct anon SELECT/INSERT on ops.* and crash.readers denied (SQLSTATE 42501)
+NOTICE:  PASS [Check 8]: delete_crashes denied for agent (PT403) and succeeded for owner (deleted 1 row)
+NOTICE:  PASS [Check 9]: fetch_online_save returns uniform PT403 (anti-oracle); delete_online_save blocks agent (PT403) and lets owner clear squatted saves
+NOTICE:  PASS [Check 10]: update_issue rejects null fix_commit/title/notes (PT400); stage_release blocks yanked overwrite (PT409); list_issues checks auth before limit (PT403 vs PT400)
+NOTICE:  PASS [Check 11]: SemVer 2.0 pre-release (1.10.0-alpha < 1.10.0) verified; >128KB online save rejected (PT413); pg_total_relation_size guards verified
 DO
-=== ALL 7 AC-71 + ONLINE SAVE AUTH CHECKS PASSED ===
+=== ALL 11 AC-71 + ADVERSARIAL HARDENING CHECKS PASSED ===

@@ -78,6 +78,7 @@ create table if not exists ops.online_saves (
   updated_at timestamptz not null default now(),
   primary key (campaign_id, player_id)
 );
+create index if not exists online_saves_updated on ops.online_saves (updated_at);
 
 alter table ops.issues enable row level security;
 alter table ops.releases enable row level security;
@@ -140,6 +141,18 @@ declare
   i int;
   va int;
   vb int;
+  a_clean text;
+  b_clean text;
+  a_dash int;
+  b_dash int;
+  a_pre text := '';
+  b_pre text := '';
+  ap text[];
+  bp text[];
+  na int;
+  nb int;
+  a_num boolean;
+  b_num boolean;
 begin
   for i in 1..n loop
     va := coalesce(pa[i], 0);
@@ -147,7 +160,42 @@ begin
     if va > vb then return true; end if;
     if va < vb then return false; end if;
   end loop;
-  return true;
+
+  -- SemVer 2.0 pre-release precedence (strip leading v/V and build metadata +...)
+  a_clean := split_part(regexp_replace(coalesce(a, ''), '^[vV]', ''), '+', 1);
+  b_clean := split_part(regexp_replace(coalesce(b, ''), '^[vV]', ''), '+', 1);
+  a_dash := strpos(a_clean, '-');
+  b_dash := strpos(b_clean, '-');
+  if a_dash > 0 then a_pre := substr(a_clean, a_dash + 1); end if;
+  if b_dash > 0 then b_pre := substr(b_clean, b_dash + 1); end if;
+
+  if a_pre = '' and b_pre = '' then return true; end if;
+  if a_pre = '' and b_pre <> '' then return true; end if;
+  if a_pre <> '' and b_pre = '' then return false; end if;
+
+  ap := string_to_array(a_pre, '.');
+  bp := string_to_array(b_pre, '.');
+  na := coalesce(array_length(ap, 1), 0);
+  nb := coalesce(array_length(bp, 1), 0);
+
+  for i in 1..least(na, nb) loop
+    if ap[i] = bp[i] then
+      continue;
+    end if;
+    a_num := ap[i] ~ '^[0-9]+$';
+    b_num := bp[i] ~ '^[0-9]+$';
+    if a_num and b_num then
+      return ap[i]::numeric > bp[i]::numeric;
+    elsif a_num and not b_num then
+      return false;
+    elsif not a_num and b_num then
+      return true;
+    else
+      return (ap[i] collate "C") > (bp[i] collate "C");
+    end if;
+  end loop;
+
+  return na >= nb;
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -170,12 +218,20 @@ begin
     if existing.status = 'completed'
        and existing.fixed_in_version is not null
        and ops.semver_gte(new.version, existing.fixed_in_version) then
-      update ops.issues
-      set status = 'unresolved',
-          reopened_count = reopened_count + 1,
-          last_version = case when ops.semver_gte(new.version, last_version) then new.version else last_version end,
-          updated_at = now()
-      where id = existing.id;
+      select count(distinct r.install), count(*)
+      into distinct_installs, total_reports
+      from crash.reports r
+      where r.fingerprint = new.fingerprint
+        and ops.semver_gte(r.version, existing.fixed_in_version);
+
+      if distinct_installs >= 2 or total_reports >= 3 then
+        update ops.issues
+        set status = 'unresolved',
+            reopened_count = reopened_count + 1,
+            last_version = case when ops.semver_gte(new.version, last_version) then new.version else last_version end,
+            updated_at = now()
+        where id = existing.id;
+      end if;
     elsif existing.last_version = '' or ops.semver_gte(new.version, existing.last_version) then
       update ops.issues
       set last_version = new.version,
@@ -216,6 +272,7 @@ declare
   notes_txt text;
   ver_txt text;
   sev_txt text;
+  issues_bytes bigint;
   new_id int;
 begin
   if info is null or jsonb_typeof(info) <> 'object' or length(info::text) > 32000 then
@@ -260,6 +317,23 @@ begin
   end if;
 
   perform crash.admit('glitch', 5, 200);
+
+  -- Prune old glitch pictures to stay within free-tier storage budget
+  update ops.issues i
+  set picture = null
+  where i.picture is not null
+    and (
+      (i.status in ('completed', 'wontfix') and i.updated_at < now() - interval '7 days')
+      or i.created_at < now() - interval '30 days'
+    );
+
+  issues_bytes := pg_total_relation_size('ops.issues');
+  if issues_bytes > 40000000 then
+    raise sqlstate 'PT429' using message = 'issues storage full';
+  end if;
+  if issues_bytes > 20000000 then
+    pic := null;
+  end if;
 
   insert into ops.issues (kind, status, severity, title, notes, first_version, last_version, picture)
   values ('glitch', 'unresolved', sev_txt, title_txt, notes_txt, ver_txt, ver_txt, pic)
@@ -329,8 +403,8 @@ declare
   sec_hash text;
   existing ops.online_saves%rowtype;
 begin
-  if campaign_id is null or campaign_id !~ '^[A-Za-z0-9._-]{1,64}$'
-     or player_id is null or player_id !~ '^[A-Za-z0-9._-]{1,64}$'
+  if campaign_id is null or length(campaign_id) > 64 or campaign_id !~ '^[A-Za-z0-9._-]{1,64}$'
+     or player_id is null or length(player_id) > 64 or player_id !~ '^[A-Za-z0-9._-]{1,64}$'
      or player_secret is null or length(player_secret) < 16 or length(player_secret) > 256
      or save_version is null or save_version < 1
      or save_seq is null or save_seq < 0
@@ -338,11 +412,18 @@ begin
      or payload_json is null or jsonb_typeof(payload_json) <> 'object' then
     raise sqlstate 'PT400' using message = 'bad online save';
   end if;
-  if length(payload_json::text) > 512000 then
+  if length(payload_json::text) > 131072 then
     raise sqlstate 'PT413' using message = 'online save too large';
   end if;
 
   perform crash.admit('online_save', 120, 10000);
+
+  -- Prune untouched saves older than 180 days and enforce 80 MB hard table ceiling
+  delete from ops.online_saves where updated_at < now() - interval '180 days';
+  if pg_total_relation_size('ops.online_saves') > 80000000 then
+    raise sqlstate 'PT429' using message = 'online saves storage full';
+  end if;
+
   sec_hash := encode(sha256(convert_to(player_secret, 'utf8')), 'hex');
 
   select * into existing
@@ -390,23 +471,21 @@ declare
   sec_hash text;
   row_data ops.online_saves%rowtype;
 begin
-  if campaign_id is null or campaign_id !~ '^[A-Za-z0-9._-]{1,64}$'
-     or player_id is null or player_id !~ '^[A-Za-z0-9._-]{1,64}$'
+  if campaign_id is null or length(campaign_id) > 64 or campaign_id !~ '^[A-Za-z0-9._-]{1,64}$'
+     or player_id is null or length(player_id) > 64 or player_id !~ '^[A-Za-z0-9._-]{1,64}$'
      or player_secret is null or length(player_secret) < 16 or length(player_secret) > 256 then
     raise sqlstate 'PT400' using message = 'bad online save lookup';
   end if;
 
+  perform crash.admit('online_save_read', 120, 10000);
   sec_hash := encode(sha256(convert_to(player_secret, 'utf8')), 'hex');
 
   select * into row_data
   from ops.online_saves s
   where s.campaign_id = campaign_id and s.player_id = player_id;
 
-  if not found then
-    return null;
-  end if;
-  if row_data.secret_sha256 <> sec_hash then
-    raise sqlstate 'PT403' using message = 'invalid player secret';
+  if not found or row_data.secret_sha256 <> sec_hash then
+    raise sqlstate 'PT403' using message = 'invalid credentials or save not found';
   end if;
 
   return jsonb_build_object(
@@ -426,10 +505,17 @@ end $$;
 create or replace function public.list_issues(token text, filter jsonb default '{}'::jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  lim int := least(greatest(coalesce((filter->>'limit')::int, 50), 1), 200);
+  lim int := 50;
 begin
   perform ops.check_role(token, 'agent');
   filter := coalesce(filter, '{}'::jsonb);
+  if filter ? 'limit' and filter->>'limit' is not null then
+    begin
+      lim := least(greatest((filter->>'limit')::int, 1), 200);
+    exception when others then
+      raise sqlstate 'PT400' using message = 'bad limit';
+    end;
+  end if;
   return (
     select coalesce(jsonb_agg(x), '[]'::jsonb)
     from (
@@ -485,6 +571,16 @@ begin
     raise sqlstate 'PT400' using message = 'bad status';
   end if;
 
+  if patch ? 'title' and jsonb_typeof(patch->'title') <> 'string' then
+    raise sqlstate 'PT400' using message = 'bad title';
+  end if;
+  if patch ? 'notes' and jsonb_typeof(patch->'notes') <> 'string' then
+    raise sqlstate 'PT400' using message = 'bad notes';
+  end if;
+
+  new_fixed := case when patch ? 'fixed_in_version' then nullif(patch->>'fixed_in_version', '') else cur.fixed_in_version end;
+  new_commit := case when patch ? 'fix_commit' then nullif(patch->>'fix_commit', '') else cur.fix_commit end;
+
   if caller_role = 'agent' then
     if new_status not in ('in_progress', 'pending') then
       raise sqlstate 'PT403' using message = 'owner role required for this status';
@@ -495,10 +591,10 @@ begin
     if new_status = 'pending' and cur.status not in ('unresolved', 'in_progress', 'pending') then
       raise sqlstate 'PT403' using message = 'agent cannot reopen closed issues';
     end if;
-    if new_status = 'pending' and (coalesce(patch->>'fix_commit', cur.fix_commit, '') = ''
-                                   or coalesce(patch->>'fixed_in_version', cur.fixed_in_version, '') = '') then
-      raise sqlstate 'PT400' using message = 'pending requires fix_commit and fixed_in_version';
-    end if;
+  end if;
+
+  if new_status = 'pending' and (coalesce(new_commit, '') = '' or coalesce(new_fixed, '') = '') then
+    raise sqlstate 'PT400' using message = 'pending requires fix_commit and fixed_in_version';
   end if;
 
   new_severity := coalesce(patch->>'severity', cur.severity);
@@ -507,8 +603,6 @@ begin
   end if;
   new_title := case when patch ? 'title' then left(btrim(patch->>'title'), 200) else cur.title end;
   new_notes := case when patch ? 'notes' then left(patch->>'notes', 16000) else cur.notes end;
-  new_fixed := case when patch ? 'fixed_in_version' then nullif(patch->>'fixed_in_version', '') else cur.fixed_in_version end;
-  new_commit := case when patch ? 'fix_commit' then nullif(patch->>'fix_commit', '') else cur.fix_commit end;
   new_claimed_by := case when patch ? 'claimed_by' then nullif(patch->>'claimed_by', '') else cur.claimed_by end;
   new_claimed_at := case
     when new_status = 'in_progress' and (patch ? 'claimed_by' or cur.claimed_at is null) then now()
@@ -555,8 +649,8 @@ begin
   end if;
 
   select * into cur from ops.releases r where r.version = version for update;
-  if found and cur.status = 'published' then
-    raise sqlstate 'PT409' using message = 'release already published';
+  if found and cur.status in ('published', 'yanked') then
+    raise sqlstate 'PT409' using message = 'release already ' || cur.status;
   end if;
 
   issue_ids := coalesce(issue_ids, '{}');
@@ -677,6 +771,40 @@ begin
   );
 end $$;
 
+-- Override schema.sql's delete_crashes to require 'owner' role (preventing agent tokens from deleting crash reports)
+create or replace function public.delete_crashes(token text, ids text[]) returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  perform ops.check_role(token, 'owner');
+  delete from crash.reports r where r.id = any(ids);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Owner-only recovery RPC to clear squatted (campaign_id, player_id) online save rows
+create or replace function public.delete_online_save(
+  token text,
+  campaign_id text,
+  player_id text
+) returns boolean
+language plpgsql security definer set search_path = '' as $$
+#variable_conflict use_variable
+declare
+  n int;
+begin
+  perform ops.check_role(token, 'owner');
+  if campaign_id is null or length(campaign_id) > 64 or campaign_id !~ '^[A-Za-z0-9._-]{1,64}$'
+     or player_id is null or length(player_id) > 64 or player_id !~ '^[A-Za-z0-9._-]{1,64}$' then
+    raise sqlstate 'PT400' using message = 'bad online save key';
+  end if;
+
+  delete from ops.online_saves s
+  where s.campaign_id = campaign_id and s.player_id = player_id;
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
 -- ---------------------------------------------------------------------------
 -- 7. Strict least-privilege grants (anon execute on public RPCs only)
 -- ---------------------------------------------------------------------------
@@ -698,7 +826,9 @@ revoke all on function
   public.update_issue(text, jsonb),
   public.stage_release(text, text, jsonb, int[]),
   public.publish_release(text, text, jsonb),
-  public.publish_motd(text, text, jsonb, timestamptz, timestamptz, boolean)
+  public.publish_motd(text, text, jsonb, timestamptz, timestamptz, boolean),
+  public.delete_crashes(text, text[]),
+  public.delete_online_save(text, text, text)
 from public, authenticated;
 
 grant execute on function
@@ -712,7 +842,9 @@ grant execute on function
   public.update_issue(text, jsonb),
   public.stage_release(text, text, jsonb, int[]),
   public.publish_release(text, text, jsonb),
-  public.publish_motd(text, text, jsonb, timestamptz, timestamptz, boolean)
+  public.publish_motd(text, text, jsonb, timestamptz, timestamptz, boolean),
+  public.delete_crashes(text, text[]),
+  public.delete_online_save(text, text, text)
 to anon;
 
 notify pgrst, 'reload schema';
