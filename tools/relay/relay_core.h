@@ -12,9 +12,14 @@
 //   D      generation[4], route u16, game packet
 //   I      host: public lobby description (opaque to the server), empty = private
 //   L      list: page u16, pad[18], cookie[16] -> page u16, pages u16, count u8, {len u8, description}
+//   S      member: 3D position (f32 x, y, z big-endian) for 80 m Home Base voice culling
+//   V      host: active-eve flag u8 (0 = Home Base proximity culling, nonzero = global voice)
+//   U      member: commit VehicleAppearancePacket (sha256[32], len u16, payload[1..192]);
+//          relay -> late-joiner on 'F': route u16, sha256[32], len u16, payload[1..192]
 #include "../../src/netplay_online_wire.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -29,6 +34,10 @@ constexpr double kLease = 30, kAdmission = 10;
 constexpr size_t kMaxRooms = 1024, kMaxPlayers = 128;   // = battle_layout::kMaxCars (tests/garage_relay_test.cpp checks)
 constexpr size_t kMaxMembers = 2 * kMaxPlayers;         // includes join attempts the game has not admitted yet
 constexpr size_t kHeader = 21, kMaxPayload = 1500, kMaxInfo = 160, kListBytes = 1150;
+constexpr size_t kMaxAppearanceBytes = 192, kSha256Bytes = 32;
+constexpr float kVoiceCullDistSq = 6400.0f;             // 80 m squared (80 * 80)
+constexpr uint8_t kNoSlot = 0xFF;
+constexpr uint8_t kWireVoice = 18;                      // netplay::K_VOICE (0x12)
 // The free Oracle VM may send 50 Mbit/s and 10 TB a month. Staying inside both keeps it free.
 constexpr double kServerRate = 5.2e6, kRoomRate = 4.0e6;    // bytes per second
 constexpr uint64_t kMonthlyBytes = 9'000'000'000'000ull;
@@ -41,18 +50,45 @@ struct AddressHash { size_t operator()(const Address &a) const { return std::has
 using Token = std::array<uint8_t, 16>;
 using Key = std::array<uint8_t, 20>;
 
+struct Pos3 {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    bool valid = false;
+};
+
+struct AppearanceSlot {
+    std::array<uint8_t, kMaxAppearanceBytes> payload{};
+    std::array<uint8_t, kSha256Bytes> livery_sha256{};
+    uint16_t size = 0;
+    uint16_t owner_route = 0;
+    bool valid = false;
+};
+
+enum class QosTier : uint8_t {
+    Tier1_Control = 1,   // transforms / control: full bucket
+    Tier2_Voice   = 2,   // Opus voice: yields below Tier-1 reserve (rate / 16)
+    Tier3_Bulk    = 3,   // map / mod / livery / design bulk: yields below half bucket (rate / 8)
+};
+
 struct Bucket {
     double rate, tokens = rate / 4, at = 0;
     explicit Bucket(double r) : rate(r) {}
     void refill(double now) { if (at) tokens = std::min(rate / 4, tokens + (now - at) * rate); at = now; }
-    // Downloads stop at half a bucket, so they never displace the cars, controls and voice of a race.
-    bool allows(size_t n, bool bulk) const { return tokens >= double(n) + (bulk ? rate / 8 : 0); }
+    double reserve(QosTier tier) const {
+        switch (tier) {
+            case QosTier::Tier3_Bulk:  return rate / 8;
+            case QosTier::Tier2_Voice: return rate / 16;
+            default:                   return 0.0;
+        }
+    }
+    // 3-tier QoS: Tier 3 stops at half a bucket (rate/8), Tier 2 stops at rate/16, Tier 1 uses the full bucket.
+    bool allows(size_t n, QosTier tier) const { return tokens >= double(n) + reserve(tier); }
+    bool allows(size_t n, bool bulk) const { return allows(n, bulk ? QosTier::Tier3_Bulk : QosTier::Tier1_Control); }
 };
 
 class Relay {
 public:
     using Send = std::function<void(const Address &, const uint8_t *, size_t)>;
-    struct Stats { uint64_t forwarded = 0, dropped = 0, bytes = 0; };
+    struct Stats { uint64_t forwarded = 0, dropped = 0, bytes = 0, voice_culled = 0; };
 
     Relay(Send send, const Key &secret, bool direct = true) : send_(std::move(send)), secret_(secret), direct_(direct) {}
 
@@ -85,15 +121,29 @@ public:
             else if (const auto guest = room.guests.find(route); guest != room.guests.end()) to = &guest->second;
             if (!to) return;
             member.seen = now;
+            const uint8_t inner_kind = body[8];
+            const Member &dest = members_.at(*to);
+            if (is_voice(inner_kind) && !room.in_active_eve &&
+                member.slot < kMaxPlayers && dest.slot < kMaxPlayers) {
+                const Pos3 &a = room.positions[member.slot];
+                const Pos3 &b = room.positions[dest.slot];
+                if (a.valid && b.valid) {
+                    const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+                    if (dx * dx + dy * dy + dz * dz > kVoiceCullDistSq) {
+                        ++stats.voice_culled;
+                        return;
+                    }
+                }
+            }
             room.budget.refill(now); server_.refill(now);
-            const size_t wire = n + 28; const bool bulk = is_bulk(body[8]);
-            if (month_bytes >= kMonthlyBytes || !room.budget.allows(wire, bulk) || !server_.allows(wire, bulk)) { ++stats.dropped; return; }
+            const size_t wire = n + 28; const QosTier tier = classify_tier(inner_kind);
+            if (month_bytes >= kMonthlyBytes || !room.budget.allows(wire, tier) || !server_.allows(wire, tier)) { ++stats.dropped; return; }
             room.budget.tokens -= double(wire); server_.tokens -= double(wire);
             month_bytes += wire; ++stats.forwarded; stats.bytes += wire;
             // Forward in place: only the token and the sender's route change.
             std::array<uint8_t, kHeader + 6 + kMaxPayload> out;
             std::memcpy(out.data(), p, n);
-            const Token &destination = members_.at(*to).token;
+            const Token &destination = dest.token;
             std::copy(destination.begin(), destination.end(), out.begin() + 5);
             out[kHeader + 4] = uint8_t(member.route >> 8); out[kHeader + 5] = uint8_t(member.route);
             send_(*to, out.data(), n);
@@ -103,7 +153,29 @@ public:
         } else if (kind == 'X' && !size) {
             remove(from);
         } else if (kind == 'F' && !size) {
-            finish_admission(member);
+            finish_admission(member, true);
+        } else if (kind == 'S' && size == 12) {
+            const float x = get_f32_be(body), y = get_f32_be(body + 4), z = get_f32_be(body + 8);
+            if (member.slot < kMaxPlayers && std::isfinite(x) && std::isfinite(y) && std::isfinite(z)) {
+                room.positions[member.slot] = {x, y, z, true};
+                member.seen = now;
+            }
+        } else if (kind == 'V' && host && size == 1) {
+            room.in_active_eve = (body[0] != 0);
+            member.seen = now;
+        } else if (kind == 'U' && size >= kSha256Bytes + 2) {
+            const uint16_t payload_size = uint16_t(body[kSha256Bytes] << 8 | body[kSha256Bytes + 1]);
+            if (member.slot < kMaxPlayers && payload_size > 0 && payload_size <= kMaxAppearanceBytes &&
+                size == kSha256Bytes + 2u + payload_size) {
+                AppearanceSlot &slot = room.appearances[member.slot];
+                slot.valid = false;
+                std::memcpy(slot.livery_sha256.data(), body, kSha256Bytes);
+                std::memcpy(slot.payload.data(), body + kSha256Bytes + 2, payload_size);
+                slot.size = payload_size;
+                slot.owner_route = member.route;
+                slot.valid = true;
+                member.seen = now;
+            }
         } else if (kind == 'A' && host && size >= 1 && size <= 241 && (size - 1) % 20 == 0) {
             room.players = uint8_t(std::clamp<unsigned>(body[0], 1, kMaxPlayers));
             for (const Key &key : room.aliases) aliases_.erase(key);
@@ -118,15 +190,68 @@ public:
     }
 
     void expire(double now) {
-        std::vector<Address> gone;
-        for (auto &[address, member] : members_) {
-            if (now - member.seen >= kLease) gone.push_back(address);
-            else if (member.admission_until) {
-                if (now >= member.admission_until) finish_admission(member);
-                else if (now - member.notice_at >= 1) notify_admission(member, now);
+        for (;;) {
+            std::array<Address, 64> gone{};
+            size_t count = 0;
+            for (auto &[address, member] : members_) {
+                if (now - member.seen >= kLease) {
+                    if (count < gone.size()) gone[count++] = address;
+                } else if (member.admission_until) {
+                    if (now >= member.admission_until) finish_admission(member, false);
+                    else if (now - member.notice_at >= 1) notify_admission(member, now);
+                }
             }
+            if (!count) break;
+            for (size_t i = 0; i < count; ++i) remove(gone[i]);
+            if (count < gone.size()) break;
         }
-        for (const Address &address : gone) remove(address);
+    }
+
+    bool set_member_position(const Address &addr, float x, float y, float z) {
+        if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return false;
+        const auto m = members_.find(addr);
+        if (m == members_.end() || m->second.slot >= kMaxPlayers) return false;
+        rooms_.at(m->second.key).positions[m->second.slot] = {x, y, z, true};
+        return true;
+    }
+    bool set_active_eve(const Address &host_addr, bool active) {
+        const auto m = members_.find(host_addr);
+        if (m == members_.end() || m->second.route != 1) return false;
+        rooms_.at(m->second.key).in_active_eve = active;
+        return true;
+    }
+    bool set_member_appearance(const Address &addr, const uint8_t *payload, size_t payload_size,
+                               const std::array<uint8_t, kSha256Bytes> &livery_sha256) {
+        if (!payload || payload_size == 0 || payload_size > kMaxAppearanceBytes) return false;
+        const auto m = members_.find(addr);
+        if (m == members_.end() || m->second.slot >= kMaxPlayers) return false;
+        AppearanceSlot &slot = rooms_.at(m->second.key).appearances[m->second.slot];
+        slot.valid = false;
+        slot.livery_sha256 = livery_sha256;
+        std::memcpy(slot.payload.data(), payload, payload_size);
+        slot.size = uint16_t(payload_size);
+        slot.owner_route = m->second.route;
+        slot.valid = true;
+        return true;
+    }
+    bool in_active_eve(const Key &key) const {
+        const auto r = rooms_.find(key);
+        return r != rooms_.end() && r->second.in_active_eve;
+    }
+    Pos3 member_position(const Address &addr) const {
+        const auto m = members_.find(addr);
+        if (m == members_.end() || m->second.slot >= kMaxPlayers) return {};
+        return rooms_.at(m->second.key).positions[m->second.slot];
+    }
+    const AppearanceSlot *member_appearance(const Address &addr) const {
+        const auto m = members_.find(addr);
+        if (m == members_.end() || m->second.slot >= kMaxPlayers) return nullptr;
+        const AppearanceSlot &slot = rooms_.at(m->second.key).appearances[m->second.slot];
+        return slot.valid ? &slot : nullptr;
+    }
+    uint64_t member_player_id(const Address &addr) const {
+        const auto m = members_.find(addr);
+        return m == members_.end() ? 0 : m->second.player_id;
     }
 
     size_t rooms() const { return rooms_.size(); }
@@ -139,6 +264,8 @@ public:
 private:
     struct Member {
         Address address; Token token{}; Key key{}; uint16_t route = 0;
+        uint8_t slot = kNoSlot;
+        uint64_t player_id = 0;
         double seen = 0, admission_until = 0, notice_at = 0;
         std::array<uint8_t, 16> attempt{};
     };
@@ -146,6 +273,10 @@ private:
         Address host; std::unordered_map<uint16_t, Address> guests; unsigned next_route = 2;
         std::set<Key> aliases; uint8_t players = 1; std::array<uint8_t, 4> generation{};
         Bucket budget{kRoomRate}; std::vector<uint8_t> info;
+        bool in_active_eve = false;
+        std::array<bool, kMaxPlayers> slot_used{};
+        std::array<Pos3, kMaxPlayers> positions{};
+        std::array<AppearanceSlot, kMaxPlayers> appearances{};
     };
     Send send_; Key secret_; bool direct_;
     std::unordered_map<Address, Member, AddressHash> members_;
@@ -154,8 +285,27 @@ private:
     Bucket server_{kServerRate};
     uint64_t serial_ = 0;
 
+    static float get_f32_be(const uint8_t *p) {
+        const uint32_t u = netplay_online::get32(p);
+        float v = 0.0f;
+        std::memcpy(&v, &u, sizeof v);
+        return v;
+    }
+    static bool is_voice(uint8_t kind) { return kind == kWireVoice; }
     // Map, mod, paint and shared-design chunks (values checked in tests/garage_relay_test.cpp).
     static bool is_bulk(uint8_t kind) { return kind == 33 || kind == 0x43 || kind == 0x62 || kind == 0x66; }
+    static QosTier classify_tier(uint8_t kind) {
+        if (is_bulk(kind)) return QosTier::Tier3_Bulk;
+        if (is_voice(kind)) return QosTier::Tier2_Voice;
+        return QosTier::Tier1_Control;
+    }
+
+    static uint8_t alloc_slot(Room &room) {
+        for (size_t i = 1; i < kMaxPlayers; ++i) {
+            if (!room.slot_used[i]) { room.slot_used[i] = true; return uint8_t(i); }
+        }
+        return kNoSlot;
+    }
 
     static bool same(const Token &a, const Token &b) {
         unsigned diff = 0; for (size_t i = 0; i < a.size(); ++i) diff |= a[i] ^ b[i]; return !diff;
@@ -199,10 +349,24 @@ private:
         reply_to(room.host, 'N', members_.at(room.host).token, body.data(), body.size());
         guest.notice_at = now;
     }
-    void finish_admission(Member &member) {
+    void replay_appearances(const Member &joiner, const Room &room) {
+        std::array<uint8_t, 2 + kSha256Bytes + 2 + kMaxAppearanceBytes> body{};
+        for (const AppearanceSlot &slot : room.appearances) {
+            if (!slot.valid || slot.size == 0 || slot.size > kMaxAppearanceBytes || slot.owner_route == joiner.route) continue;
+            body[0] = uint8_t(slot.owner_route >> 8);
+            body[1] = uint8_t(slot.owner_route);
+            std::memcpy(body.data() + 2, slot.livery_sha256.data(), kSha256Bytes);
+            body[2 + kSha256Bytes] = uint8_t(slot.size >> 8);
+            body[2 + kSha256Bytes + 1] = uint8_t(slot.size);
+            std::memcpy(body.data() + 2 + kSha256Bytes + 2, slot.payload.data(), slot.size);
+            reply_to(joiner.address, 'U', joiner.token, body.data(), 2 + kSha256Bytes + 2 + slot.size);
+        }
+    }
+    void finish_admission(Member &member, bool replay = false) {
         if (!member.admission_until) return;
         member.admission_until = 0;
         notify_admission(member, 0);
+        if (replay) replay_appearances(member, rooms_.at(member.key));
     }
     void remove(const Address &address) {
         const auto found = members_.find(address);
@@ -214,40 +378,74 @@ private:
             for (const Key &alias : room.aliases) aliases_.erase(alias);
             rooms_.erase(key);
         } else {
-            finish_admission(found->second);
+            finish_admission(found->second, false);
+            if (found->second.slot < kMaxPlayers) {
+                room.slot_used[found->second.slot] = false;
+                room.positions[found->second.slot] = {};
+                room.appearances[found->second.slot] = {};
+            }
             room.guests.erase(found->second.route);
         }
         members_.erase(address);
     }
 
     void enroll(const Address &from, char kind, const Token &token, const uint8_t *body, size_t size, double now) {
-        if (size != 36) return;
-        if (!proven(from, token, kind + text(token.data(), token.size()) + text(body, 20), body + 20, now)) return;
+        if (size != 36 && size != 44) return;
+        std::string req = kind + text(token.data(), token.size()) + text(body, 20);
+        if (size == 44) req += text(body + 36, 8);
+        if (!proven(from, token, req, body + 20, now)) return;
+        const uint64_t player_id = (size == 44) ? netplay_online::get64(body + 36) : 0;
         // The cookie proves this is the same address, so a different token is the same computer starting over
         // (the game crashed or was closed by force). Its old membership must not hold the address for a lease.
         if (const auto old = members_.find(from); old != members_.end() && !same(old->second.token, token)) remove(from);
         Key key; std::copy_n(body, 20, key.begin());
         if (kind != 'H') if (const auto alias = aliases_.find(key); alias != aliases_.end()) key = alias->second;
         auto room = rooms_.find(key);
+        if (player_id != 0 && room != rooms_.end()) {
+            if (kind == 'H') {
+                const auto h = members_.find(room->second.host);
+                if (h != members_.end() && h->first != from && h->second.player_id == player_id) {
+                    remove(h->first);
+                    room = rooms_.find(key);
+                }
+            } else {
+                Address stale{};
+                bool found_stale = false;
+                for (const auto &[r, addr] : room->second.guests) {
+                    if (addr == from) continue;
+                    const auto g = members_.find(addr);
+                    if (g != members_.end() && g->second.player_id == player_id) {
+                        stale = addr;
+                        found_stale = true;
+                        break;
+                    }
+                }
+                if (found_stale) remove(stale);
+            }
+        }
         auto member = members_.find(from);
         if (member != members_.end() && member->second.key == key && same(member->second.token, token)) {
             if ((kind == 'H') != (member->second.route == 1)) return;
+            if (player_id != 0) member->second.player_id = player_id;
         } else {
             if (kind == 'H' && room != rooms_.end()) return refuse(from, token, 'C');
             if (kind != 'H' && room == rooms_.end()) return refuse(from, token, 'N');
             if (kind == 'H' ? rooms_.size() >= kMaxRooms : room->second.guests.size() >= kMaxMembers) return refuse(from, token, 'F');
             if (member != members_.end()) return;
-            Member fresh; fresh.address = from; fresh.token = token; fresh.key = key;
+            Member fresh; fresh.address = from; fresh.token = token; fresh.key = key; fresh.player_id = player_id;
             if (kind == 'H') {
                 fresh.route = 1;
-                room = rooms_.emplace(key, Room{}).first;
+                fresh.slot = 0;
+                room = rooms_.try_emplace(key).first;
                 room->second.host = from;
+                room->second.slot_used[0] = true;
                 const auto id = hash(text(secret_.data(), secret_.size()) + "generation" + std::to_string(++serial_));
                 std::copy_n(id.begin(), 4, room->second.generation.begin());
             } else {
                 // A route is never reused while the room lives: a delayed packet cannot reach a different player.
                 if (room->second.next_route > 65535) return refuse(from, token, 'F');
                 fresh.route = uint16_t(room->second.next_route++);
+                fresh.slot = alloc_slot(room->second);
                 // Ties the game's JOIN to this reservation. It is no credential and carries no address.
                 const auto id = netplay_online::rendezvous_hash('A', netplay_online::hex(token.data(), token.size()));
                 std::copy_n(id.begin(), 16, fresh.attempt.begin());
